@@ -1,0 +1,17 @@
+{
+  "name": "lessusage",
+  "version": "0.1.0",
+  "description": "Saves tokens: large files are read by a smaller, cheaper model and only the answer comes back to Claude.",
+  "author": {
+    "name": "Less Usage",
+    "url": "https://lessusage.com"
+  },
+  "homepage": "https://lessusage.com",
+  "keywords": [
+    "tokens",
+    "cost",
+    "context",
+    "large files"
+  ],
+  "license": "LicenseRef-LessUsage-Proprietary"
+}

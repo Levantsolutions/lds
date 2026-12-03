@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit, integration and zero-retention tests
+        run: npm test
+        env:
+          # Optional. When this repository secret exists, the zero-retention test also
+          # sends one real, tiny request to Anthropic (about $0.0001 per run).
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Client script tests (hooks, bulk-read, code-write)
+        run: npm run test:client
+
+      - name: Shell lint
+        run: npm run lint:sh
+
+      - name: Build (includes the no-secrets-in-shipped-files scan)
+        run: npm run build
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+
+      - name: Secret scan (git history)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect --source /repo --redact --no-banner

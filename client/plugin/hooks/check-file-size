@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#
+# Claude Code PreToolUse hook for Read. Blocks a whole-file read of a large text
+# file and tells the agent to use bulk-read instead. Targeted reads (a limit at or
+# under the threshold), images, PDFs and notebooks are never blocked. Any problem
+# in this script lets the read through.
+#
+# Copyright (c) 2026 Levant Digital Solutions Inc. (placeholder operating name). All rights reserved.
+
+LU_HOME="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || exit 0
+# shellcheck source=../lib/common.sh
+. "$LU_HOME/lib/common.sh" 2>/dev/null || exit 0
+# shellcheck source=../lib/hook.sh
+. "$LU_HOME/lib/hook.sh" 2>/dev/null || exit 0
+
+main() {
+  local input file limit cwd abs
+  command -v jq >/dev/null 2>&1 || return 0
+  input="$(cat)"
+  IFS="$LU_SEP" read -r file limit cwd <<EOF
+$(printf '%s' "$input" | jq -r --arg s "$LU_SEP" '[(.tool_input.file_path // ""), (.tool_input.limit // "" | tostring), (.cwd // "")] | join($s)' 2>/dev/null)
+EOF
+  [ -n "$file" ] || return 0
+
+  # A targeted read is already cheap.
+  if lu_positive_int "$limit" && [ "$limit" -le "$(lu_threshold_lines)" ]; then return 0; fi
+
+  abs="$(lu_abs_path "$file" "${cwd:-$PWD}")"
+  lu_hook_large_file "$abs" || return 0
+  if ! lu_hook_may_block "$abs"; then
+    [ -n "$LU_HOOK_NOTICE" ] && lu_hook_notice "$LU_HOOK_NOTICE"
+    return 0
+  fi
+  lu_hook_deny "$(lu_hook_reason "$abs")"
+}
+
+main
+exit 0

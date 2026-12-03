@@ -1,7 +1,34 @@
 # Less Usage — Implementation Plan (Step Zero)
 
-Status: **awaiting go-ahead.** No code has been written. This plan is written from the build prompt, the
+Status: **approved 2026-12-03 — Phase 0 in progress.** This plan is written from the build prompt, the
 Solution Architecture document (all sections, including the Changelog), and the LDS Brand Kit.
+
+## Decisions recorded at approval (these override anything below)
+
+| # | Decision |
+| --- | --- |
+| 1 | Models: **Claude Haiku 5.5** for bulk-read; **Claude Sonnet 5.5** for code-write *and* its self-check. Overridable per account. |
+| 2 | Pay-as-you-go = provider cost **+25%**; **$5** minimum top-up. |
+| 3 | Trial starts with **no card**. **$3/month** pooled usage allowance during the trial, with daily caps and abuse flags. |
+| 4 | Every non-success relay response fails open with a visible one-line, plain-English notice. |
+| 5 | **No ZDR agreement with Anthropic.** FAQ and Terms describe Anthropic's standard API retention policy. Revisit later. |
+| 6 | `past_due` keeps serving during Stripe's retry window; block only on `unpaid` / `canceled`. |
+| 7 | Auth0 Universal Login on **Auth0's default domain** (free tier, no custom domain). |
+| 8 | Hero: "We built this so we can't see your code." The "up to 90%" is replaced by our own benchmark figure. |
+| 9 | Benchmark approved: 2–3 public OSS repos (not from the owner's GitHub account), up to ~$5 of API usage. |
+| 10 | Admin MFA required. First superadmin: the account owner's address (configured via env, not committed). |
+| 11 | Operating name "Levant Digital Solutions Inc." — **placeholder**, marked as such in the Terms until confirmed. |
+
+**Cost constraint (every phase):** no new paid subscriptions. Auth0 free tier, no custom domain. Neon free tier —
+warn before anything would outgrow it. If `/delegate` outgrows Netlify Functions, **report it; do not set up
+Fly.io, Render or any other service.** No other paid tool, API or service without asking. Exception: registering
+`lessusage.com` when Phase 3 needs it.
+
+**UI/UX bar (every phase):** many customers are non-technical. No jargon without a one-line plain-English
+explanation beside it; every error is written for a person ("Your trial has ended — add a payment method to keep
+saving tokens"), never a bare code. The relay therefore returns a human `message` with every machine `code`, and
+the client prints the message. The terminal install is the one developer-only step, which is why the **Phase 5
+one-click chat connector gets real priority**, not "optional" treatment.
 
 Product: **Less Usage** · lessusage.com — a token-saving relay for AI coding agents.
 

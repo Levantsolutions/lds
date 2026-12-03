@@ -1,0 +1,49 @@
+---
+name: bulk-reader
+description: Answer questions about large files, or many files at once, without reading them into context. Use it before opening any file over about 350 lines, when exploring an unfamiliar codebase, when you need a list (all endpoints, all callers, all config keys) spread across many files, or when Less Usage blocked a Read.
+---
+
+# Reading large files with bulk-read
+
+`bulk-read` sends the files to a smaller, cheaper model that reads them for you.
+You get back only the answer to your question: short bullets, each tied to an
+identifier and a `path:line`. The file contents never enter your context.
+
+```bash
+bulk-read --question "<what you need to know>" --paths <file> [<file> ...]
+```
+
+## When to use it
+
+- A file is over about 350 lines and you need to understand it, not edit specific lines.
+- You need facts spread across several files: "Which of these services call `chargeCard`, and where?"
+- Less Usage blocked a Read or `cat` of a large file. The block message contains the exact command.
+
+## How to ask
+
+Ask for exactly what your task needs, in one question. Name what you want listed.
+
+- Good: "List every exported function with its parameters and what it returns."
+- Good: "Where is the session token validated, and what happens when it has expired?"
+- Good: "Which config keys does this file read, with their default values?"
+- Weak: "Summarize this file." (Ask for what you will use.)
+
+Up to 64 files per question. For more, group them by topic and ask one question per group.
+
+## Reading the answer
+
+- Every bullet names the identifier and its location, like `src/orders.ts:212-248`.
+- "Not in the provided files:" means the files don't contain it. Look elsewhere; don't assume.
+- "(inferred)" marks a conclusion drawn from the code rather than stated by it. Check it if it matters.
+
+## Editing after bulk-read
+
+To change a large file, use the line numbers from the answer and read only that
+part: `Read` with `offset` and `limit` (350 lines or fewer). Then edit as usual.
+
+## Exit codes
+
+- `0`: the answer was printed. A one-line note on stderr shows the estimated tokens saved.
+- `2`: the command was used wrongly (for example, a wrong path). Fix it and run it again.
+- `3`: Less Usage couldn't help this time (for example, no internet connection or the trial has ended).
+  The message says why. Read the files normally; the hook lets that read through.

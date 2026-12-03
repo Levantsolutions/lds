@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+#
+# bulk-read: ask a question about one or more files and get back only the answer.
+# The files are read by a smaller, cheaper model through Less Usage, so they never
+# fill up the calling agent's context. Works from any terminal; needs bash, curl, jq.
+#
+# Copyright (c) 2026 Levant Digital Solutions Inc. (placeholder operating name). All rights reserved.
+
+set -o pipefail
+
+src="${BASH_SOURCE[0]}"
+while [ -h "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+done
+LU_HOME="$(cd -P "$(dirname "$src")/.." && pwd)"
+# shellcheck source=../lib/common.sh
+. "$LU_HOME/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+Usage: bulk-read --question "what you need to know" --paths FILE [FILE ...]
+
+Reads the files for you and prints only the answer to your question, with each
+point tied to a file and line number. Use it instead of opening large files.
+
+Options:
+  -q, --question TEXT   What you want to know about the files (required).
+  -p, --paths FILE...   One or more files to read (up to 64). Files can also be
+                        listed without --paths.
+      --json            Print the full response as JSON.
+  -h, --help            Show this help.
+      --version         Show the version.
+
+Exit codes:
+  0  The answer was printed.
+  2  The command was used wrongly (for example, a file doesn't exist). Fix it and retry.
+  3  Less Usage couldn't help this time. Read the files normally instead.
+
+Examples:
+  bulk-read -q "Which functions write to the database, and where?" -p src/orders.ts
+  bulk-read -q "List every HTTP endpoint with its method and handler" -p api/*.py
+EOF
+}
+
+question=""
+json=0
+files=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+  -h | --help)
+    usage
+    exit "$LU_EXIT_OK"
+    ;;
+  --version)
+    printf 'bulk-read (Less Usage) %s\n' "$LU_VERSION"
+    exit "$LU_EXIT_OK"
+    ;;
+  -q | --question)
+    [ $# -ge 2 ] || {
+      lu_err "bulk-read: --question needs the question after it, in quotes."
+      exit "$LU_EXIT_USAGE"
+    }
+    question="$2"
+    shift 2
+    ;;
+  --question=*)
+    question="${1#--question=}"
+    shift
+    ;;
+  -p | --paths)
+    shift
+    while [ $# -gt 0 ]; do
+      case "$1" in -*) break ;; esac
+      files+=("$1")
+      shift
+    done
+    ;;
+  --json)
+    json=1
+    shift
+    ;;
+  --)
+    shift
+    while [ $# -gt 0 ]; do
+      files+=("$1")
+      shift
+    done
+    ;;
+  -*)
+    lu_err "bulk-read: unknown option $1. Run bulk-read --help to see the options."
+    exit "$LU_EXIT_USAGE"
+    ;;
+  *)
+    files+=("$1")
+    shift
+    ;;
+  esac
+done
+
+question="$(lu_trim "$question")"
+if [ -z "$question" ]; then
+  lu_err "bulk-read: add your question with --question \"...\". Example: bulk-read -q \"Where is the login handled?\" -p src/auth.ts"
+  exit "$LU_EXIT_USAGE"
+fi
+if [ "${#question}" -gt 8000 ]; then
+  lu_err "bulk-read: the question is longer than 8,000 characters. Shorten it."
+  exit "$LU_EXIT_USAGE"
+fi
+if [ "${#files[@]}" -eq 0 ]; then
+  lu_err "bulk-read: list the files to read with --paths. Example: bulk-read -q \"...\" -p src/auth.ts"
+  exit "$LU_EXIT_USAGE"
+fi
+if [ "${#files[@]}" -gt "$LU_MAX_FILES" ]; then
+  lu_err "bulk-read: that's ${#files[@]} files; the limit is $LU_MAX_FILES per question. Split them into smaller groups."
+  exit "$LU_EXIT_USAGE"
+fi
+
+lu_require_tools || exit "$LU_EXIT_FALLBACK"
+
+total_bytes=0
+total_lines=0
+abs_paths=()
+for f in "${files[@]}"; do
+  if [ ! -e "$f" ]; then
+    lu_err "bulk-read: $f doesn't exist. Check the path and try again."
+    exit "$LU_EXIT_USAGE"
+  fi
+  if [ ! -f "$f" ] || [ ! -r "$f" ]; then
+    lu_err "bulk-read: $f isn't a readable file."
+    exit "$LU_EXIT_USAGE"
+  fi
+  if [ ! -s "$f" ]; then
+    lu_err "bulk-read: $f is empty, so there's nothing to read."
+    exit "$LU_EXIT_USAGE"
+  fi
+  if ! lu_is_text "$f"; then
+    lu_err "bulk-read: $f isn't a text file (it looks like an image or other binary file). Leave it out."
+    exit "$LU_EXIT_USAGE"
+  fi
+  total_bytes=$((total_bytes + $(lu_file_bytes "$f")))
+  total_lines=$((total_lines + $(lu_file_lines "$f")))
+  abs_paths+=("$(lu_abs_path "$f")")
+done
+
+if [ "$total_bytes" -gt "$LU_MAX_SEND_BYTES" ]; then
+  lu_err "bulk-read: these files add up to $(lu_commas "$total_bytes") bytes, more than one question can cover ($(lu_commas "$LU_MAX_SEND_BYTES")). Ask about fewer files at a time."
+  exit "$LU_EXIT_USAGE"
+fi
+
+fallback_hint="Read the files normally instead."
+if ! lu_check_ready; then
+  lu_step_aside "$LU_FAIL_CODE" "$LU_FAIL_MESSAGE" "$fallback_hint" "${abs_paths[@]}"
+  exit "$LU_EXIT_FALLBACK"
+fi
+
+build_body() {
+  local f
+  for f in "${files[@]}"; do
+    jq -n --arg path "$(lu_display_path "$f")" --rawfile content "$f" '{path: $path, content: $content}' || return 1
+  done | jq -c -n --arg q "$question" '{mode: "bulk-read", question: $q, files: [inputs]}'
+}
+
+resp="$(build_body | lu_post /v1/delegate)"
+rc=$?
+if ! lu_parse_response "$resp" "$rc"; then
+  lu_step_aside "$LU_FAIL_CODE" "$LU_FAIL_MESSAGE" "$fallback_hint" "${abs_paths[@]}"
+  exit "$LU_EXIT_FALLBACK"
+fi
+
+# It worked, so any earlier pause is over.
+lu_resume
+
+if [ "$json" -eq 1 ]; then
+  printf '%s\n' "$LU_BODY"
+  exit "$LU_EXIT_OK"
+fi
+
+printf '%s\n' "$LU_BODY" | jq -r '.answer'
+
+in_units="$(printf '%s' "$LU_BODY" | jq -r '.usage.input_units // 0')"
+out_units="$(printf '%s' "$LU_BODY" | jq -r '.usage.output_units // 0')"
+cost="$(printf '%s' "$LU_BODY" | jq -r '.usage.cost_cents // 0')"
+saved=$((in_units - out_units))
+[ "$saved" -gt 0 ] || saved=0
+n_files="${#files[@]}"
+noun="files"
+[ "$n_files" -eq 1 ] && noun="file"
+lu_err "Less Usage: read $n_files $noun ($(lu_commas "$total_lines") lines) for you. About $(lu_commas "$saved") tokens stayed out of your context (estimated). Cost: $(lu_dollars "$cost")."
+exit "$LU_EXIT_OK"

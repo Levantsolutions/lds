@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+#
+# Claude Code PreToolUse hook for Bash. Catches the shell's whole-file readers
+# (cat, nl, bat, less, more, and head / tail / sed -n with a range over the
+# threshold) on a large text file, and points the agent to bulk-read instead.
+#
+# It only looks at a single simple command. Pipelines, redirections, command
+# substitution and command lists are left alone: their output is usually
+# filtered, and guessing at them could block legitimate work. Any problem in
+# this script lets the command through.
+#
+# Copyright (c) 2026 Levant Digital Solutions Inc. (placeholder operating name). All rights reserved.
+
+LU_HOME="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || exit 0
+# shellcheck source=../lib/common.sh
+. "$LU_HOME/lib/common.sh" 2>/dev/null || exit 0
+# shellcheck source=../lib/hook.sh
+. "$LU_HOME/lib/hook.sh" 2>/dev/null || exit 0
+
+BIG=999999999
+
+# Number of lines a head/tail invocation asks for. Sets REQ (lines) and REQ_BYTES.
+parse_head_tail() {
+  local tok next_is=""
+  REQ=10
+  REQ_BYTES=0
+  for tok in "$@"; do
+    if [ "$next_is" = "n" ]; then
+      case "$tok" in +*) REQ=$BIG ;; *) REQ="${tok#-}" ;; esac
+      next_is=""
+      continue
+    fi
+    if [ "$next_is" = "c" ]; then
+      REQ_BYTES="${tok#[+-]}"
+      next_is=""
+      continue
+    fi
+    case "$tok" in
+    -n | --lines) next_is="n" ;;
+    -c | --bytes) next_is="c" ;;
+    --lines=+* | -n+*) REQ=$BIG ;;
+    --lines=*) REQ="${tok#--lines=}" ;;
+    -n*) REQ="${tok#-n}" ;;
+    --bytes=*) REQ_BYTES="${tok#--bytes=}" ;;
+    -c*) REQ_BYTES="${tok#-c}" ;;
+    -[0-9]*) REQ="${tok#-}" ;;
+    esac
+  done
+  lu_positive_int "$REQ" || REQ=10
+  lu_positive_int "$REQ_BYTES" || REQ_BYTES=0
+}
+
+# Lines a `sed -n 'A,Bp'` script prints, or nothing if it isn't that shape.
+sed_range() {
+  local script="$1" re='^([0-9]+)(,([0-9]+|\$))?p$' a b
+  [[ $script =~ $re ]] || return 1
+  a="${BASH_REMATCH[1]}"
+  b="${BASH_REMATCH[3]}"
+  if [ -z "${BASH_REMATCH[2]}" ]; then
+    printf '1'
+  elif [ "$b" = '$' ]; then
+    printf '%s' "$BIG"
+  elif [ "$b" -ge "$a" ]; then
+    printf '%s' $((b - a + 1))
+  else
+    printf '1'
+  fi
+}
+
+main() {
+  local input cmd cwd tokens tok prog threshold requested script range f abs hint
+  command -v jq >/dev/null 2>&1 || return 0
+  input="$(cat)"
+  IFS="$LU_SEP" read -r cmd cwd <<EOF
+$(printf '%s' "$input" | jq -r --arg s "$LU_SEP" '[(.tool_input.command // "" | gsub("\n"; "\u0001")), (.cwd // "")] | join($s)' 2>/dev/null)
+EOF
+  [ -n "$cmd" ] || return 0
+  # Only a single simple command. (The quoted '$(' is a literal match.)
+  # shellcheck disable=SC2016
+  case "$cmd" in
+  *$'\001'* | *'|'* | *';'* | *'&'* | *'>'* | *'<'* | *'`'* | *'$('*) return 0 ;;
+  esac
+
+  # Split into words the way the shell would quote them, without running anything.
+  tokens=()
+  while IFS= read -r tok; do
+    tokens+=("$tok")
+  done <<EOF
+$(printf '%s\n' "$cmd" | xargs printf '%s\n' 2>/dev/null)
+EOF
+  # Skip leading VAR=value assignments.
+  while [ "${#tokens[@]}" -gt 0 ] && [[ ${tokens[0]} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
+    tokens=("${tokens[@]:1}")
+  done
+  [ "${#tokens[@]}" -gt 0 ] || return 0
+  prog="$(basename "${tokens[0]}")"
+  tokens=("${tokens[@]:1}")
+  threshold="$(lu_threshold_lines)"
+  requested=$BIG
+  hint=""
+
+  case "$prog" in
+  cat | nl | bat | batcat | less | more | view) ;;
+  head | tail)
+    parse_head_tail ${tokens[@]+"${tokens[@]}"}
+    requested=$REQ
+    if [ "$REQ_BYTES" -gt 0 ]; then
+      [ "$REQ_BYTES" -gt "$(lu_threshold_bytes)" ] || return 0
+    elif [ "$requested" -le "$threshold" ]; then
+      return 0
+    fi
+    hint="Or print a smaller range ($threshold lines or fewer)."
+    ;;
+  sed)
+    case " ${tokens[*]-} " in *" -n "*) ;; *) return 0 ;; esac
+    script=""
+    for tok in ${tokens[@]+"${tokens[@]}"}; do
+      case "$tok" in -*) ;; *)
+        script="$tok"
+        break
+        ;;
+      esac
+    done
+    range="$(sed_range "$script")" || return 0
+    [ "$range" -gt "$threshold" ] || return 0
+    hint="Or print a smaller range ($threshold lines or fewer)."
+    ;;
+  *) return 0 ;;
+  esac
+
+  for f in ${tokens[@]+"${tokens[@]}"}; do
+    case "$f" in -*) continue ;; esac
+    [ "$prog" = "sed" ] && [ "$f" = "$script" ] && continue
+    abs="$(lu_abs_path "$f" "${cwd:-$PWD}")"
+    lu_hook_large_file "$abs" || continue
+    if ! lu_hook_may_block "$abs"; then
+      [ -n "$LU_HOOK_NOTICE" ] && lu_hook_notice "$LU_HOOK_NOTICE"
+      return 0
+    fi
+    lu_hook_deny "$(lu_hook_reason "$abs" "$hint")"
+    return 0
+  done
+  return 0
+}
+
+main
+exit 0

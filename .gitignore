@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.dev/
+.netlify/
+coverage/
+*.log
+.DS_Store
+
+# Secrets never enter the repo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Benchmark working copies (public OSS clones) and raw outputs
+bench/repos/
+bench/out/

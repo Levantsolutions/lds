@@ -1,0 +1,18 @@
+{
+  "name": "lessusage",
+  "owner": {
+    "name": "Less Usage",
+    "url": "https://lessusage.com"
+  },
+  "metadata": {
+    "description": "The Less Usage plugin for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "lessusage",
+      "source": "./plugin",
+      "description": "Saves tokens: large files are read by a smaller, cheaper model and only the answer comes back to Claude.",
+      "version": "0.1.0"
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016 # backticks in messages are literal, for the person to read
+#
+# lessusage: set up and check Less Usage on this computer.
+#
+# Copyright (c) 2026 Levant Digital Solutions Inc. (placeholder operating name). All rights reserved.
+
+set -o pipefail
+
+src="${BASH_SOURCE[0]}"
+while [ -h "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+done
+LU_HOME="$(cd -P "$(dirname "$src")/.." && pwd)"
+# shellcheck source=../lib/common.sh
+. "$LU_HOME/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+Usage: lessusage <command>
+
+Commands:
+  setup     Save your access key on this computer (asks for it; nothing is shown as you type).
+  doctor    Check that everything Less Usage needs is installed and reachable.
+  status    Show whether Less Usage is active, paused, or not set up.
+  resume    End a pause now, so large files go through Less Usage again.
+  version   Show the version.
+
+Your access key is the "lu_..." key from your Less Usage dashboard. It lets this
+computer use your account, so keep it private, like a password.
+EOF
+}
+
+ok() { printf '  [ok]   %s\n' "$*"; }
+bad() { printf '  [fix]  %s\n' "$*"; }
+info() { printf '  [info] %s\n' "$*"; }
+
+install_hint() { # TOOL
+  case "$(uname -s 2>/dev/null)" in
+  Darwin) printf 'Install it with Homebrew: brew install %s' "$1" ;;
+  Linux) printf 'Install it with your package manager, for example: sudo apt install %s' "$1" ;;
+  *) printf 'Install %s and run this again.' "$1" ;;
+  esac
+}
+
+cmd_setup() {
+  local key endpoint="" file dir tmp
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --endpoint)
+      endpoint="${2:-}"
+      shift 2
+      ;;
+    --endpoint=*)
+      endpoint="${1#--endpoint=}"
+      shift
+      ;;
+    --key-stdin) shift ;;
+    *)
+      lu_err "lessusage setup: unknown option $1"
+      return "$LU_EXIT_USAGE"
+      ;;
+    esac
+  done
+  if [ -t 0 ]; then
+    printf 'Paste your Less Usage access key (it starts with lu_), then press Enter: '
+    IFS= read -rs key
+    printf '\n'
+  else
+    IFS= read -r key
+  fi
+  key="$(lu_trim "$key")"
+  if ! [[ $key =~ ^lu_(live|test|dev)_[A-Za-z0-9]{20,100}$ ]]; then
+    lu_err "That doesn't look like a Less Usage access key. Copy it again from your dashboard; it starts with lu_."
+    return "$LU_EXIT_USAGE"
+  fi
+  if [ -n "$endpoint" ] && ! lu_endpoint_is_safe "$endpoint"; then
+    lu_err "The service address must start with https:// (plain http is only allowed for this computer)."
+    return "$LU_EXIT_USAGE"
+  fi
+  dir="$(lu_config_dir)"
+  file="$(lu_config_file)"
+  (umask 077 && mkdir -p "$dir") || {
+    lu_err "Couldn't create $dir."
+    return 1
+  }
+  tmp="$file.tmp.$$"
+  (
+    umask 077
+    {
+      printf '# Less Usage settings. Keep this file private: it holds your access key.\n'
+      printf 'api_key=%s\n' "$key"
+      if [ -n "$endpoint" ]; then
+        printf 'endpoint=%s\n' "${endpoint%/}"
+      elif [ -n "$(lu_config_get endpoint)" ]; then
+        printf 'endpoint=%s\n' "$(lu_config_get endpoint)"
+      fi
+      for k in threshold_lines threshold_bytes; do
+        if [ -n "$(lu_config_get "$k")" ]; then printf '%s=%s\n' "$k" "$(lu_config_get "$k")"; fi
+      done
+    } >"$tmp"
+  ) || {
+    rm -f "$tmp"
+    lu_err "Couldn't save $file."
+    return 1
+  }
+  if ! mv "$tmp" "$file" || ! chmod 600 "$file"; then
+    rm -f "$tmp"
+    lu_err "Couldn't save $file."
+    return 1
+  fi
+  lu_resume
+  printf 'Saved. Less Usage is set up on this computer.\n'
+  printf '%s\n' 'Run `lessusage doctor` to check the connection.'
+}
+
+cmd_doctor() {
+  local problems=0 v endpoint health rc
+  printf 'Less Usage %s: checking this computer\n\n' "$LU_VERSION"
+
+  if [ "${BASH_VERSINFO[0]}" -ge 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 3 ] && [ "${BASH_VERSINFO[1]}" -ge 2 ]; }; then
+    ok "bash $BASH_VERSION"
+  else
+    bad "bash $BASH_VERSION is too old; Less Usage needs 3.2 or later."
+    problems=$((problems + 1))
+  fi
+  if command -v curl >/dev/null 2>&1; then
+    ok "curl $(curl --version 2>/dev/null | awk 'NR==1{print $2}')"
+  else
+    bad "curl isn't installed. $(install_hint curl)"
+    problems=$((problems + 1))
+  fi
+  if command -v jq >/dev/null 2>&1; then
+    v="$(jq --version 2>/dev/null)"
+    case "$v" in
+    jq-1.[0-5] | jq-1.[0-5].*)
+      bad "$v is too old; Less Usage needs jq 1.6 or later. $(install_hint jq)"
+      problems=$((problems + 1))
+      ;;
+    *) ok "$v" ;;
+    esac
+  else
+    bad "jq isn't installed. $(install_hint jq)"
+    problems=$((problems + 1))
+  fi
+
+  if [ -n "$(lu_api_key)" ]; then
+    if [ -n "${LESSUSAGE_API_KEY:-}" ]; then ok "Access key found (from the LESSUSAGE_API_KEY setting)"; else ok "Access key found in $(lu_config_file)"; fi
+  else
+    bad "No access key yet. Run: lessusage setup"
+    problems=$((problems + 1))
+  fi
+
+  endpoint="$(lu_endpoint)"
+  if ! lu_endpoint_is_safe "$endpoint"; then
+    bad "The service address $endpoint isn't encrypted (https). Fix the endpoint setting."
+    problems=$((problems + 1))
+  elif command -v curl >/dev/null 2>&1; then
+    health="$(curl --silent --max-time 10 --connect-timeout 5 "$endpoint/v1/health" 2>/dev/null)"
+    rc=$?
+    if [ "$rc" -eq 0 ] && printf '%s' "$health" | jq -e '.ok == true' >/dev/null 2>&1; then
+      ok "Less Usage service reachable at $endpoint"
+    else
+      if [ "$rc" -ne 0 ]; then bad "$(lu_curl_message "$rc") ($endpoint)"; else bad "The service at $endpoint didn't answer like Less Usage. Check the address."; fi
+      problems=$((problems + 1))
+    fi
+  fi
+
+  if v="$(lu_paused_reason)"; then
+    info "Paused for a few minutes: $v (run \`lessusage resume\` to end the pause now)"
+  fi
+  info "Files over $(lu_threshold_lines) lines are sent through Less Usage."
+
+  printf '\n'
+  if [ "$problems" -eq 0 ]; then
+    printf 'Everything looks good.\n'
+    return 0
+  fi
+  printf '%s to fix (marked [fix] above).\n' "$([ "$problems" -eq 1 ] && echo "1 thing" || echo "$problems things")"
+  return 1
+}
+
+cmd_status() {
+  local reason
+  if [ "${LESSUSAGE_DISABLE:-}" = "1" ]; then
+    printf 'Off: LESSUSAGE_DISABLE=1 is set, so files are read normally.\n'
+  elif [ -z "$(lu_api_key)" ]; then
+    printf '%s\n' 'Not set up: run `lessusage setup` to add your access key.'
+  elif reason="$(lu_paused_reason)"; then
+    printf 'Paused for a few minutes, so files are read normally.\nReason: %s\n%s\n' "$reason" 'Run `lessusage resume` to end the pause now.'
+  else
+    printf 'Active: files over %s lines are read through Less Usage (%s).\n' "$(lu_threshold_lines)" "$(lu_endpoint)"
+  fi
+}
+
+case "${1:-}" in
+setup)
+  shift
+  cmd_setup "$@"
+  ;;
+doctor) cmd_doctor ;;
+status) cmd_status ;;
+resume)
+  lu_resume
+  printf 'Resumed. Large files go through Less Usage again.\n'
+  ;;
+version | --version) printf 'lessusage %s\n' "$LU_VERSION" ;;
+'' | help | -h | --help) usage ;;
+*)
+  lu_err "lessusage: unknown command \"$1\". Run \`lessusage help\` to see the commands."
+  exit "$LU_EXIT_USAGE"
+  ;;
+esac

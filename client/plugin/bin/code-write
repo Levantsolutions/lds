@@ -1,0 +1,339 @@
+#!/usr/bin/env bash
+#
+# code-write: write one new file that follows an existing file's style.
+# A model writes the file through Less Usage, a second pass checks it, and it is
+# saved only if the check passes. Works from any terminal; needs bash, curl, jq.
+#
+# Copyright (c) 2026 Levant Digital Solutions Inc. (placeholder operating name). All rights reserved.
+
+set -o pipefail
+
+src="${BASH_SOURCE[0]}"
+while [ -h "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+done
+LU_HOME="$(cd -P "$(dirname "$src")/.." && pwd)"
+# shellcheck source=../lib/common.sh
+. "$LU_HOME/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+Usage: code-write --spec "what the new file must do" --reference FILE --target NEW_FILE
+
+Writes one new file in the same style as an existing file. The new file is
+checked before it is saved: syntax, that it does everything the spec asks, that
+it only uses things the reference files show, and that it matches their style.
+
+Options:
+  -s, --spec TEXT         What the new file must do (required, or use --spec-file).
+      --spec-file FILE    Read the spec from a file.
+  -r, --reference FILE    The existing file whose style to follow (required).
+  -p, --paths FILE...     More files the new file uses or should be consistent with.
+  -t, --target PATH       Where to save the new file (required unless --print).
+      --overwrite         Replace the target if it already exists.
+      --print             Print the file instead of saving it.
+      --json              Print the full response as JSON (nothing is saved).
+  -h, --help              Show this help.
+      --version           Show the version.
+
+Exit codes:
+  0  The file was written (or printed) and passed the check.
+  2  The command was used wrongly (for example, the target already exists). Fix it and retry.
+  3  Less Usage couldn't help this time. Write the file yourself instead.
+
+Example:
+  code-write -s "A PaymentsRepository with findById, findByOrder and save" \
+    -r src/repos/OrdersRepository.ts -t src/repos/PaymentsRepository.ts
+EOF
+}
+
+spec=""
+spec_file=""
+reference=""
+target=""
+overwrite=0
+print_only=0
+json=0
+extra=()
+
+need_value() {
+  [ "$2" -ge 2 ] || {
+    lu_err "code-write: $1 needs a value after it."
+    exit "$LU_EXIT_USAGE"
+  }
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+  -h | --help)
+    usage
+    exit "$LU_EXIT_OK"
+    ;;
+  --version)
+    printf 'code-write (Less Usage) %s\n' "$LU_VERSION"
+    exit "$LU_EXIT_OK"
+    ;;
+  -s | --spec)
+    need_value "$1" $#
+    spec="$2"
+    shift 2
+    ;;
+  --spec=*)
+    spec="${1#--spec=}"
+    shift
+    ;;
+  --spec-file)
+    need_value "$1" $#
+    spec_file="$2"
+    shift 2
+    ;;
+  -r | --reference)
+    need_value "$1" $#
+    reference="$2"
+    shift 2
+    ;;
+  --reference=*)
+    reference="${1#--reference=}"
+    shift
+    ;;
+  -t | --target)
+    need_value "$1" $#
+    target="$2"
+    shift 2
+    ;;
+  --target=*)
+    target="${1#--target=}"
+    shift
+    ;;
+  -p | --paths)
+    shift
+    while [ $# -gt 0 ]; do
+      case "$1" in -*) break ;; esac
+      extra+=("$1")
+      shift
+    done
+    ;;
+  --overwrite)
+    overwrite=1
+    shift
+    ;;
+  --print)
+    print_only=1
+    shift
+    ;;
+  --json)
+    json=1
+    shift
+    ;;
+  -*)
+    lu_err "code-write: unknown option $1. Run code-write --help to see the options."
+    exit "$LU_EXIT_USAGE"
+    ;;
+  *)
+    extra+=("$1")
+    shift
+    ;;
+  esac
+done
+
+if [ -n "$spec_file" ]; then
+  if [ ! -f "$spec_file" ] || [ ! -r "$spec_file" ]; then
+    lu_err "code-write: can't read the spec file $spec_file."
+    exit "$LU_EXIT_USAGE"
+  fi
+  spec="$(cat "$spec_file")"
+fi
+spec="$(lu_trim "$spec")"
+if [ -z "$spec" ]; then
+  lu_err "code-write: describe the new file with --spec \"...\" (what it must contain and do)."
+  exit "$LU_EXIT_USAGE"
+fi
+if [ "${#spec}" -gt 20000 ]; then
+  lu_err "code-write: the spec is longer than 20,000 characters. Shorten it."
+  exit "$LU_EXIT_USAGE"
+fi
+if [ -z "$reference" ]; then
+  lu_err "code-write: name an existing file to follow with --reference. The new file copies its style."
+  exit "$LU_EXIT_USAGE"
+fi
+if [ -z "$target" ] && [ "$print_only" -eq 0 ] && [ "$json" -eq 0 ]; then
+  lu_err "code-write: say where to save the new file with --target, or use --print to see it instead."
+  exit "$LU_EXIT_USAGE"
+fi
+if [ -n "$target" ] && [ -e "$target" ] && [ "$overwrite" -eq 0 ] && [ "$print_only" -eq 0 ] && [ "$json" -eq 0 ]; then
+  lu_err "code-write: $target already exists. code-write creates new files; add --overwrite to replace it, or edit the file directly."
+  exit "$LU_EXIT_USAGE"
+fi
+if [ -n "$target" ] && [ -d "$target" ]; then
+  lu_err "code-write: $target is a folder. Give the full path of the new file, including its name."
+  exit "$LU_EXIT_USAGE"
+fi
+
+# Reference first, then the other files, without duplicates.
+files=("$reference")
+ref_abs="$(lu_abs_path "$reference")"
+for f in ${extra[@]+"${extra[@]}"}; do
+  [ "$(lu_abs_path "$f")" = "$ref_abs" ] && continue
+  files+=("$f")
+done
+if [ "${#files[@]}" -gt "$LU_MAX_FILES" ]; then
+  lu_err "code-write: that's ${#files[@]} files; the limit is $LU_MAX_FILES. Keep the closest examples only."
+  exit "$LU_EXIT_USAGE"
+fi
+
+lu_require_tools || exit "$LU_EXIT_FALLBACK"
+
+total_bytes=0
+for f in "${files[@]}"; do
+  if [ ! -f "$f" ] || [ ! -r "$f" ]; then
+    lu_err "code-write: $f doesn't exist or isn't a readable file."
+    exit "$LU_EXIT_USAGE"
+  fi
+  if ! lu_is_text "$f"; then
+    lu_err "code-write: $f is empty or isn't a text file. Leave it out."
+    exit "$LU_EXIT_USAGE"
+  fi
+  total_bytes=$((total_bytes + $(lu_file_bytes "$f")))
+done
+if [ "$total_bytes" -gt "$LU_MAX_SEND_BYTES" ]; then
+  lu_err "code-write: these files add up to $(lu_commas "$total_bytes") bytes, more than one request can cover. Keep the closest examples only."
+  exit "$LU_EXIT_USAGE"
+fi
+
+target_abs=""
+[ -n "$target" ] && target_abs="$(lu_abs_path "$target")"
+fallback_hint="Write the file yourself instead."
+
+if ! lu_check_ready; then
+  lu_step_aside "$LU_FAIL_CODE" "$LU_FAIL_MESSAGE" "$fallback_hint"
+  exit "$LU_EXIT_FALLBACK"
+fi
+
+ref_display="$(lu_display_path "$reference")"
+target_display=""
+[ -n "$target" ] && target_display="$(lu_display_path "$target")"
+
+build_body() {
+  local f
+  for f in "${files[@]}"; do
+    jq -n --arg path "$(lu_display_path "$f")" --rawfile content "$f" '{path: $path, content: $content}' || return 1
+  done | jq -c -n --arg spec "$spec" --arg ref "$ref_display" --arg target "$target_display" \
+    '{mode: "code-write", spec: $spec, reference: $ref, files: [inputs]} + (if $target == "" then {} else {target: $target} end)'
+}
+
+resp="$(build_body | lu_post /v1/delegate)"
+rc=$?
+if ! lu_parse_response "$resp" "$rc"; then
+  lu_step_aside "$LU_FAIL_CODE" "$LU_FAIL_MESSAGE" "$fallback_hint"
+  exit "$LU_EXIT_FALLBACK"
+fi
+lu_resume
+
+if [ "$json" -eq 1 ]; then
+  printf '%s\n' "$LU_BODY"
+  exit "$LU_EXIT_OK"
+fi
+
+passed="$(printf '%s' "$LU_BODY" | jq -r '.check.passed // false')"
+if [ "$passed" != "true" ]; then
+  issues="$(printf '%s' "$LU_BODY" | jq -r '(.check.issues // [])[:5] | map("  - " + .) | join("\n")')"
+  lu_err "Less Usage couldn't help this time: the new file didn't pass its automatic check, so nothing was saved. $fallback_hint"
+  [ -n "$issues" ] && lu_err "What the check found:"$'\n'"$issues"
+  exit "$LU_EXIT_FALLBACK"
+fi
+
+# Check the syntax locally with the language's own tool, when it is installed.
+# On success prints the tool used (or nothing); on failure prints its first error lines.
+has() { command -v "$1" >/dev/null 2>&1; }
+run_check() { # LABEL COMMAND...
+  local label="$1" out
+  shift
+  if out="$("$@" 2>&1 >/dev/null)"; then
+    printf '%s' "$label"
+    return 0
+  fi
+  out="${out//$tmpdir\//}"
+  out="${out//__lu_check.mjs/$name}"
+  out="${out//__lu_check.cjs/$name}"
+  printf '%s\n' "$out" | grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*at ' -e '^Node.js v' | head -n 6
+  return 1
+}
+# Node 22's module detection lets a broken .js file that uses import/export pass
+# `node --check`, so check a .js file as both an ES module and CommonJS.
+# shellcheck disable=SC2329 # called through run_check
+node_js_check() {
+  local dir out_m out_c
+  dir="$(dirname "$1")"
+  cp "$1" "$dir/__lu_check.mjs" && cp "$1" "$dir/__lu_check.cjs" || return 0
+  out_m="$(node --check "$dir/__lu_check.mjs" 2>&1)" && return 0
+  out_c="$(node --check "$dir/__lu_check.cjs" 2>&1)" && return 0
+  if grep -Eq '^[[:space:]]*(import|export)[[:space:]{*]' "$1"; then
+    printf '%s\n' "$out_m" >&2
+  else
+    printf '%s\n' "$out_c" >&2
+  fi
+  return 1
+}
+PY_CHECK='import ast, sys
+try:
+    ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])
+except SyntaxError as e:
+    sys.exit("line %s: %s" % (e.lineno, e.msg))'
+local_syntax_check() {
+  case "$1" in
+  *.js) if has node; then run_check "node --check" node_js_check "$1"; fi ;;
+  *.mjs | *.cjs) if has node; then run_check "node --check" node --check "$1"; fi ;;
+  *.py) if has python3; then run_check "Python's parser" python3 -c "$PY_CHECK" "$1"; fi ;;
+  *.sh | *.bash) run_check "bash -n" bash -n "$1" ;;
+  *.json) run_check "jq" jq empty "$1" ;;
+  *.rb) if has ruby; then run_check "ruby -c" ruby -c "$1"; fi ;;
+  *.php) if has php; then run_check "php -l" php -l "$1"; fi ;;
+  *.go) if has gofmt; then run_check "gofmt -e" gofmt -e "$1"; fi ;;
+  esac
+}
+
+tmpdir="$(mktemp -d 2>/dev/null || mktemp -d -t lessusage)" || {
+  lu_err "code-write: couldn't create a temporary folder."
+  exit "$LU_EXIT_FALLBACK"
+}
+trap 'rm -rf "$tmpdir"' EXIT
+name="new-file"
+[ -n "$target" ] && name="$(basename "$target")"
+draft="$tmpdir/$name"
+printf '%s' "$LU_BODY" | jq -j '.answer' >"$draft"
+
+if ! checked_with="$(local_syntax_check "$draft")"; then
+  lu_err "Less Usage couldn't help this time: the new file failed a local syntax check, so nothing was saved. $fallback_hint"
+  lu_err "$checked_with"
+  exit "$LU_EXIT_FALLBACK"
+fi
+
+lines="$(lu_file_lines "$draft")"
+attempts="$(printf '%s' "$LU_BODY" | jq -r '.check.attempts // 1')"
+in_units="$(printf '%s' "$LU_BODY" | jq -r '.usage.input_units // 0')"
+out_units="$(printf '%s' "$LU_BODY" | jq -r '.usage.output_units // 0')"
+cost="$(printf '%s' "$LU_BODY" | jq -r '.usage.cost_cents // 0')"
+
+if [ "$print_only" -eq 1 ]; then
+  cat "$draft"
+else
+  mkdir -p "$(dirname "$target_abs")" || {
+    lu_err "code-write: couldn't create the folder for $target."
+    exit "$LU_EXIT_USAGE"
+  }
+  if ! cp "$draft" "$target_abs"; then
+    lu_err "code-write: couldn't save $target. Check that the folder is writable."
+    exit "$LU_EXIT_USAGE"
+  fi
+  checks="the spec, the reference's style, and only real functions and imports"
+  [ -n "$checked_with" ] && checks="$checks; syntax also checked with $checked_with"
+  noun="lines"
+  [ "$lines" = "1" ] && noun="line"
+  printf 'Wrote %s (%s %s), following %s. Checked: %s.\n' "$target" "$(lu_commas "$lines")" "$noun" "$reference" "$checks"
+  [ "$attempts" -gt 1 ] && printf 'The first draft had problems, so it was rewritten once before saving.\n'
+fi
+
+lu_err "Less Usage: about $(lu_commas $((in_units + out_units))) tokens of reading and writing stayed out of your context (estimated). Cost: $(lu_dollars "$cost")."
+exit "$LU_EXIT_OK"

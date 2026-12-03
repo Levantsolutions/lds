@@ -1,0 +1,27 @@
+{
+  "description": "Less Usage: stops large files from being read whole into the agent's context and points it to bulk-read.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/check-file-size\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/check-bash-read\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

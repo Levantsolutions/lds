@@ -1,0 +1,253 @@
+/**
+ * ZERO RETENTION, verified.
+ *
+ * Hard requirement: the relay never writes request or response content to any
+ * log, file or database, at any log level. Only metadata may be persisted.
+ *
+ * Method: put unique canary strings in every part of a request (file path, file
+ * content, question, spec) and in the model's answer, run real requests through
+ * the production handler, and capture everything the process could emit:
+ *   - stdout and stderr (Netlify Functions ship both to the log drain)
+ *   - every console method
+ *   - every fs write API (sync, callback, promise and stream)
+ * with the Anthropic SDK's own logging turned up to debug (ANTHROPIC_LOG=debug).
+ * Then assert that no canary appears in any form: raw, base64 at every byte
+ * alignment, hex, URL-encoded or JSON-escaped. Error paths are covered too:
+ * a provider error whose message carries content, and invalid input carrying content.
+ *
+ * The "real provider" suite sends a real request to Anthropic through the deployed
+ * Netlify Function entry point. It runs whenever ANTHROPIC_API_KEY is set (CI and
+ * the Phase 0 proof) and is skipped, with a visible notice, when it isn't.
+ */
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CODE_WRITE_SYSTEM } from "../../packages/prompts/src/index";
+import { MockAdapter, ProviderError } from "../../packages/providers/src/index";
+import { createDelegateHandler, createLogger, loadRelayConfig, phase0Authenticator, sha256Hex } from "../../packages/core/src/index";
+
+const KEY = `lu_test_${"c".repeat(40)}`;
+
+function canary(label: string): string {
+  return `LUCANARY${label}${randomBytes(12).toString("hex")}`;
+}
+
+/** Every encoding of `secret` that could plausibly reach a log. */
+function variants(secret: string): string[] {
+  const out = new Set<string>([secret, JSON.stringify(secret).slice(1, -1), encodeURIComponent(secret), Buffer.from(secret).toString("hex")]);
+  // base64 of a substring depends on its byte offset in the surrounding data; cover all three.
+  for (const pad of ["", "a", "ab"]) {
+    const b64 = Buffer.from(pad + secret).toString("base64");
+    const skip = pad.length === 0 ? 0 : 4; // drop the chunk mixed with the padding bytes
+    out.add(b64.slice(skip, b64.length - 4)); // and the tail chunk, which can mix with what follows
+  }
+  return [...out].filter((v) => v.length >= 16);
+}
+
+/** Records everything written anywhere, without letting it reach the terminal or disk. */
+function captureAllOutput() {
+  const captured: string[] = [];
+  const toText = (a: unknown): string => {
+    if (typeof a === "string") return a;
+    if (a instanceof Uint8Array) return Buffer.from(a).toString("utf8");
+    try {
+      return JSON.stringify(a) ?? String(a);
+    } catch {
+      return String(a);
+    }
+  };
+  const record = (...args: unknown[]) => captured.push(args.map(toText).join(" "));
+
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => (record(chunk), true));
+  vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => (record(chunk), true));
+  for (const m of ["log", "info", "warn", "error", "debug", "trace", "dir"] as const) {
+    vi.spyOn(console, m).mockImplementation(record);
+  }
+  const fsWrites = ["writeFileSync", "appendFileSync", "writeSync", "writeFile", "appendFile", "write", "createWriteStream"] as const;
+  for (const m of fsWrites) {
+    vi.spyOn(fs, m).mockImplementation(((...args: unknown[]) => {
+      record(`fs.${m}`, ...args);
+      throw new Error("A file write was attempted during a relay request.");
+    }) as never);
+  }
+  for (const m of ["writeFile", "appendFile"] as const) {
+    vi.spyOn(fsp, m).mockImplementation((async (...args: unknown[]) => {
+      record(`fsp.${m}`, ...args);
+      throw new Error("A file write was attempted during a relay request.");
+    }) as never);
+  }
+  return captured;
+}
+
+function assertNoLeak(captured: string[], secrets: string[]) {
+  const haystack = captured.join("\n");
+  for (const s of secrets) {
+    for (const v of variants(s)) {
+      expect(haystack.includes(v), `payload leaked into output (${s.slice(0, 14)}…, form: ${v.slice(0, 12)}…)`).toBe(false);
+    }
+  }
+  expect(haystack, "a file write was attempted").not.toMatch(/fsp?\./);
+}
+
+function post(body: unknown, key = KEY) {
+  return new Request("http://relay.test/v1/delegate", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+let savedLog: string | undefined;
+beforeEach(() => {
+  savedLog = process.env.ANTHROPIC_LOG;
+  process.env.ANTHROPIC_LOG = "debug";
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  if (savedLog === undefined) delete process.env.ANTHROPIC_LOG;
+  else process.env.ANTHROPIC_LOG = savedLog;
+});
+
+describe("zero retention: production handler, mock model", () => {
+  const c = {
+    path: canary("PATH"),
+    content: canary("CONTENT"),
+    question: canary("QUESTION"),
+    spec: canary("SPEC"),
+    answer: canary("ANSWER"),
+    error: canary("ERROR"),
+  };
+  const fileContent = `export const token = "${c.content}";\nexport function handler() {\n  return "${c.content}-tail";\n}\n`;
+
+  function relay(respond: ConstructorParameters<typeof MockAdapter>[0]) {
+    return createDelegateHandler({
+      provider: new MockAdapter(respond),
+      authenticate: phase0Authenticator(sha256Hex(KEY)),
+      logger: createLogger(), // the production sink: stdout
+      config: loadRelayConfig({}),
+    });
+  }
+
+  it("bulk-read: nothing from the request or the answer reaches any output", async () => {
+    const handle = relay(() => `- \`token\` — src/${c.path}.ts:1 — ${c.answer}`);
+    const captured = captureAllOutput();
+    const res = await handle(post({ mode: "bulk-read", question: `What is ${c.question}?`, files: [{ path: `src/${c.path}.ts`, content: fileContent }] }), { requestId: "r1" });
+    const body = (await res.json()) as { answer: string; error?: unknown };
+    vi.restoreAllMocks();
+    expect(res.status).toBe(200);
+    expect(body.answer).toContain(c.answer); // the content really flowed through
+    expect(captured.some((l) => l.includes('"event":"delegate"'))).toBe(true); // and metadata was logged
+    assertNoLeak(captured, [c.path, c.content, c.question, c.answer, fileContent]);
+  });
+
+  it("code-write: nothing from the spec, references or generated file reaches any output", async () => {
+    const handle = relay((req) =>
+      req.system === CODE_WRITE_SYSTEM ? `<file_content>\nexport const x = "${c.answer}";\n</file_content>` : JSON.stringify({ passed: true, issues: [] }),
+    );
+    const captured = captureAllOutput();
+    const res = await handle(
+      post({ mode: "code-write", spec: `Write ${c.spec}`, reference: `src/${c.path}.ts`, target: `src/${c.path}-new.ts`, files: [{ path: `src/${c.path}.ts`, content: fileContent }] }),
+      { requestId: "r2" },
+    );
+    const body = (await res.json()) as { answer: string; error?: unknown };
+    vi.restoreAllMocks();
+    expect(res.status).toBe(200);
+    expect(body.answer).toContain(c.answer);
+    assertNoLeak(captured, [c.path, c.content, c.spec, c.answer]);
+  });
+
+  it("a provider error whose message carries content is not logged or returned", async () => {
+    const handle = relay(() => {
+      throw new Error(`upstream said: ${c.error} ${c.content}`);
+    });
+    const captured = captureAllOutput();
+    const res = await handle(post({ mode: "bulk-read", question: c.question, files: [{ path: "a.ts", content: fileContent }] }), { requestId: "r3" });
+    const text = await res.text();
+    vi.restoreAllMocks();
+    expect(res.status).toBe(500);
+    assertNoLeak([...captured, text], [c.error, c.content, c.question]);
+  });
+
+  it("a declined or failed call carrying content is not logged or returned", async () => {
+    for (const kind of ["declined", "rejected", "busy", "unavailable", "timeout"] as const) {
+      const handle = relay(() => {
+        throw Object.assign(new ProviderError(kind), { message: c.error });
+      });
+      const captured = captureAllOutput();
+      const res = await handle(post({ mode: "bulk-read", question: c.question, files: [{ path: "a.ts", content: fileContent }] }), { requestId: "r4" });
+      const text = await res.text();
+      vi.restoreAllMocks();
+      assertNoLeak([...captured, text], [c.error, c.content, c.question]);
+    }
+  });
+
+  it("invalid input carrying content is not echoed in the error or the log", async () => {
+    const handle = relay(() => "- x");
+    const captured = captureAllOutput();
+    const responses: string[] = [];
+    const bodies = [
+      { mode: c.question, files: [{ path: "a.ts", content: fileContent }] },
+      { mode: "bulk-read", question: "q", reference: c.path, files: [{ path: "a.ts", content: fileContent }] },
+      { mode: "bulk-read", question: "q", files: [{ path: c.path, content: 42 }] },
+      `{"mode":"bulk-read","question":"${c.question}", broken`,
+    ];
+    for (const b of bodies) responses.push(await (await handle(post(b), { requestId: "r5" })).text());
+    vi.restoreAllMocks();
+    assertNoLeak([...captured, ...responses], [c.question, c.path, c.content]);
+  });
+
+  it("an unauthorized request with content is not logged", async () => {
+    const handle = relay(() => "- x");
+    const captured = captureAllOutput();
+    const res = await handle(post({ mode: "bulk-read", question: c.question, files: [{ path: "a.ts", content: fileContent }] }, `lu_test_${"d".repeat(40)}`), {
+      requestId: "r6",
+    });
+    vi.restoreAllMocks();
+    expect(res.status).toBe(401);
+    assertNoLeak(captured, [c.question, c.content]);
+  });
+});
+
+const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
+if (!hasKey) {
+  // Visible in the test output so a skipped real-provider run is never mistaken for a pass.
+  process.stdout.write("\n[zero-retention] ANTHROPIC_API_KEY is not set: the real-provider leak test is SKIPPED.\n\n");
+}
+
+describe.skipIf(!hasKey)("zero retention: deployed Netlify Function entry, real Anthropic call", () => {
+  it("a real bulk-read leaks nothing, even with ANTHROPIC_LOG=debug", async () => {
+    const userKey = `lu_test_${randomBytes(20).toString("hex")}`;
+    process.env.LESSUSAGE_PHASE0_KEY_SHA256 = sha256Hex(userKey);
+    vi.resetModules();
+    const fn = await import("../../netlify/functions/delegate.mts");
+
+    const secretValue = canary("REAL");
+    const question = canary("REALQ");
+    const fileContent = [
+      "// Configuration for the billing service.",
+      `export const BILLING_SECRET_MARKER = "${secretValue}";`,
+      "export const RETRY_LIMIT = 3;",
+      "export function retryDelay(attempt: number): number {",
+      "  return Math.min(30_000, 2 ** attempt * 100);",
+      "}",
+      "",
+    ].join("\n");
+
+    const captured = captureAllOutput();
+    let res: Response;
+    try {
+      res = await fn.default(
+        post({ mode: "bulk-read", question: `Quote the exact string value of BILLING_SECRET_MARKER. (Request tag: ${question})`, files: [{ path: "src/billing/config.ts", content: fileContent }] }, userKey),
+        { requestId: "real-1" } as never,
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const body = (await res.json()) as { answer: string; error?: unknown };
+    expect(res.status, JSON.stringify(body.error ?? {})).toBe(200);
+    expect(body.answer).toContain(secretValue); // the model really read the content and repeated it
+    expect(captured.some((l) => l.includes('"event":"delegate"') && l.includes('"status":200'))).toBe(true);
+    assertNoLeak(captured, [secretValue, question, fileContent.split("\n")[2]!, fileContent.split("\n")[3]!, body.answer]);
+  }, 90_000);
+});
