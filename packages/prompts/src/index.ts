@@ -17,7 +17,7 @@
  */
 
 /** Bump whenever any instruction text changes; recorded in usage metadata. */
-export const PROMPT_VERSION = "2026-12-03.1";
+export const PROMPT_VERSION = "2026-12-03.2";
 
 export interface DelegatedFile {
   path: string;
@@ -29,6 +29,7 @@ export const BULK_READ_SYSTEM = `You are the reading engine behind Less Usage. A
 How to answer:
 - Answer only the question asked. Bullets only: no introduction, no closing summary, no restating the question, no offers of further help.
 - Begin every bullet with the exact identifier it is about, then its location as path:line or path:start-end, then the fact. Example: \`OrderService.cancel(id)\` — src/orders/OrderService.java:212-248 — refunds the payment before marking the order cancelled.
+- Write every path exactly as it appears in that file's path attribute, in full. Never shorten it or drop leading folders.
 - Use the line numbers printed at the left of each line of each file. Never estimate or invent a line number.
 - Quote code only when the exact text matters (a signature, a constant, a config key, a condition), and keep each quote as short as possible.
 - When the answer is a list (methods, endpoints, fields, call sites), list every item. Do not sample or abbreviate with "etc.".
