@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 // Turns .dev/proof/results.json (from phase0-proof.mjs) into docs/PHASE0-PROOF.md.
 // Every number in the report comes from that file.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const r = JSON.parse(readFileSync(".dev/proof/results.json", "utf8"));
+// A separate fail-open rerun (PROOF_PARTS=failopen) replaces the first run's fail-open section.
+if (existsSync(".dev/proof/results-failopen.json")) {
+  const f = JSON.parse(readFileSync(".dev/proof/results-failopen.json", "utf8"));
+  r.failopen = f.failopen;
+  r.failopen.main_relay_log = f.relay_log;
+  r.slow_relay_log = f.slow_relay_log;
+  r.failopen_date = f.date;
+}
 
 // The harness runs each command synchronously, so relay log lines often arrive
 // after it has moved on. The full relay log is saved at the end; match its
@@ -32,7 +40,7 @@ const r = JSON.parse(readFileSync(".dev/proof/results.json", "utf8"));
     s.with.lessusage_relay_ms = ls.map((l) => l.duration_ms);
   }
   r.extra_main_relay_lines = main.slice(i);
-  if (r.failopen) r.failopen.session_relay_log = delegate(r.slow_relay_log ?? []).slice(0, 5);
+  r.prompt_version ??= main[0]?.prompt_version ?? null;
 }
 const n = (x) => (x === null || x === undefined ? "–" : Number(x).toLocaleString("en-US"));
 const usd = (x, d = 4) => (x === null || x === undefined ? "–" : `$${Number(x).toFixed(d)}`);
@@ -88,6 +96,7 @@ for (const s of r.sweep) {
   p(`| ${s.tier} | ${n(s.lines)} | ${n(s.whole_file_tokens)} | ${n(s.answer_tokens)} | ${n(kept)}${pct} | ${usd(without)} | ${usd(withAgent)} | ${usd(lu)} | ${usd(withAgent + lu)} |`);
 }
 p("");
+p(`Caveat for XL and XXL: Claude Code won't Read a file over 256 KB in one call. An agent without Less Usage reads such a file in parts or searches it, so for those two sizes "agent cost without" is the cost of reading the whole file in parts. The real XL session below shows the agent searched instead.`, "");
 p(`### Real Claude Code sessions: same task, with and without (measured)`, "");
 p(`Same prompt, same file, same model. "Without" ran in a separate home folder with nothing installed. Less Usage's charge is added to the "with" total.`, "");
 p(`| Size | Lines | Run | Turns | Context written (tokens) | Context re-read (tokens) | Output | Claude Code cost | Less Usage | Total |`);
@@ -122,7 +131,7 @@ p(`## 5. Fail-open with a real, working key`, "");
 if (fo.session) {
   const st = fo.session.steps;
   p(`### A real Claude Code session where the model call is cut off`, "");
-  p(`A second relay with its deadline forced to 3 s, so the real Anthropic call is aborted mid-way, the same thing that happens when Netlify's limit is hit.`, "");
+  p(`A second relay with its deadline forced to 3 s, so the real Anthropic call is aborted part-way through, which is what happens when a time limit is hit. Run ${r.failopen_date ?? r.date}${fo.session_attempts ? `; sessions needed: ${fo.session_attempts.length} (a session in which Claude chose Grep instead of bulk-read doesn't exercise the failure)` : ""}.`, "");
   const lines = [];
   for (const x of st) {
     if (x.kind === "tool_use") lines.push(`→ ${x.name} ${x.name === "Bash" ? x.input.command : JSON.stringify(x.input)}`);
@@ -167,6 +176,20 @@ if (r.codeWrite) {
   p(`Self-check passed: ${r.codeWrite.self_check_passed} · model calls: ${r.codeWrite.attempts}`, "");
   if (r.codeWrite.written) p(`<details><summary>The generated file</summary>`, "", fence(r.codeWrite.written, "ts"), "", `</details>`, "");
 }
+
+// 7. Findings (written after reading the results above; the numbers are this run's).
+const sw = Object.fromEntries(r.sweep.map((x) => [x.tier, x]));
+const ss = Object.fromEntries(r.sessions.filter((x) => x.with).map((x) => [x.tier, x]));
+const tot = (x, lu) => (x.cost_usd ?? 0) + (lu ? (x.lessusage_charged_cents ?? 0) / 100 : 0);
+const pctLess = (t) => Math.round(100 * (1 - tot(ss[t].with, true) / tot(ss[t].without, false)));
+p(`## 7. What this shows`, "");
+p(`1. **The whole path works for real.** The hook blocked real Reads in Claude Code; Claude ran bulk-read and answered from it (S and XL sessions); the same command works by hand in a plain terminal; and with a working key every failure (real model call cut off, wrong Less Usage key, service unreachable) produced one plain-English line, a short pause instead of a loop, and Claude carried on by reading normally. The next success ended the pause by itself.`);
+p(`2. **Context: 91% to 99.9% fewer tokens per question.** Answers were ${n(Math.min(...r.sweep.map((x) => x.answer_tokens)))}–${n(Math.max(...r.sweep.map((x) => x.answer_tokens)))} tokens against ${n(sw.S.whole_file_tokens)}–${n(sw.XXL.whole_file_tokens)} for the whole file.`);
+p(`3. **Real sessions: ${pctLess("S")}%, ${pctLess("M")}% and ${pctLess("L")}% cheaper end to end on the 628-, 3,130- and 5,226-line files** (Less Usage's own charge included; on the 3,130- and 5,226-line files the saving came from the block alone, see 5). These are single-question sessions; in a long session the difference grows, because a whole file read early is re-read from cache on every later turn.`);
+p(`4. **The 10,790-line file cost more with Less Usage (${usd(tot(ss.XL.with, true))} vs ${usd(tot(ss.XL.without, false))}).** Two reasons: Claude Code refuses whole-file Reads over 256 KB, so the agent without Less Usage simply searched; and at ${n(sw.XL.whole_file_tokens)} tokens the bulk-read crossed Haiku 5.5's 100K-token line, above which input costs 5× more. Splitting large files into parallel reads under 100K tokens each would keep every call on the cheaper rate and cut time.`);
+p(`5. **After a block, Claude doesn't always choose bulk-read.** In the 3,130- and 5,226-line sessions it searched and read a few targeted lines instead. That still saved money, but none of it passes through Less Usage, so a dashboard counting only bulk-read would under-report savings.`);
+p(`6. **Timings: every size answered in ${(Math.max(...r.sweep.map((x) => x.relay_ms)) / 1000).toFixed(1)} s or less,** under both 30 s and 60 s; the 38,907-line file (${n(sw.XXL.whole_file_tokens)} tokens) took ${(sw.XXL.relay_ms / 1000).toFixed(1)} s, only ${(30 - sw.XXL.relay_ms / 1000).toFixed(1)} s inside 30 s. Which limit Netlify enforces can only be confirmed on a real deploy.`);
+p(`7. **Smaller issues found:** the hook's "about N tokens" figure is about half the real count (it divides bytes by 4; line-numbered code measured about 2 bytes per token). Calls cut off at the deadline are billed by Anthropic for the work done but record no cost in our log, which Phase 1's usage metering must account for.`, "");
 
 writeFileSync("docs/PHASE0-PROOF.md", `${out.join("\n")}\n`);
 console.log("Wrote docs/PHASE0-PROOF.md");

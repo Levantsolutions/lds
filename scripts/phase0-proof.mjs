@@ -34,6 +34,8 @@ const SESSION_MODEL = process.env.PROOF_SESSION_MODEL || "claude-sonnet-5-5";
 const SESSION_BUDGET_USD = process.env.PROOF_SESSION_BUDGET_USD || "1.00";
 const TOTAL_SESSION_BUDGET_USD = Number(process.env.PROOF_TOTAL_SESSION_BUDGET_USD || "3.50");
 const SESSION_TIERS = (process.env.PROOF_SESSION_TIERS || "S,M,L,XL").split(",");
+const PARTS = (process.env.PROOF_PARTS || "sweep,codewrite,sessions,failopen").split(",");
+const RESULTS_FILE = process.env.PROOF_RESULTS_FILE || "results.json";
 const CLAUDE_DIR = dirname(spawnSync("bash", ["-lc", "command -v claude"], { encoding: "utf8" }).stdout.trim() || "/opt/node22/bin/claude");
 
 if (!process.env.ANTHROPIC_API_KEY) {
@@ -193,7 +195,8 @@ function runSession(label, home, cwd, prompt, extraEnv = {}) {
 }
 
 async function main() {
-  rmSync(OUT, { recursive: true, force: true });
+  if (PARTS.includes("sweep")) rmSync(OUT, { recursive: true, force: true });
+  rmSync(HOME, { recursive: true, force: true });
   for (const d of [HOME, HOME_BASE, WORK]) mkdirSync(d, { recursive: true });
 
   const key = mintKey();
@@ -216,7 +219,7 @@ async function main() {
     results.plugin_list = sh("claude", ["plugin", "list"], { env: envFor(HOME) }).stdout;
 
     // 1. Size sweep, by hand in a plain terminal.
-    for (const f of FILES) {
+    for (const f of PARTS.includes("sweep") ? FILES : []) {
       const content = readFileSync(join(ROOT, f.path), "utf8");
       const lines = content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
       const wholeFileTokens = await countTokens(numbered(content));
@@ -251,7 +254,7 @@ async function main() {
     }
 
     // 4. One code-write following a real reference file.
-    {
+    if (PARTS.includes("codewrite")) {
       const ref = "node_modules/@anthropic-ai/sdk/src/resources/models.ts";
       const target = join(OUT, "generated/teams.ts");
       const mark = relay.log.length;
@@ -268,7 +271,7 @@ async function main() {
 
     // 2. Real Claude Code sessions: with Less Usage, and the same task with nothing installed.
     let spent = 0;
-    for (const f of FILES.filter((x) => SESSION_TIERS.includes(x.tier))) {
+    for (const f of PARTS.includes("sessions") ? FILES.filter((x) => SESSION_TIERS.includes(x.tier)) : []) {
       if (spent > TOTAL_SESSION_BUDGET_USD) {
         results.sessions.push({ tier: f.tier, skipped: `total session budget of $${TOTAL_SESSION_BUDGET_USD} reached` });
         continue;
@@ -292,7 +295,7 @@ async function main() {
     results.spend.sessions_usd = spent;
 
     // 3. Fail-open with a working key.
-    {
+    if (PARTS.includes("failopen")) {
       const fo = results.failopen;
       const slowPort = await freePort();
       slowRelay = await startRelay(slowPort, keySha, { LESSUSAGE_DEADLINE_MS: "3000" });
@@ -300,15 +303,26 @@ async function main() {
       const f = FILES[1];
 
       // 3a. A real session where the model call is cut off at the relay's deadline.
-      plain("lessusage resume");
+      // After a block, Claude may choose Grep instead of bulk-read; that run doesn't
+      // exercise the failure, so try again (at most three sessions).
+      const sf = FILES[0];
       const dir = join(WORK, "failopen");
       mkdirSync(join(dir, "src"), { recursive: true });
-      cpSync(join(ROOT, f.path), join(dir, "src", basename(f.path)));
-      const mark = slowRelay.log.length;
-      fo.session = runSession("failopen-session", HOME, dir, `Read src/${basename(f.path)} and answer: ${f.question} Keep the answer to a few short bullets.`, slowEnv);
-      await drain();
-      fo.session_relay_log = relayJson(slowRelay, mark);
-      fo.status_after_session = plain("lessusage status").stdout.trim();
+      cpSync(join(ROOT, sf.path), join(dir, "src", basename(sf.path)));
+      fo.session_attempts = [];
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        plain("lessusage resume");
+        const mark = slowRelay.log.length;
+        const s = runSession(`failopen-session-${attempt}`, HOME, dir, `Read src/${basename(sf.path)} and answer: ${sf.question} Keep the answer to a few short bullets.`, slowEnv);
+        await drain();
+        s.relay_log = relayJson(slowRelay, mark);
+        s.status_after = plain("lessusage status").stdout.trim();
+        fo.session_attempts.push({ attempt, cost_usd: s.cost_usd, used_bulk_read: s.steps.some((x) => x.kind === "tool_use" && x.name === "Bash" && /bulk-read/.test(x.input?.command ?? "")) });
+        fo.session = s;
+        fo.session_relay_log = s.relay_log;
+        fo.status_after_session = s.status_after;
+        if (fo.session_attempts.at(-1).used_bulk_read) break;
+      }
 
       // 3b. By hand: the same cut-off, then what the hook does while paused.
       plain("lessusage resume");
@@ -335,11 +349,12 @@ async function main() {
       process.stdout.write(`  fail-open: session exit ${fo.session.exit}, manual exit ${fo.manual_timeout.code}, wrong key ${fo.wrong_key.code}, unreachable ${fo.unreachable.code}, recovery ${fo.recovery.code}\n`);
     }
   } finally {
+    await drain();
     relay.child.kill();
     slowRelay?.child.kill();
     results.relay_log = relay.log;
     results.slow_relay_log = slowRelay?.log ?? [];
-    writeFileSync(join(OUT, "results.json"), JSON.stringify(results, null, 2));
+    writeFileSync(join(OUT, RESULTS_FILE), JSON.stringify(results, null, 2));
   }
   process.stdout.write(`\nRaw results: ${join(OUT, "results.json")}\n`);
 }
