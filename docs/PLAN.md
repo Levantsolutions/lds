@@ -547,3 +547,29 @@ approve each one in a prompt.
 10. **Admin accounts.** Require MFA? Recommended yes. Also: which email(s) should be the first `superadmin`?
 11. **Legal entity.** Is Less Usage operated by **Levant Digital Solutions Inc.** (footer, Terms, Stripe
     statement descriptor), or by another entity? Governing law is a placeholder until counsel decides.
+
+---
+
+## 19. Phase 0 build notes (verified against Claude Code 2.1.336)
+
+- **Layout.** The client is one self-contained plugin folder, `client/plugin/` (`bin/`, `lib/`, `hooks/`, `skills/`,
+  `.claude-plugin/plugin.json`), inside a local-directory marketplace, `client/.claude-plugin/marketplace.json`.
+  The same `bin/` scripts are what a plain terminal runs. `client/install.sh` copies the marketplace to
+  `~/.lessusage/marketplace`, links the commands into `~/.local/bin`, then runs `claude plugin marketplace add` and
+  `claude plugin install lessusage@lessusage` (verified in an isolated home: installed, user scope, enabled).
+- **PATH.** Claude Code puts an installed plugin's `bin/` on the Bash tool's PATH, so `bulk-read` works inside
+  sessions even before the installer's PATH step.
+- **Hook contract.** A block is `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",
+  "permissionDecisionReason":…}}`. The hooks never return `allow`, so the user's own permission rules always apply.
+  One-time notices use `systemMessage`.
+- **`claude plugin validate`** passes. Warnings to close later:
+  - no icon (Phase 3, with the logo);
+  - the claude.ai plugin directory refuses plugins with a `bin/` folder. This only matters for a future directory
+    listing; the Phase 5 connector is an MCP server and is unaffected.
+- **Plugin `userConfig`** can prompt for values when the plugin is enabled and keep sensitive ones in the OS
+  keychain. Only hooks receive them (`CLAUDE_PLUGIN_OPTION_<KEY>`), not the Bash tool, so the access key stays in
+  `~/.config/lessusage/config` (mode 0600) for now. It's worth revisiting for the Phase 3 two-minute onboarding.
+- **Node 22 quirk.** `node --check` passes a broken `.js` file that uses `export`. `code-write` therefore checks a
+  `.js` file as both an ES module and CommonJS.
+- **Netlify timeout.** The docs give 60 s; `@netlify/functions` 6.1.2 hard-codes 30 s. The relay's deadline is
+  50 s (`LESSUSAGE_DEADLINE_MS`). To confirm on the first real deploy.
