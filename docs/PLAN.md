@@ -1,0 +1,522 @@
+# Less Usage — Implementation Plan (Step Zero)
+
+Status: **awaiting go-ahead.** No code has been written. This plan is written from the build prompt, the
+Solution Architecture document (all sections, including the Changelog), and the LDS Brand Kit.
+
+Product: **Less Usage** · lessusage.com — a token-saving relay for AI coding agents.
+
+---
+
+## 1. Decisions taken without asking (framework, layout, naming)
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Server language | TypeScript on Node 22, Netlify Functions v2 (ESM, `Request`/`Response`) | Native to Netlify; same language for relay, functions and the MCP server; official Anthropic + Stripe SDKs |
+| Front end | Hand-written HTML + CSS + small vanilla TS modules, bundled and minified with esbuild. Multi-page, no SPA framework | The prompt requires a literal `index.html`; also gives total control over the design and a tiny payload |
+| Charts | Hand-drawn SVG, no chart library | Full control over the "estimated" labelling on the chart itself; zero dependency |
+| Client scripts | POSIX-ish **bash + curl + jq** (`bulk-read`, `code-write`, hooks) | Same shape as `shunt`; runs from any terminal with no agent; Windows via Git Bash/WSL. The installer fetches a checksum-pinned static `jq` if it is missing, so hosted users install nothing by hand |
+| Auth | Auth0 Universal Login behind a **server-side BFF** (Netlify Functions do the code exchange; the browser only ever holds an HttpOnly session cookie) | No tokens or auth logic in browser JS |
+| Database | Neon Postgres, **US East (Ohio, aws-us-east-2)** — same region as Netlify Functions' default, so the relay's DB round trips stay short. Local dev/tests use the Postgres 16 already in this container | Confirmed decision; colocated for latency |
+| DB access | `@neondatabase/serverless` Pool in production, `pg` locally, behind one small interface. Plain numbered SQL migrations | Interactive transactions are needed for wallet holds |
+| Tests | Vitest (unit, integration, zero-retention log scan, schema guard), Playwright (end-to-end + screenshots), Stripe **test clocks** for the real period-end cancellation | Test clocks make Stripe itself fire `customer.subscription.deleted` at period end, a real test of item 12 |
+| Admin | Static `/admin` pages in the same site (the architecture doc says "Next.js app" in one place; the build prompt says a protected area of the same site — I follow the build prompt, no framework) | Consistency with the index.html requirement |
+| Env-var names | `LESSUSAGE_*`; also accept `SHUNT_MIN_LINES` and `MIN_LINES` (both appear in the docs) as aliases for the line threshold | The documents use both names |
+
+---
+
+## 2. Repository structure (`levantsolutions/lds`)
+
+```
+lds/
+├── site/                          # Static source → built to dist/ (Netlify publish dir)
+│   ├── index.html                 # Storefront + sign-up / sign-in (literal HTML)
+│   ├── app/                       # Customer console (left-sidebar shell, multi-page)
+│   │   ├── index.html             #   Overview (tiles + chart) / first-run onboarding
+│   │   ├── usage.html  keys.html  wallet.html  billing.html
+│   │   ├── provider.html  install.html  license.html  settings.html
+│   ├── admin/                     # Admin console (same shell, gated by role)
+│   ├── checkout/index.html        # Plan summary + No-refunds notice + Stripe Embedded Checkout
+│   ├── docs/                      # Quickstarts, self-host guide, API reference (left-sidebar nav)
+│   ├── legal/                     # terms.html, privacy.html (drafts, pending counsel)
+│   ├── brand/                     # New Less Usage mark, lockups, favicons, OG card (SVG master)
+│   ├── styles/                    # tokens.css (from the kit), components.css, console.css
+│   └── scripts/                   # TS modules → bundled per page
+├── netlify/
+│   ├── functions/                 # One file per endpoint (see §3)
+│   └── edge-functions/guard.ts    # Redirects signed-out users from /app, non-admins from /admin
+├── packages/
+│   ├── core/                      # db, closed-schema logger, sessions, api keys, wallet (holds),
+│   │                              # pricing, subscription gate, rate limit, typed errors
+│   ├── providers/                 # ProviderAdapter interface + anthropic.ts (openai.ts later)
+│   ├── prompts/                   # ONE source of truth for bulk-read / code-write / self-check
+│   │                              # instructions, used by the relay AND baked into the self-host client
+│   └── mcp-server/                # Phase 5
+├── client/                        # Portable CLI + Claude Code plugin (source)
+│   ├── bin/                       # bulk-read, code-write, lessusage (doctor | update | uninstall)
+│   ├── lib/                       # config, http, fail-open policy, self-host provider call, license verify
+│   ├── plugin/                    # .claude-plugin/plugin.json, hooks/hooks.json,
+│   │                              # hooks/check-file-size, hooks/check-bash-read,
+│   │                              # skills/bulk-reader/SKILL.md, skills/code-writer/SKILL.md
+│   ├── adapters/                  # Phase 4 (other agents) — thin, call the same bin/ scripts
+│   └── build/                     # minify + copyright header + SHA-256 checksums → site/dl/
+├── db/migrations/                 # 0001_init.sql …
+├── bench/                         # Phase 3: our own savings benchmark harness + results
+├── tests/                         # unit/, integration/, retention/, e2e/
+├── docs/                          # PLAN.md, ARCHITECTURE.md, SECURITY.md, RUNBOOK.md, research/
+├── netlify.toml                   # build, redirects, per-path security headers, function config
+└── .github/                       # CI: typecheck, tests, npm audit, gitleaks, shellcheck; dependabot
+```
+
+---
+
+## 3. What runs where
+
+| Tier | Contents | Secrets? |
+| --- | --- | --- |
+| **Static (Netlify CDN)** | All HTML/CSS/JS, docs, brand assets, the minified client bundle under `/dl/` | **None.** Only the Stripe publishable key, which Stripe designs to be public. A build step fails the deploy if any file in `dist/` matches a secret pattern (`sk_`, `rk_`, `whsec_`, `-----BEGIN`, `postgres://`, Auth0 client secret format) |
+| **Netlify Functions** | Auth BFF (`/api/auth/login`, `/callback`, `/logout`), `/api/me`, keys, usage aggregates, wallet, billing (checkout session, portal session, cancel/resume), provider config, install-code exchange, license issue/revalidate, Stripe webhook, admin APIs, and the relay **`POST /v1/delegate`** | Yes — Netlify environment only |
+| **Netlify Edge Function** | Page guard for `/app/*` and `/admin/*` (redirect before HTML ships). Defence in depth only: every data API enforces auth on its own | Session check only |
+| **Separate service** | None at the start. See risk below | — |
+
+**Risk to flag now — /delegate on Netlify Functions.** Synchronous Netlify Functions have a hard execution
+cap (historically 10 s by default and 26 s at most; I could not confirm today's figure because docs.netlify.com
+is blocked from this container) and a ~6 MB request body cap. A large read on a slow model can exceed the time
+cap. Phase 0 measures p50/p95 latency on real files with the chosen model. If p95 gets close to the cap, **I stop
+and show you the numbers** rather than work around it; the fallback is the identical `/v1/delegate` contract on a
+small Fly.io/Render service. `packages/core` is runtime-agnostic, so that move changes the deployment, not the
+code. The client enforces a payload ceiling and fails open above it.
+
+---
+
+## 4. The relay — `POST /v1/delegate`
+
+Contract (exactly as specified): `{ mode: "bulk-read"|"code-write", files: [{path, content}], question?, spec?, reference? }`,
+API key in `Authorization: Bearer lu_…` (the same header the MCP sample uses). Response:
+`{ answer, check?, usage: { input_units, output_units, cost_cents }, model, request_id }`.
+
+Pipeline, in order; every step touches metadata only:
+
+1. **Size guard** before parsing.
+2. **Authenticate.** Phase 0: one key from an env var. Phase 1: per-user keys — `lu_` + 32 random bytes,
+   shown once, stored as HMAC-SHA256(server pepper, key) with an 8-character prefix for lookup and display.
+   Constant-time compare. Checks `revoked_at` and user status (suspended or blocked).
+3. **Rate limit** per key (token bucket in Postgres) and per IP.
+4. **Subscription gate** on every call: `subscriptions.status` must be live. Rejection returns 402 with machine
+   code `subscription_inactive`. Key validity alone is never enough.
+5. **Wallet hold** (no surprise negative balance, even with parallel calls): reserve the worst-case cost
+   (counted input tokens × input price + `max_tokens` × output price, with margin) via one conditional
+   `UPDATE … WHERE balance >= hold`. Not enough balance returns 402 `insufficient_balance` with the top-up URL.
+6. **Provider call** through the adapter. `code-write` runs generation, then a cheap **self-check pass** (parses?
+   matches the reference's conventions?). On failure it makes one regeneration with the issues listed, then
+   returns the answer plus the check verdict.
+7. **Settle** in one transaction: insert the `usage_events` row, convert the hold into the real charge, release
+   the remainder. A sweeper releases holds orphaned by a killed function.
+8. Return. The payload goes out of scope; nothing is written anywhere.
+
+**Zero-retention enforcement (a correctness requirement):**
+- The logger has a **closed schema**: request_id, user_id, key_id, provider, model, units, cost, latency,
+  status, error_code. Any other field is dropped. `console.*` is banned by lint in all server code.
+- Provider error bodies and stack traces are never logged, because they can echo content. Every function
+  has a top-level catch, so the platform never prints an unhandled exception that might carry payload.
+- No third-party error tracker or APM in the request path.
+- **Automated test:** a real request through the real handler (local mock provider by default, real
+  Anthropic when the key is present) with canary strings in the file content, question and answer. It
+  captures stdout, stderr, every logger sink and a dump of every table, then asserts that no canary appears,
+  including base64 and URL-encoded variants. Runs in CI on every push.
+- **Schema guard test:** lists every column in the database and fails if any free-text column is not on a
+  short allowlist (email, reason, note …). This proves no table can hold content, even by mistake.
+- **Disclosed exception** (worded exactly as the architecture doc allows): the chosen provider reads the
+  content to answer, and its own retention policy applies.
+
+**Provider adapter** — `interface ProviderAdapter { send(req): Promise<{ text, inputTokens, outputTokens, model }>; price(model) }`.
+Anthropic is first: official `@anthropic-ai/sdk`, streamed with the final message collected, files wrapped in
+`<file path="…">`, system prompt from `packages/prompts` with prompt caching, and effort configurable. The prices
+are kept in a versioned table with an "as of" date. Adding OpenAI later means writing one file; the relay does not change.
+
+**Token units:** `output_units` = the provider-reported output tokens (the condensed answer, measured).
+`input_units` = the provider-reported input tokens minus the fixed instruction overhead for that prompt version,
+so the dashboard's "without" line reflects the file content, not our instructions. Both columns also store
+`provider_cost_cents` (what we pay) and `cost_cents` (what the customer is charged), so the admin margin view needs
+no extra table. Cost columns are `NUMERIC` with sub-cent precision; a Haiku read can cost a fraction of a cent.
+
+---
+
+## 5. Client — portable scripts + thin Claude Code adapter
+
+- `bulk-read --question "…" --paths a.java b.java` prints the answer on stdout and a one-line savings note on stderr.
+- `code-write --spec "…" --reference ref.ts --target out.ts` writes the file only after the self-check passes, then prints a summary.
+- Both run by hand from any terminal; neither knows Claude Code exists.
+- Config: env vars, then `~/.config/lessusage/config` (mode 0600).
+- **Fail-open matrix.** On `subscription_inactive`, `license_expired`, `insufficient_balance`, `invalid_key`, a
+  timeout, a network error or a 5xx, the scripts exit with a dedicated code and print a clear message.
+- **Hooks.** `hooks.json` registers `PreToolUse` on `Read` and `Bash`.
+  - `check-file-size` blocks a `Read` of a text file over the threshold (default 350 lines) unless it is a
+    targeted read (`limit` ≤ threshold). Images and PDFs are never blocked.
+  - `check-bash-read` catches `cat`, `head`, `tail`, `less` and `sed -n` on large files.
+  - The block reason gives the agent the exact `bulk-read` command.
+- **No fail-open loops.** If delegation comes back inactive, the script records that state (and a short-lived
+  bypass for that path). The hook then **allows the normal Read** instead of blocking again, so the agent reads
+  the file directly. This is item 12's "hook falls back to a normal read".
+- **Skills.** `skills/bulk-reader/SKILL.md` and `skills/code-writer/SKILL.md` tell Claude when to delegate and how.
+- **Distribution without a public repo.** The installer unpacks the minified, checksummed bundle into
+  `~/.lessusage/` and registers it as a **local-directory plugin marketplace**
+  (`claude plugin marketplace add ~/.lessusage/marketplace` → `claude plugin install lessusage@lessusage`).
+  No GitHub repo other than `lds` is involved. I will verify these exact commands against the Claude Code
+  2.1.336 installed here during Phase 0.
+- **Claude Code cloud/web:** a one-line setup-script snippet, documented right after Phase 0, as the
+  architecture doc recommends.
+
+---
+
+## 6. Auth flow — end to end (Google + email/password)
+
+1. **Google, one click.** `index.html` "Continue with Google" → `GET /api/auth/login?connection=google-oauth2`.
+   - The function generates `state`, a PKCE verifier and a `nonce`, and stores them in a 10-minute signed
+     `__Host-` HttpOnly cookie.
+   - It redirects to Auth0 `/authorize`. The `connection` parameter skips the Auth0 page and goes straight
+     to Google's account chooser.
+2. **Email.** The visitor types their email on `index.html` → `/api/auth/login?login_hint=…&screen_hint=signup|login`.
+   - Auth0 Universal Login handles the password step, with the email already filled in.
+   - The page is branded as Less Usage: logo, colours, type, copy. Ideally it is served at `auth.lessusage.com`.
+   - Auth0 handles password policy, breached-password detection and email verification.
+3. **Callback** `/api/auth/callback`:
+   - Verifies `state`.
+   - Exchanges the code using the client secret, server-side only.
+   - Validates the ID token (signature via JWKS, `iss`, `aud`, `nonce`, `exp`).
+   - Requires `email_verified` for password users.
+   - Upserts the user, then creates the wallet, the default provider config and (per Q3) the trial.
+   - A Google and a password identity are linked to one account only when both emails are verified.
+4. **Session.** The `__Host-lu_session` cookie holds an opaque random id, stored hashed in a `sessions` table.
+   - Cookie flags: HttpOnly, Secure, SameSite=Lax.
+   - Idle and absolute expiry.
+   - Revocable: an admin suspend kills every session at once.
+5. **Land back on `index.html`, signed in** (item 7). The auth panel becomes a "You're in — trial active until
+   <date>" card with one primary action, *Open console*. First-time users go to the one-screen onboarding.
+6. **CSRF.** SameSite=Lax, plus an `Origin` check and a custom header on every state-changing call.
+7. **Logout.** Clears the session, then calls Auth0 logout.
+8. **Admins.** Same login, plus an `admin_users` role checked server-side on every admin endpoint. MFA is
+   required for admins (enforced by an Auth0 Action and checked through the `amr` claim) — see Q10.
+
+---
+
+## 7. Billing flow — Stripe, **TEST MODE ONLY**
+
+- **Hard guard.** Every server entry point refuses to start if `STRIPE_SECRET_KEY` begins with `sk_live_` or
+  `rk_live_`. A CI test asserts this guard. Switching to live keys needs your explicit go-ahead, every time.
+- **Setup script** (`npm run stripe:setup`, idempotent, test keys only). It creates:
+  - "Less Usage Hosted" at $2/mo;
+  - "Less Usage Self-Host" at $3/mo;
+  - the wallet top-up configuration;
+  - the Customer Portal configuration (cancel at period end only, invoices, payment methods).
+- **Trial:** `trial_period_days: 90`. How the trial starts (card or no card) is Q3.
+- **Checkout page `/checkout`** (ours). The **No-refunds notice** is shown in full above the payment form, with
+  a required acknowledgement checkbox. **Stripe Embedded Checkout is mounted only after the box is ticked**, so
+  no payment field can appear before the policy has been read.
+  - Stripe's own form repeats the notice (`custom_text.submit`) and links the Terms (`consent_collection`).
+  - The acknowledgement timestamp is stored as metadata.
+  - Wording is the same everywhere: storefront, pricing, FAQ, Terms §8 and the top-up flow.
+- **Wallet top-ups:** Checkout in `payment` mode (preset and custom amounts), with the same notice placement.
+- **Webhooks** `/api/stripe/webhook`:
+  - The signature is verified against the raw body, and events are made idempotent through a
+    `stripe_events` table.
+  - `checkout.session.completed` links the subscription, or credits the wallet through the ledger.
+  - `customer.subscription.created` / `.updated` mirror trial and period dates and `cancel_at_period_end`.
+  - **`customer.subscription.updated` never sets status to `canceled`. Only `customer.subscription.deleted`
+    does** (item 12).
+  - `invoice.paid` records the fee for "Spend this period" and renews self-host licences.
+  - `invoice.payment_failed` mirrors `past_due` (see Q6).
+- **Cancel.** "Cancel plan" calls `subscriptions.update(cancel_at_period_end: true)`. Our row records only the
+  flag; status stays `active`/`trialing`. The console shows "Active until <date> — won't renew" with *Resume*.
+  The relay keeps serving until Stripe's period-end `deleted` webhook flips the status.
+- **Item 12 tests.**
+  - (a) Cancel a test subscription, then confirm `/delegate` still succeeds.
+  - (b) Deliver the period-end webhook, then confirm `/delegate` returns `subscription_inactive` and the hook
+    allows a normal Read.
+  - Both run in CI with signed synthetic events. They also run once **for real**: a Stripe test clock is
+    advanced past the period end, Stripe itself sends the webhook to the deployed site, and I show you the
+    result.
+- **Left to Stripe** (per the Admin section): invoices, receipts, payment methods, dunning, refund mechanics,
+  coupons. Trial-ending reminder emails are turned on in Stripe's settings, which satisfies the FAQ's "you'll
+  get an email before the trial ends".
+
+---
+
+## 8. Dashboard data flow (item 11)
+
+```
+usage_events (metadata only) ──► GET /api/usage/summary?from&to&tz ──► tiles + chart (SVG)
+invoices mirror (from invoice.paid) ─┘        (one aggregate SQL, index on user_id, ts)
+```
+
+| Tile | Computation | Labelling |
+| --- | --- | --- |
+| Spend This Period | Σ `cost_cents` in range + subscription fees invoiced in range ($0.00 during the trial) | Exact (real charges) |
+| Estimated Tokens Saved | Σ max(`input_units` − `output_units`, 0) | **"Estimated" badge on the tile** |
+| Estimated $ Saved | tokens saved × the list input price of your agent's model (default Claude Opus 5.5, $4/MTok, stated on the tile with an "as of" date; changeable) | **"Estimated"** badge + basis line |
+| Biggest Single Save | max per-request (`input_units` − `output_units`), with date and mode — e.g. "182,431 tokens · Dec 2 · bulk-read" | Estimated (same reconstruction) |
+
+**Chart:** two daily series in the user's timezone, with missing days filled as zero.
+- **Tokens used with Less Usage — measured** (`output_units`): a solid line.
+- **Estimated tokens without Less Usage** (`input_units`): a dashed line, labelled directly on the line as
+  *estimated*. A caption printed on the chart itself says the line is reconstructed from the size of blocked
+  reads, because the undelegated read never happens. The disclosure is never only in a tooltip.
+
+Range control: current billing period (default), 7 d, 30 d, 90 d, custom. A recent-activity table uses the same
+rows: time, mode, model, tokens in/out, cost. Nothing on the page ever comes from content, because none is stored.
+
+---
+
+## 9. Data model (all metadata; no content table exists)
+
+The architecture doc's tables:
+
+| Table | Fields |
+| --- | --- |
+| `users` | id, auth0 sub, email, status, created_at |
+| `subscriptions` | id, user_id, plan (`hosted`\|`self_host`), stripe ids, status, trial_ends_at, current_period_end, cancel_at_period_end |
+| `api_keys` | id, user_id, prefix, key_hash, created_at, last_used_at, revoked_at |
+| `wallets` | user_id, balance_cents |
+| `usage_events` | id, user_id, ts, provider, model, mode, input_units, output_units, provider_cost_cents, cost_cents, status |
+| `provider_configs` | user_id, provider, model, effort |
+| `self_host_licenses` | id, user_id, signed_license, issued_at, expires_at |
+
+Admin tables: `admin_users`, `audit_log` (append-only, enforced by a DB trigger), `credits` (the ledger),
+`support_tickets`, `customer_notes`, `abuse_flags`.
+
+Tables I add, all metadata:
+
+| Table | Purpose |
+| --- | --- |
+| `sessions` | Login sessions |
+| `wallet_holds` | Reservations taken before a provider call |
+| `stripe_events` | Webhook idempotency |
+| `invoices` | Mirror for the Spend tile |
+| `install_codes` | One-time onboarding codes |
+| `rate_limits` | Token buckets |
+| `ip_blocklist` | Repeat sign-ups after a ban |
+| `schema_migrations` | Migration bookkeeping |
+
+Every balance change is a ledger row; there are no in-place edits without a row.
+
+---
+
+## 10. Admin control plane (Phase 1.5)
+
+- Same left-sidebar console shell.
+- **Built first** (as specified): customer search, the credits ledger (credit, debit and `fee_waiver`, each with
+  a required reason, capped by role) and the audit log (written in the same transaction, *before* the action
+  takes effect).
+- **Then:**
+  - the customer profile (plan, trial and period dates, wallet, key prefixes, usage, notes, tickets, audit
+    trail, and deep links to the customer's Stripe Dashboard pages);
+  - the abuse queue with a one-call block (revoke all keys, suspend login, optionally cancel; reason required);
+  - the IP blocklist;
+  - tickets, notes and canned responses;
+  - the margin view (provider cost vs revenue);
+  - reporting (MRR, active trials, trial→paid conversion, churn, CSV export).
+- **Roles:** `superadmin`, `support`, `billing_ops`, `read_only`, enforced on the server for every endpoint.
+
+---
+
+## 11. Self-host (Phase 2)
+
+- **Licence:** a signed string `base64url(payload).base64url(signature)`, **ECDSA P-256**, carrying
+  `{lic_id, sub, plan, iat, exp, ver}`.
+  - P-256 rather than Ed25519, so plain `openssl dgst -verify` checks it on both Linux OpenSSL and macOS
+    LibreSSL, with no extra dependency.
+  - The private key exists only in Netlify's environment. The public key ships in the client.
+- **Issuing and renewal:** issued when the self-host checkout completes. `exp` = trial end or period end, plus
+  3 days of grace. It is re-issued on `invoice.paid` and is not renewed after `customer.subscription.deleted`.
+- **Daily revalidation:** the client sends only the licence id and a timestamp to `/api/license/check` and
+  caches the answer.
+  - Offline: it keeps working on the last good licence until `exp`.
+  - Expired: it **fails open** and stops delegating; the agent reads directly.
+- **Provider calls:** direct from the script to the customer's own provider, using their key, which never
+  leaves their machine. The same `packages/prompts` instructions and the same self-check run locally.
+- **Doctor command** (Self-Host Guide step 4) checks: licence, provider key reachability, `jq`, hooks registered.
+- **Caveat you should see explicitly:** self-host has no server in the request path, so its licence check is
+  necessarily client-side. Someone who edits their local copy can remove it. The protection there is friction
+  (minified files) plus the Terms. The **authoritative server-side check** applies to hosted mode, where every
+  `/v1/delegate` call checks key, status and balance on the server. This is consistent with your code-protection
+  note.
+
+---
+
+## 12. Storefront + onboarding (Phase 3)
+
+- **`index.html`**, using the architecture doc's copy, in this order:
+  - hero: the headline you pick (Q8) + the exact caveat line;
+  - the trust strip;
+  - the 5-step explainer diagram (custom SVG);
+  - the "why this is actually safe" section, with its precise claim and caveat;
+  - the "Maximum privacy? Self-host instead" secondary call to action;
+  - how it works;
+  - savings: **our own benchmark**, shown as "up to", with the method;
+  - the comparison, from the competitor section;
+  - pricing, including the No-refunds notice;
+  - the FAQ;
+  - the footer and the legal drafts.
+- **The sign-in panel lives in the page itself.** Google is the most prominent button; the email path is one
+  field away. The trial terms are stated before anyone clicks. No dark patterns.
+- **Spotify by name:** off by default. I use the doc's safe wording ("inspired by a proven internal technique
+  used at a major tech company"). If you want the name, **legal review is required before publishing**, and I
+  will raise it again at that gate.
+- **Two-minute onboarding, one screen, three steps:**
+  1. **Signed up** with Google (card per Q3). The trial is active.
+  2. **One pasted command:** `curl -fsSL https://lessusage.com/install/<one-time-code> | bash`.
+     - The code is single-use with a 15-minute life.
+     - It is exchanged server-side for a **freshly minted API key**, written to `~/.config/lessusage` (0600),
+       so the key never appears in shell history.
+     - The installer detects Claude Code (and later other agents) and installs the plugin, hooks and skills
+       with no manual file editing.
+  3. **An automatic test delegation** on a bundled ~1,200-line sample file. The console polls and shows the
+     **real token-savings number** from that `usage_events` row on the same screen.
+- **Benchmark harness (`bench/`):** fixed questions over 2–3 public open-source codebases, with the
+  distribution of savings published, method included (Q9).
+- **Live Stripe keys:** not switched in this phase. Your explicit go-ahead is required.
+
+---
+
+## 13. Phase 4 — additional agents · Phase 5 — MCP connector
+
+- **Phase 4.**
+  - A written research spike per agent, taken only from each agent's own official docs (Codex CLI, Gemini CLI,
+    Copilot CLI, Cursor, Cline, Windsurf, Amazon Q).
+  - Output: `docs/research/agents.md` with the confirmed hook/extension surface and its pattern (A or B).
+  - Then build adapters only where confirmed. Each calls the same `bin/bulk-read` and `bin/code-write`.
+  - The "Antigravity" cell is not built until verified.
+  - Needs network access to those docs sites.
+- **Phase 5.**
+  - The doc's MCP server (`delegate_read`, `delegate_write`) calling the identical `/v1/delegate` with the
+    same per-user key. This covers Claude Desktop and Claude Code over stdio.
+  - **Flag:** Claude.ai *web* connectors need a *remote* MCP server (HTTP + OAuth), not stdio. I would add a
+    remote MCP endpoint as one more Netlify Function using Auth0 as the OAuth server. It is the same relay and
+    the same billing, but it is a new endpoint, so I'll confirm before building it.
+  - Surfaces with no tool-calling at all are flagged to you, not worked around.
+
+---
+
+## 14. Security baseline (every phase)
+
+- **HTTPS, set per path in `netlify.toml`:**
+  - HSTS: 2 years, includeSubDomains, preload.
+  - A strict CSP with no inline scripts: `default-src 'self'`; Stripe allowed only on `/checkout` and billing
+    pages; `frame-ancestors 'none'`; `base-uri 'none'`; `form-action` limited to self and the auth domain.
+  - `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP.
+- **Fonts are self-hosted** (Plus Jakarta Sans, and Inter for the wordmark), so there is no third-party request
+  on page load.
+- **No secrets in shipped files:** the build-time scan above, plus gitleaks in CI. `.env*` is git-ignored and
+  never published.
+- **CI:** rate limiting is tested; `npm audit` + Dependabot; `shellcheck` on every client script; typecheck +
+  tests on every push.
+- **Key and session handling:** API keys are hashed and revocable; sessions are revocable; admin MFA; the audit
+  log is immutable; abuse blocking is in place.
+- **Operations:** Neon point-in-time restore for backups, and a runbook (rotate the pepper and keys, incident
+  steps).
+
+---
+
+## 15. Design direction
+
+**Brand.** Taken from the LDS kit, with the name and mark replaced completely by Less Usage.
+- Kept as is:
+  - Star canvas `#F8F9FA`;
+  - navy bands `#1E3A8A` / `#172554`;
+  - green accent: mint `#6EE7B7` on dark grounds, emerald `#065F46` on light;
+  - amber `#B45309` reserved for the primary call to action and the focus ring;
+  - Plus Jakarta Sans;
+  - 14 px / 10 px radii, the soft slate shadow, the faint line grid on bands, and quiet motion that respects
+    `prefers-reduced-motion`.
+- **New mark**, built on the kit's construction grid (x unit, 0.5x clear space, a two-line wordmark flush with
+  the plate — **LESS / USAGE** — outlined Inter Bold/Light, green dot).
+  - Concept: a wide band of lines passes through a gate and leaves as one thin mint line. It shows the product
+    (a large read in, a small answer out) and is a deliberate sibling of the LDS arrow-through-letters device.
+  - I'll show you 2–3 mark concepts before applying one.
+- **Console (customer + admin): an enterprise-console feel** (the gravity of the Azure portal or Oracle Cloud
+  Console, with Linear-level finish).
+  - A **fixed left sidebar holds every module and list**, as you asked: Overview, Usage, API Keys, Wallet,
+    Billing & Plan, Provider & Model, Install & Agents, Self-host License, Settings, Docs. The admin console
+    lists Customers, Credits Ledger, Audit Log, Abuse, Tickets, Reports.
+  - The sidebar is grouped, collapsible and fully keyboard-navigable.
+  - The top bar has breadcrumbs, a permanent **TEST MODE** badge while Stripe is in test, and the account menu.
+  - Data tables use tabular figures, right-aligned numbers and sticky headers.
+  - The docs use the same sidebar.
+- **Deliberate deviations from the kit** (yours to veto):
+  - A monospace face (JetBrains Mono, self-hosted) **only** for code, commands and API keys.
+  - I fix the kit's failing contrast pairs inside the product (for example, a mint focus ring on navy instead
+    of 2.1:1 amber) to meet WCAG 2.2 AA.
+
+---
+
+## 16. Phase sequence and demo gates
+
+| Phase | Build | Gate (I stop and show you real requests) |
+| --- | --- | --- |
+| **0** | Scaffold + CI → prompts + Anthropic adapter → relay with env key → `bulk-read`/`code-write` → plugin (hooks + skills) → zero-retention test → latency measurement | A real file over 350 lines: the hook blocking a Read in a real `claude` session, `bulk-read` answering through the hook **and** by hand in a plain terminal, tokens saved, latency against the Netlify cap |
+| **1** | Migrations → brand mark + design system + console shell → Auth0 BFF → Stripe setup + checkout with the notice → webhooks → wallet with holds → per-user keys → dashboard → cancellation gating + both tests + a real test-clock run | Sign-up → console with real tiles and chart, both halves of item 12, Stripe in test mode (screenshots and a short recording) |
+| **1.5** | Admin: search, ledger, audit log → profile, abuse, tickets, notes, reports | Admin actions with their audit rows |
+| **2** | Licence signing + revalidation + self-host client + doctor | A self-host delegation with nothing touching our servers; licence lapse failing open |
+| **3** | Storefront, polished auth, two-minute onboarding, benchmark, legal drafts | The full public journey; **legal flag** for any company naming |
+| **4** | Research spike → adapters | Findings doc first, then a working adapter |
+| **5** | MCP connector | A delegated read from Claude Desktop |
+
+Commits go to `claude/upbeat-faraday-udaty6` in `levantsolutions/lds` only.
+
+---
+
+## 17. Access I need (this container's network reaches only package registries)
+
+| When | What | How |
+| --- | --- | --- |
+| Phase 0 | Anthropic API key | Secure credential form for `api.anthropic.com` (never pasted in chat), plus allowing that host |
+| Phase 1 | Auth0 tenant (US): Google + Database connections, a Regular Web App | Domain/client id in Netlify env; client secret in Netlify env only. Allow the tenant host here for end-to-end tests |
+| Phase 1 | Stripe account in **test mode** | Test secret key via the credential form (`api.stripe.com`); publishable key is public |
+| Phase 1 | Neon project, US East (Ohio) | Connection string goes **only** into Netlify env vars; I use local Postgres here |
+| Phase 1 | Netlify site connected to `levantsolutions/lds`, branch deploys on | You connect it in the Netlify UI; I supply `netlify.toml`. I'll need the branch-deploy hostname allowed for live tests |
+| Phase 3 | DNS for `lessusage.com` (+ `auth.lessusage.com` for Auth0) | Your registrar |
+| Phase 4 | Docs sites for each agent | Allowed hosts, exact names |
+
+I will propose each network/credential change through the environment tools at the moment it is needed; you
+approve each one in a prompt.
+
+---
+
+## 18. Open questions (cost / security / data retention)
+
+1. **Default delegation model.**
+   - Recommended: **Claude Haiku 5.5** ($0.10 / $0.50 per MTok) for `bulk-read`, and **Claude Sonnet 5.5**
+     ($2 / $10) for `code-write` generation, with Haiku 5.5 running the self-check. Users can switch.
+   - The architecture doc's "Claude Sonnet 5, high effort" as the default for everything would cost about 20×
+     more per read and runs slower, which raises the timeout risk.
+2. **Pay-as-you-go price.** Item 9 says to charge "actual provider cost"; the Pricing section says provider cost
+   plus a 20–30% margin.
+   - Recommended: provider cost **+25%**, minimum top-up **$5**.
+3. **How the trial starts.**
+   - (A) Recommended, and matches the Phase 3 onboarding: **no card at sign-up**. The trial is created
+     server-side, a card is added via Stripe Checkout before the trial ends, and the No-refunds notice and
+     acknowledgement come before any card field. With no card at trial end, Stripe ends the subscription and
+     the client fails open.
+   - (B) Card required up front: more friction, much lower abuse.
+   - Trial usage allowance from our pooled key: recommended **$3/month**. The doc's $10 example is a large
+     abuse surface for no-card accounts. It comes with daily caps and abuse flags.
+4. **Other non-success responses** (`insufficient_balance`, `invalid_key`, relay down): recommended **fail open**
+   with a visible one-line notice ("Less Usage paused — wallet empty, top up at …"), the same as
+   `subscription_inactive`. The agent is never blocked.
+5. **Data retention at the provider.** The pooled Anthropic key falls under Anthropic's standard API retention
+   unless your organisation has a zero-data-retention agreement with Anthropic.
+   - Do you have one, or want to pursue one? This changes how strong the FAQ and Terms wording can be.
+6. **`past_due`** (a payment failed while Stripe retries): recommended **keep serving** during Stripe's retry
+   window, and block on `unpaid` and `canceled`.
+7. **Password step location.** With Universal Login, the password field lives on Auth0's hosted page (branded as
+   Less Usage; ideally at `auth.lessusage.com`, which may need a paid Auth0 plan). `index.html` holds the
+   Google button and the email field that hands off.
+   - Is that acceptable? Putting the password field literally on `index.html` would need Auth0's embedded
+     login, which Auth0 discourages.
+8. **Hero headline**, from the three options in the doc.
+   - Recommended: *"We built this so we can't see your code."*
+   - Its "up to 90%" is replaced by our own benchmark figure once measured.
+9. **Benchmark.** May I clone 2–3 public open-source repositories (not from your GitHub account) and spend
+   roughly $5 of API usage on the benchmark?
+10. **Admin accounts.** Require MFA? Recommended yes. Also: which email(s) should be the first `superadmin`?
+11. **Legal entity.** Is Less Usage operated by **Levant Digital Solutions Inc.** (footer, Terms, Stripe
+    statement descriptor), or by another entity? Governing law is a placeholder until counsel decides.
