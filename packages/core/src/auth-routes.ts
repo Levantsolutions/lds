@@ -264,6 +264,8 @@ export function createAuthRoutes(deps: AuthDeps) {
           }
         : null,
       wallet: { balance_micros: Number(r?.balance_micros ?? 0) },
+      // Live Stripe keys are refused at start-up, so payments are always in test mode in this build.
+      stripe_test_mode: true,
     });
   }
 

@@ -12,6 +12,7 @@ import {
   apiError,
   createAuthRoutes,
   createBillingRoutes,
+  createConsoleRoutes,
   createLogger,
   createOidcClient,
   createStripeGateway,
@@ -31,6 +32,7 @@ type Billing = ReturnType<typeof createBillingRoutes>;
 export interface App {
   db: Db;
   auth: ReturnType<typeof createAuthRoutes>;
+  console: ReturnType<typeof createConsoleRoutes>;
   /** Null until Stripe test keys are configured. */
   billing: Billing | null;
 }
@@ -58,7 +60,12 @@ async function build(): Promise<App> {
   }
   const oidc = createOidcClient(config.oidc);
   const onSignedUp = billing ? (userId: string) => billing.ensureStripeTrial(userId) : undefined;
-  return { db, billing, auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }) };
+  return {
+    db,
+    billing,
+    auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),
+    console: createConsoleRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test" }),
+  };
 }
 
 export interface Meta {
