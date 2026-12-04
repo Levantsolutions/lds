@@ -31,6 +31,26 @@ bash_hook() { bash_input "$1" | "$HOOKS/check-bash-read"; }
   [[ $reason == *"bulk-read --question"* ]]
   [[ $reason == *"--paths '$WORK/src/big.ts'"* ]]
   [[ $reason == *"offset and limit"* ]]
+  [[ $reason == *"Use bulk-read to answer your question"* ]]
+  [[ $reason == *"rather than Grep plus partial reads"* ]]
+}
+
+@test "Read: the token estimate uses about 1.9 bytes per token (measured on real code)" {
+  bytes="$(wc -c <"$WORK/src/big.ts" | tr -d ' ')"
+  run read_hook "$WORK/src/big.ts"
+  reason="$(printf '%s' "$output" | jq -r .hookSpecificOutput.permissionDecisionReason)"
+  expected="$(echo $((bytes * 10 / 19)) | sed -E ':a;s/^([0-9]+)([0-9]{3})/\1,\2/;ta')"
+  [[ $reason == *"about $expected tokens"* ]]
+}
+
+@test "Read: a file too large for Claude Code to open whole (over 256 KB) gets Grep-or-bulk-read advice" {
+  head -c 300000 /dev/zero | tr '\0' 'x' | fold -w 100 >"$WORK/src/huge.ts"
+  run read_hook "$WORK/src/huge.ts"
+  [ "$(printf '%s' "$output" | decision)" = deny ]
+  reason="$(printf '%s' "$output" | jq -r .hookSpecificOutput.permissionDecisionReason)"
+  [[ $reason == *"very large file"* ]]
+  [[ $reason == *"Grep is cheapest"* ]]
+  [[ $reason == *"bulk-read --question"* ]]
 }
 
 @test "Read: the block never says allow (the user's permission rules still apply)" {

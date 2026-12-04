@@ -53,7 +53,24 @@ export type ProviderFailureKind =
   | "timeout" // deadline reached
   | "misconfigured"; // our credentials or model id are wrong
 
+/**
+ * Tokens a failed call may still have cost (counts only). Set when the provider
+ * reported usage before the failure, for example a call cut off mid-answer.
+ */
+export interface PartialUsage {
+  model: string;
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  /** True when any count is our estimate rather than the provider's figure. */
+  estimated: boolean;
+}
+
 export class ProviderError extends Error {
+  /** What the failed call may still have cost us; never content. */
+  usage?: PartialUsage | undefined;
+
   constructor(
     readonly kind: ProviderFailureKind,
     readonly status?: number,

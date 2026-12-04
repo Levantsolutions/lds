@@ -12,18 +12,25 @@
  */
 import { z } from "zod";
 import {
+  BULK_READ_MERGE_SYSTEM,
+  BULK_READ_PART_SYSTEM,
   BULK_READ_SYSTEM,
   CODE_WRITE_SYSTEM,
   PROMPT_VERSION,
   SELF_CHECK_SCHEMA,
   SELF_CHECK_SYSTEM,
+  buildBulkReadMergeUser,
+  buildBulkReadPartUser,
   buildBulkReadUser,
   buildCodeWriteUser,
   buildSelfCheckUser,
+  describePart,
   extractFileContent,
+  planBulkReadParts,
+  relevantPartAnswer,
   type CodeWriteInput,
 } from "../../prompts/src/index";
-import { ProviderError, isPriced, priceCall, type DelegationResult, type ProviderAdapter } from "../../providers/src/index";
+import { ProviderError, isPriced, priceCall, type DelegationResult, type PartialUsage, type ProviderAdapter } from "../../providers/src/index";
 import type { Authenticator } from "./auth";
 import type { ModeConfig, RelayConfig } from "./config";
 import { RelayError } from "./errors";
@@ -99,20 +106,85 @@ export interface RequestMeta {
 interface CallRecord {
   providerCostCents: number;
   chargedCents: number;
+  /** False for a call that failed or was cut off: it may still cost us, but the customer doesn't pay for it. */
+  completed: boolean;
+  /** True when the cost is our estimate (a call cut off before the provider reported its final usage). */
+  estimated: boolean;
+}
+
+/** Every model call made for one request, priced, including calls that failed part-way. */
+class Ledger {
+  readonly calls: CallRecord[] = [];
+  /** What the calls cost us. */
+  providerCents(): number {
+    return this.calls.reduce((s, c) => s + c.providerCostCents, 0);
+  }
+  /** What the customer pays: finished calls only, and nothing when the request fails. */
+  chargedCents(succeeded: boolean): number {
+    return succeeded ? this.calls.reduce((s, c) => s + (c.completed ? c.chargedCents : 0), 0) : 0;
+  }
+  estimated(): boolean {
+    return this.calls.some((c) => c.estimated);
+  }
+}
+
+/** Time spent waiting on the provider: wall time with at least one call in flight. */
+interface Timing {
+  providerMs: number;
+  inFlight: number;
+  since: number;
+}
+
+interface RunContext {
+  signal: AbortSignal;
+  deadlineAt: number;
+  timing: Timing;
+  ledger: Ledger;
 }
 
 interface Outcome {
   answer: string;
   model: string;
-  calls: CallRecord[];
   inputUnits: number;
   outputUnits: number;
   thinkingUnits: number;
   truncated: boolean;
+  chunks?: number;
   check?: { passed: boolean; issues: string[]; attempts: number };
 }
 
 const estimateTokens = (text: string) => Math.ceil(text.length / 4);
+
+const CUT_SHORT_NOTE = "\n- (This answer was cut short at the length limit. Ask a narrower question for the rest.)";
+const NOTHING_FOUND = "- Not in the provided files: nothing in them bears on this question.";
+
+/**
+ * Run `worker` over `items`, at most `limit` at a time. On the first failure,
+ * `onFailure` runs (to cancel the calls still in flight), the remaining items
+ * are not started, every started call is allowed to settle (so each one is
+ * metered), and the first error is thrown.
+ */
+async function runLimited<T, R>(items: T[], limit: number, worker: (item: T, index: number) => Promise<R>, onFailure: () => void): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  let failure: { error: unknown } | undefined;
+  async function lane(): Promise<void> {
+    while (!failure && next < items.length) {
+      const i = next++;
+      try {
+        results[i] = await worker(items[i]!, i);
+      } catch (error) {
+        if (!failure) {
+          failure = { error };
+          onFailure();
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane));
+  if (failure) throw failure.error;
+  return results;
+}
 
 export function createDelegateHandler(deps: DelegateDeps) {
   const now = deps.now ?? (() => performance.now());
@@ -127,35 +199,55 @@ export function createDelegateHandler(deps: DelegateDeps) {
     return Promise.race([counted, timeout]);
   }
 
-  async function call(mode: ModeConfig, system: string, user: string, signal: AbortSignal, timing: { providerMs: number }, jsonSchema?: Record<string, unknown>): Promise<DelegationResult> {
-    const t0 = now();
+  /** Price usage at the model that served it; if that model isn't in our table, at the model we asked for. */
+  function price(usage: Pick<DelegationResult, "model" | "inputTokens" | "cacheReadTokens" | "cacheWriteTokens" | "outputTokens">, requested: string) {
+    return priceCall(isPriced(usage.model) ? usage.model : requested, usage);
+  }
+
+  /**
+   * One model call. Every call is recorded in the request's ledger: a finished
+   * call at its reported usage; a failed or cut-off call at whatever usage the
+   * provider reported before it stopped, or, for a call cut off before any
+   * usage arrived, at an estimate of what it had read.
+   */
+  async function call(mode: ModeConfig, system: string, user: string, ctx: RunContext, opts: { signal?: AbortSignal; jsonSchema?: Record<string, unknown> } = {}): Promise<DelegationResult> {
+    const signal = opts.signal ?? ctx.signal;
+    const t = ctx.timing;
+    if (t.inFlight++ === 0) t.since = now();
     try {
-      return await deps.provider.send({ model: mode.model, effort: mode.effort, system, user, maxTokens: mode.maxTokens, jsonSchema, signal });
+      const r = await deps.provider.send({ model: mode.model, effort: mode.effort, system, user, maxTokens: mode.maxTokens, jsonSchema: opts.jsonSchema, signal });
+      ctx.ledger.calls.push({ ...price(r, mode.model), completed: true, estimated: false });
+      return r;
     } catch (err) {
       // Whatever error a provider raises when our deadline aborts it, report it as a timeout.
-      if (signal.aborted) throw new ProviderError("timeout");
-      throw err;
+      const e = err instanceof ProviderError ? err : signal.aborted ? new ProviderError("timeout") : undefined;
+      let usage: PartialUsage | undefined = e?.usage;
+      if (!usage && signal.aborted) {
+        // Cut off before the provider said anything: assume it had read the whole prompt.
+        usage = { model: mode.model, inputTokens: estimateTokens(system + user), cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0, estimated: true };
+      }
+      if (usage) ctx.ledger.calls.push({ ...price(usage, mode.model), completed: false, estimated: usage.estimated });
+      if (signal.aborted && e?.kind !== "timeout") throw new ProviderError("timeout");
+      throw e ?? err;
     } finally {
-      timing.providerMs += now() - t0;
+      if (--t.inFlight === 0) t.providerMs += now() - t.since;
     }
   }
 
-  /** Price a call at the model that served it; if that model isn't in our table, at the model we asked for. */
-  function price(r: DelegationResult, requested: string): CallRecord {
-    return priceCall(isPriced(r.model) ? r.model : requested, r);
-  }
-
-  async function runBulkRead(body: DelegateBody, signal: AbortSignal, timing: { providerMs: number }): Promise<Outcome> {
+  async function runBulkRead(body: DelegateBody, ctx: RunContext): Promise<Outcome> {
     const mode = cfg.bulkRead;
+    const question = body.question ?? "";
+    const parts = planBulkReadParts(body.files, cfg.partTokens);
+    if (parts.length > 1) return runSplitBulkRead(body, parts, ctx);
+
     const overhead = instructionTokens(mode.model, BULK_READ_SYSTEM);
-    const r = await call(mode, BULK_READ_SYSTEM, buildBulkReadUser(body.files, body.question ?? ""), signal, timing);
+    const r = await call(mode, BULK_READ_SYSTEM, buildBulkReadUser(body.files, question), ctx);
     let answer = r.text.trim();
     if (!answer) throw new ProviderError("unavailable");
-    if (r.truncated) answer += "\n- (This answer was cut short at the length limit. Ask a narrower question for the rest.)";
+    if (r.truncated) answer += CUT_SHORT_NOTE;
     return {
       answer,
       model: r.model,
-      calls: [price(r, mode.model)],
       inputUnits: Math.max(0, r.inputTokens - (await overhead)),
       outputUnits: Math.max(0, r.outputTokens - r.thinkingTokens),
       thinkingUnits: r.thinkingTokens,
@@ -163,10 +255,69 @@ export function createDelegateHandler(deps: DelegateDeps) {
     };
   }
 
-  async function selfCheck(input: CodeWriteInput, content: string, signal: AbortSignal, timing: { providerMs: number }, calls: CallRecord[]): Promise<{ passed: boolean; issues: string[] }> {
+  /**
+   * A read too large for one part: read the parts at the same time, then
+   * combine their answers. All or nothing: if any part fails, the others are
+   * cancelled and the request fails, because an answer missing a part could
+   * mislead the agent.
+   */
+  async function runSplitBulkRead(body: DelegateBody, parts: ReturnType<typeof planBulkReadParts>, ctx: RunContext): Promise<Outcome> {
+    const mode = cfg.bulkRead;
+    const question = body.question ?? "";
+    const overhead = instructionTokens(mode.model, BULK_READ_PART_SYSTEM);
+    const cancel = new AbortController();
+    const partSignal = AbortSignal.any([ctx.signal, cancel.signal]);
+
+    const results = await runLimited(
+      parts,
+      cfg.maxParallelParts,
+      (part, i) => call(mode, BULK_READ_PART_SYSTEM, buildBulkReadPartUser(part, i + 1, parts.length, question), ctx, { signal: partSignal }),
+      () => cancel.abort(),
+    );
+
+    const perPartOverhead = await overhead;
+    let inputUnits = 0;
+    let thinkingUnits = 0;
+    for (const r of results) {
+      inputUnits += Math.max(0, r.inputTokens - perPartOverhead);
+      thinkingUnits += r.thinkingTokens;
+    }
+    const truncated = results.some((r) => r.truncated);
+    const relevant = results
+      .map((r, i) => ({ covers: describePart(parts[i]!), answer: relevantPartAnswer(r.text), r }))
+      .filter((p) => p.answer.length > 0);
+
+    let answer: string;
+    let outputUnits = relevant.reduce((s, p) => s + Math.max(0, p.r.outputTokens - p.r.thinkingTokens), 0);
+    if (relevant.length === 0) {
+      answer = NOTHING_FOUND;
+      outputUnits = estimateTokens(answer);
+    } else if (relevant.length === 1) {
+      answer = relevant[0]!.answer;
+    } else {
+      answer = relevant.map((p) => p.answer).join("\n");
+      if (ctx.deadlineAt - now() > cfg.mergeMinRemainingMs) {
+        try {
+          const m = await call(mode, BULK_READ_MERGE_SYSTEM, buildBulkReadMergeUser(question, relevant), ctx);
+          const merged = m.text.trim();
+          // A merge that was cut short would drop items; the joined part answers are complete.
+          if (merged && !m.truncated) {
+            answer = merged;
+            outputUnits = Math.max(0, m.outputTokens - m.thinkingTokens);
+          }
+          thinkingUnits += m.thinkingTokens;
+        } catch {
+          // The part answers are already in hand; joining them is a complete, if less tidy, answer.
+        }
+      }
+    }
+    if (truncated) answer += CUT_SHORT_NOTE;
+    return { answer, model: results[0]!.model, inputUnits, outputUnits, thinkingUnits, truncated, chunks: parts.length };
+  }
+
+  async function selfCheck(input: CodeWriteInput, content: string, ctx: RunContext): Promise<{ passed: boolean; issues: string[] }> {
     try {
-      const r = await call(cfg.selfCheck, SELF_CHECK_SYSTEM, buildSelfCheckUser(input, content), signal, timing, SELF_CHECK_SCHEMA as unknown as Record<string, unknown>);
-      calls.push(price(r, cfg.selfCheck.model));
+      const r = await call(cfg.selfCheck, SELF_CHECK_SYSTEM, buildSelfCheckUser(input, content), ctx, { jsonSchema: SELF_CHECK_SCHEMA as unknown as Record<string, unknown> });
       const parsed = z.object({ passed: z.boolean(), issues: z.array(z.string()) }).safeParse(JSON.parse(r.text));
       if (parsed.success) return parsed.data;
       return { passed: false, issues: ["The automatic check returned a result Less Usage couldn't read, so the file wasn't verified."] };
@@ -181,35 +332,31 @@ export function createDelegateHandler(deps: DelegateDeps) {
     }
   }
 
-  async function runCodeWrite(body: DelegateBody, signal: AbortSignal, deadlineAt: number, timing: { providerMs: number }): Promise<Outcome> {
+  async function runCodeWrite(body: DelegateBody, ctx: RunContext): Promise<Outcome> {
     const mode = cfg.codeWrite;
     const input: CodeWriteInput = { files: body.files, spec: body.spec ?? "", reference: body.reference, target: body.target };
     const overhead = instructionTokens(mode.model, CODE_WRITE_SYSTEM);
-    const calls: CallRecord[] = [];
 
-    let gen = await call(mode, CODE_WRITE_SYSTEM, buildCodeWriteUser(input), signal, timing);
-    calls.push(price(gen, mode.model));
+    let gen = await call(mode, CODE_WRITE_SYSTEM, buildCodeWriteUser(input), ctx);
     if (gen.truncated) throw new RelayError("output_too_long");
     const firstInputTokens = gen.inputTokens;
     let content = extractFileContent(gen.text);
-    let check = await selfCheck(input, content, signal, timing, calls);
+    let check = await selfCheck(input, content, ctx);
     let attempts = 1;
 
-    if (!check.passed && deadlineAt - now() > cfg.regenerateMinRemainingMs) {
+    if (!check.passed && ctx.deadlineAt - now() > cfg.regenerateMinRemainingMs) {
       attempts = 2;
-      const retry = await call(mode, CODE_WRITE_SYSTEM, buildCodeWriteUser({ ...input, previousIssues: check.issues }), signal, timing);
-      calls.push(price(retry, mode.model));
+      const retry = await call(mode, CODE_WRITE_SYSTEM, buildCodeWriteUser({ ...input, previousIssues: check.issues }), ctx);
       if (!retry.truncated) {
         gen = retry;
         content = extractFileContent(retry.text);
-        check = await selfCheck(input, content, signal, timing, calls);
+        check = await selfCheck(input, content, ctx);
       }
     }
 
     return {
       answer: content,
       model: gen.model,
-      calls,
       inputUnits: Math.max(0, firstInputTokens - (await overhead)),
       outputUnits: Math.max(0, gen.outputTokens - gen.thinkingTokens),
       thinkingUnits: gen.thinkingTokens,
@@ -220,7 +367,9 @@ export function createDelegateHandler(deps: DelegateDeps) {
 
   return async function handleDelegate(req: Request, meta: RequestMeta): Promise<Response> {
     const started = now();
-    const timing = { providerMs: 0 };
+    const timing: Timing = { providerMs: 0, inFlight: 0, since: 0 };
+    const ledger = new Ledger();
+    let succeeded = false;
     const log: LogFields = { request_id: meta.requestId, provider: deps.provider.id, prompt_version: PROMPT_VERSION };
     try {
       if (req.method !== "POST") throw new RelayError("method_not_allowed");
@@ -242,22 +391,21 @@ export function createDelegateHandler(deps: DelegateDeps) {
       log.mode = body.mode;
       log.files_count = body.files.length;
 
+      // The deadline counts from the request's arrival, not from here.
       const deadlineAt = started + cfg.deadlineMs;
-      const signal = AbortSignal.timeout(cfg.deadlineMs);
-      const outcome = body.mode === "bulk-read" ? await runBulkRead(body, signal, timing) : await runCodeWrite(body, signal, deadlineAt, timing);
+      const ctx: RunContext = { signal: AbortSignal.timeout(Math.max(1, Math.round(deadlineAt - now()))), deadlineAt, timing, ledger };
+      const outcome = body.mode === "bulk-read" ? await runBulkRead(body, ctx) : await runCodeWrite(body, ctx);
+      succeeded = true;
 
-      const providerCostCents = outcome.calls.reduce((s, c) => s + c.providerCostCents, 0);
-      const chargedCents = outcome.calls.reduce((s, c) => s + c.chargedCents, 0);
+      const chargedCents = ledger.chargedCents(true);
       Object.assign(log, {
         status: 200,
         model: outcome.model,
-        attempts: outcome.calls.length,
         input_units: outcome.inputUnits,
         output_units: outcome.outputUnits,
         thinking_units: outcome.thinkingUnits,
-        provider_cost_cents: providerCostCents,
-        cost_cents: chargedCents,
         truncated: outcome.truncated,
+        chunks: outcome.chunks,
         self_check_passed: outcome.check?.passed,
       } satisfies LogFields);
 
@@ -283,6 +431,14 @@ export function createDelegateHandler(deps: DelegateDeps) {
       log.error_code ??= relayErr.code;
       return errorResponse(relayErr, meta.requestId, relayErr.code === "rate_limited" ? { "retry-after": "60" } : {});
     } finally {
+      // Every call is metered, including ones that failed or were cut off; the
+      // customer is charged only for a request that succeeded.
+      if (ledger.calls.length > 0) {
+        log.attempts = ledger.calls.length;
+        log.provider_cost_cents = ledger.providerCents();
+        log.cost_cents = ledger.chargedCents(succeeded);
+        if (ledger.estimated()) log.estimated_cost = true;
+      }
       log.duration_ms = now() - started;
       log.provider_ms = timing.providerMs;
       deps.logger.log("delegate", log);

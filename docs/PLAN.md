@@ -571,5 +571,20 @@ approve each one in a prompt.
   `~/.config/lessusage/config` (mode 0600) for now. It's worth revisiting for the Phase 3 two-minute onboarding.
 - **Node 22 quirk.** `node --check` passes a broken `.js` file that uses `export`. `code-write` therefore checks a
   `.js` file as both an ES module and CommonJS.
-- **Netlify timeout.** The docs give 60 s; `@netlify/functions` 6.1.2 hard-codes 30 s. The relay's deadline is
-  50 s (`LESSUSAGE_DEADLINE_MS`). To confirm on the first real deploy.
+- **Netlify timeout.** The docs give 60 s; `@netlify/functions` 6.1.2 hard-codes 30 s. Decision: design against
+  30 s. The relay gives up at 25 s (`LESSUSAGE_DEADLINE_MS`), leaving 5 s to log and answer; the client waits up
+  to 40 s (`LESSUSAGE_TIMEOUT`). To confirm the real figure on the first real deploy, before Phase 3.
+- **Large reads are split (after the first proof run).** Haiku 5.5 charges 5× more per token once a prompt
+  passes 100,000 tokens. Reads estimated over 90,000 tokens (`LESSUSAGE_PART_TOKENS`) are split at line
+  boundaries into even parts, read at the same time (at most 10, `LESSUSAGE_MAX_PARALLEL_PARTS`), and the
+  answers are combined by one more Haiku call. If combining fails or time is short, the part answers are joined
+  as they are. If any part fails, the whole request fails (an answer missing a part could mislead), and the
+  other parts are cancelled.
+- **Block message by size.** Up to 256 KB, Claude's alternative to bulk-read is reading the whole file, so the
+  message names bulk-read as the tool for any question about the file. Over 256 KB, Claude Code itself refuses to
+  open the file whole, so its alternative is searching; the message says Grep is cheapest for one exact name and
+  bulk-read is for questions that need much of the file.
+- **Metering failed and cut-off calls.** Every model call is priced, including one that failed part-way or was
+  cut off at the deadline (usage reported so far, or an estimate of the input read, flagged `estimated_cost`).
+  Customers pay only for calls that finished, and nothing for a request that failed. Phase 1's usage events
+  carry both figures, so our own cost of failures stays visible.

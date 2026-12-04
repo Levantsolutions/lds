@@ -3,7 +3,15 @@
  * response), with the mock model so every branch is deterministic.
  */
 import { describe, expect, it } from "vitest";
-import { BULK_READ_SYSTEM, CODE_WRITE_SYSTEM, PROMPT_VERSION } from "../../packages/prompts/src/index";
+import {
+  BULK_READ_MERGE_SYSTEM,
+  BULK_READ_PART_SYSTEM,
+  BULK_READ_SYSTEM,
+  CODE_WRITE_SYSTEM,
+  NOTHING_RELEVANT,
+  PROMPT_VERSION,
+  SELF_CHECK_SYSTEM,
+} from "../../packages/prompts/src/index";
 import { MockAdapter, ProviderError, type DelegationRequest, type ProviderAdapter } from "../../packages/providers/src/index";
 import { createDelegateHandler, createLogger, loadRelayConfig, phase0Authenticator, sha256Hex } from "../../packages/core/src/index";
 
@@ -209,5 +217,169 @@ describe("provider failures become plain-English, retry-able errors", () => {
     const { res } = await send(bulk);
     expect(res.status).toBe(504);
     expect(Date.now() - t0).toBeLessThan(1_500);
+  });
+});
+
+describe("the default time limits", () => {
+  it("give up at 25 s (designed against a 30 s platform limit) and skip code-write's second pass under 12 s left", () => {
+    const cfg = loadRelayConfig({});
+    expect(cfg.deadlineMs).toBe(25_000);
+    expect(cfg.regenerateMinRemainingMs).toBe(12_000);
+    expect(cfg.partTokens).toBe(90_000);
+  });
+});
+
+/** A file of `n` small functions separated by blank lines (4 lines each). */
+function bigFile(n: number): string {
+  const out: string[] = [];
+  for (let i = 1; i <= n; i++) out.push(`export function f${i}(x: number): number {`, `  return x + ${i};`, "}", "");
+  return `${out.join("\n")}\n`;
+}
+const partNumber = (req: DelegationRequest) => Number(/<part number="(\d+)"/.exec(req.user)?.[1] ?? 0);
+// About 3 parts of 2,000 estimated tokens each.
+const SPLIT = { LESSUSAGE_PART_TOKENS: "2000" };
+const bigRead = { mode: "bulk-read", question: "Where is f150 defined?", files: [{ path: "src/big.ts", content: bigFile(400) }] };
+
+describe("bulk-read of files too large for one part", () => {
+  it("reads the parts at the same time, combines the answers, and meters every call", async () => {
+    const mock = new MockAdapter((req) => {
+      if (req.system === BULK_READ_MERGE_SYSTEM) return "- `f150` — src/big.ts:597-599 — returns x + 150 (merged)";
+      return `- \`part${partNumber(req)}\` — src/big.ts:1 — something`;
+    });
+    const { send } = setup(mock, SPLIT);
+    const { res, json, logs } = await send(bigRead);
+    expect(res.status).toBe(200);
+    const parts = mock.calls.filter((c) => c.systemChars === BULK_READ_PART_SYSTEM.length).length;
+    expect(parts).toBeGreaterThanOrEqual(3);
+    expect(mock.calls.filter((c) => c.systemChars === BULK_READ_MERGE_SYSTEM.length)).toHaveLength(1);
+    expect(mock.calls.every((c) => c.model === "claude-haiku-5-5" && c.effort === "low")).toBe(true);
+    expect(json.answer).toBe("- `f150` — src/big.ts:597-599 — returns x + 150 (merged)");
+    expect(logs[0]).toMatchObject({ status: 200, chunks: parts, attempts: parts + 1 });
+    expect(logs[0].cost_cents).toBeCloseTo(logs[0].provider_cost_cents * 1.25, 6);
+    expect(json.usage.cost_cents).toBeCloseTo(logs[0].cost_cents, 4);
+    expect(logs[0].estimated_cost).toBeUndefined();
+  });
+
+  it("each part sees real line numbers and its own range", async () => {
+    const seen: string[] = [];
+    const mock = new MockAdapter((req) => {
+      if (req.system === BULK_READ_PART_SYSTEM) seen.push(/showing="(\d+-\d+)"/.exec(req.user)?.[1] ?? "whole");
+      return NOTHING_RELEVANT;
+    });
+    const { send } = setup(mock, SPLIT);
+    await send(bigRead);
+    const ranges = seen.map((r) => r.split("-").map(Number) as [number, number]).sort((a, b) => a[0] - b[0]);
+    expect(ranges[0]![0]).toBe(1);
+    for (let i = 1; i < ranges.length; i++) expect(ranges[i]![0]).toBe(ranges[i - 1]![1] + 1);
+    expect(ranges.at(-1)![1]).toBe(1600);
+  });
+
+  it("skips the merge when only one part found something", async () => {
+    const mock = new MockAdapter((req) => (partNumber(req) === 2 ? "- `f150` — src/big.ts:597-599 — returns x + 150" : NOTHING_RELEVANT));
+    const { send } = setup(mock, SPLIT);
+    const { json } = await send(bigRead);
+    expect(json.answer).toBe("- `f150` — src/big.ts:597-599 — returns x + 150");
+    expect(mock.calls.some((c) => c.systemChars === BULK_READ_MERGE_SYSTEM.length)).toBe(false);
+  });
+
+  it("says so plainly when no part found anything", async () => {
+    const { send } = setup(new MockAdapter(() => NOTHING_RELEVANT), SPLIT);
+    const { res, json } = await send(bigRead);
+    expect(res.status).toBe(200);
+    expect(json.answer).toMatch(/^- Not in the provided files:/);
+  });
+
+  it("if the combining step fails, returns the part answers joined, not an error", async () => {
+    const mock = new MockAdapter((req) => {
+      if (req.system === BULK_READ_MERGE_SYSTEM) throw new ProviderError("busy", 529);
+      return `- \`part${partNumber(req)}\` — src/big.ts:1 — something`;
+    });
+    const { send } = setup(mock, SPLIT);
+    const { res, json } = await send(bigRead);
+    expect(res.status).toBe(200);
+    expect(json.answer).toContain("`part1`");
+    expect(json.answer).toContain("`part2`");
+  });
+
+  it("reads at most the configured number of parts at once", async () => {
+    let inFlight = 0;
+    let most = 0;
+    const mock = new MockAdapter(async (req) => {
+      inFlight++;
+      most = Math.max(most, inFlight);
+      await new Promise((r) => setTimeout(r, 20));
+      inFlight--;
+      return req.system === BULK_READ_MERGE_SYSTEM ? "- merged" : `- \`p${partNumber(req)}\` — a:1 — x`;
+    });
+    const { send } = setup(mock, { LESSUSAGE_PART_TOKENS: "1000", LESSUSAGE_MAX_PARALLEL_PARTS: "2" });
+    const { res } = await send(bigRead);
+    expect(res.status).toBe(200);
+    expect(mock.calls.length).toBeGreaterThan(4);
+    expect(most).toBe(2);
+  });
+
+  it("all or nothing: one failed part fails the request, cancels the others, and the customer pays nothing", async () => {
+    const mock = new MockAdapter(
+      (req) => {
+        if (partNumber(req) === 1) throw new ProviderError("busy", 529);
+        return "- late";
+      },
+      { delayMs: (req) => (partNumber(req) === 1 ? 0 : 5_000) },
+    );
+    const { send } = setup(mock, SPLIT);
+    const t0 = Date.now();
+    const { res, json, logs } = await send(bigRead);
+    expect(res.status).toBe(503);
+    expect(json.error.code).toBe("provider_busy");
+    expect(Date.now() - t0).toBeLessThan(2_000); // the other parts were cancelled, not awaited
+    expect(logs[0].cost_cents).toBe(0);
+    expect(logs[0].provider_cost_cents).toBeGreaterThan(0); // the cancelled parts had already read their input
+    expect(logs[0].estimated_cost).toBe(true);
+  });
+});
+
+describe("metering calls that fail or are cut off", () => {
+  it("a call cut off at the deadline is recorded as our estimated cost; the customer pays nothing", async () => {
+    const { send } = setup(new MockAdapter(() => "- late", { delayMs: 2_000 }), { LESSUSAGE_DEADLINE_MS: "200" });
+    const { res, logs } = await send(bulk);
+    expect(res.status).toBe(504);
+    expect(logs[0]).toMatchObject({ status: 504, cost_cents: 0, attempts: 1, estimated_cost: true });
+    expect(logs[0].provider_cost_cents).toBeGreaterThan(0);
+  });
+
+  it("uses the usage the provider reported before a failure, not an estimate", async () => {
+    const err = new ProviderError("unavailable", 500);
+    err.usage = { model: "claude-haiku-5-5", inputTokens: 50_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1_000, estimated: false };
+    const { send } = setup(
+      new MockAdapter(() => {
+        throw err;
+      }),
+    );
+    const { res, logs } = await send(bulk);
+    expect(res.status).toBe(502);
+    // 50,000 × $0.10/M + 1,000 × $0.50/M = $0.0055 = 0.55 cents
+    expect(logs[0].provider_cost_cents).toBeCloseTo(0.55, 6);
+    expect(logs[0].cost_cents).toBe(0);
+    expect(logs[0].estimated_cost).toBeUndefined();
+  });
+
+  it("a request that succeeds is charged only for the calls that finished", async () => {
+    let checks = 0;
+    const mock = new MockAdapter((req) => {
+      if (req.system === CODE_WRITE_SYSTEM) return "<file_content>\nexport const b = 2;\n</file_content>";
+      if (req.system === SELF_CHECK_SYSTEM && checks++ === 0) {
+        const e = new ProviderError("unavailable", 500);
+        e.usage = { model: "claude-sonnet-5-5", inputTokens: 1_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0, estimated: false };
+        throw e;
+      }
+      return JSON.stringify({ passed: true, issues: [] });
+    });
+    const { send } = setup(mock, { LESSUSAGE_REGENERATE_MIN_MS: "999999" });
+    const { res, json, logs } = await send(write);
+    expect(res.status).toBe(200);
+    expect(json.check.passed).toBe(false); // the check couldn't run, so the file is marked unverified
+    expect(logs[0].attempts).toBe(2);
+    // The failed check cost us 1,000 × $2/M = 0.2 cents; the customer pays for the finished calls only.
+    expect(logs[0].provider_cost_cents - logs[0].cost_cents / 1.25).toBeCloseTo(0.2, 6);
   });
 });

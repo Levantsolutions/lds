@@ -11,10 +11,23 @@ export interface RelayConfig {
   bulkRead: ModeConfig;
   codeWrite: ModeConfig;
   selfCheck: ModeConfig;
-  /** Whole-request budget. Netlify's synchronous limit is 60 s; leave room to respond. */
+  /**
+   * Whole-request budget. Designed against a 30 s platform limit (the
+   * @netlify/functions default; Netlify's docs say 60 s, to be confirmed on a
+   * real deploy), leaving 5 s to log and respond.
+   */
   deadlineMs: number;
   /** Below this much remaining time, code-write skips its one regeneration pass. */
   regenerateMinRemainingMs: number;
+  /**
+   * Estimated tokens per part when a bulk-read is split. Kept under Haiku 5.5's
+   * 100,000-token price step (the estimate errs about 8% high).
+   */
+  partTokens: number;
+  /** Most parts read at the same time. */
+  maxParallelParts: number;
+  /** Below this much remaining time, part answers are joined as they are instead of combined by the model. */
+  mergeMinRemainingMs: number;
   /** Request body ceiling; Netlify's buffered payload limit is 6 MB. */
   maxBodyBytes: number;
 }
@@ -47,8 +60,11 @@ export function loadRelayConfig(env: Record<string, string | undefined> = proces
       effort: effort(env.LESSUSAGE_EFFORT_SELF_CHECK, "low"),
       maxTokens: int(env.LESSUSAGE_MAX_TOKENS_SELF_CHECK, 4_000),
     },
-    deadlineMs: int(env.LESSUSAGE_DEADLINE_MS, 50_000),
-    regenerateMinRemainingMs: int(env.LESSUSAGE_REGENERATE_MIN_MS, 20_000),
+    deadlineMs: int(env.LESSUSAGE_DEADLINE_MS, 25_000),
+    regenerateMinRemainingMs: int(env.LESSUSAGE_REGENERATE_MIN_MS, 12_000),
+    partTokens: int(env.LESSUSAGE_PART_TOKENS, 90_000),
+    maxParallelParts: int(env.LESSUSAGE_MAX_PARALLEL_PARTS, 10),
+    mergeMinRemainingMs: int(env.LESSUSAGE_MERGE_MIN_MS, 3_000),
     maxBodyBytes: int(env.LESSUSAGE_MAX_BODY_BYTES, 5 * 1024 * 1024),
   };
 }

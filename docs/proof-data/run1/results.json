@@ -1,0 +1,752 @@
+{
+  "date": "2026-12-03T23:00:20.612Z",
+  "session_model": "claude-sonnet-5-5",
+  "prompt_version": null,
+  "sweep": [
+    {
+      "tier": "S",
+      "path": "node_modules/@anthropic-ai/sdk/src/lib/environments/worker.ts",
+      "lines": 628,
+      "bytes": 27519,
+      "question": "How does the worker decide when to stop, and what does it do on each kind of error?",
+      "exit": 0,
+      "client_seconds": 8.87,
+      "relay_ms": null,
+      "model_ms": null,
+      "whole_file_tokens": 13162,
+      "answer_tokens": 1165,
+      "relay_input_units": null,
+      "relay_output_units": null,
+      "thinking_units": null,
+      "provider_cost_cents": null,
+      "charged_cents": null,
+      "answer": "- `EnvironmentWorker.run(signal?)` — worker.ts:253-281 — polls until `signal` or the constructor's signal aborts; `autoStop: false` is passed to `WorkPoller` (266-268), so the poller does not stop on its own.\n- `WorkItemRun.handle()` — worker.ts:434-436 — holds the lease for the item, ending when the item's signal aborts.\n- Lease loss — worker.ts:476, 481, 556 — `stopSignal` aborts when the lease is lost. The serve path returns early, `cleanEnd` becomes false, and the runner receives `leaseLost: this.lease.lost`.\n- Terminated session — worker.ts:453-455 — the item is skipped without running tools. Force-stop is described in the doc comment (worker.ts:171-172), but the Lease code is not in the provided files.\n- Clean end — worker.ts:481 — `cleanEnd = !stopSignal.aborted` after the runner finishes. This gates the final memory sync (575).\n- `run()` per-item errors — worker.ts:277-279 — caught and logged as `work item failed`; the loop continues to the next item.\n- `#handlePolled` — worker.ts:291-296 — if the lease was lost, the work span is ended.\n- `#serveSession` catch — worker.ts:482-484 — if `stopSignal` is aborted, the error is logged as `work item interrupted` and swallowed; otherwise it is rethrown.\n- `#serveSession` finally — worker.ts:485-488 — always runs skill cleanup, then memory save and removal.\n- `setupSkills` failure — worker.ts:471-475 — logged as a warning and the session continues without skills.\n- `#readSession` — worker.ts:491-505 — retries failed reads with backoff (`READ_BACKOFF_START_MS` 1s, `READ_BACKOFF_CAP_MS` 8s) until the signal aborts. It throws immediately on `isFatal4xx(e)` or abort. Each attempt is bounded by `WORK_REQUEST_TIMEOUT_MS`.\n- Missing sessions token with memory stores — worker.ts:513-520 — throws `SessionMemoryError`. It is thrown inside the try block, so it is rethrown by the catch at 483 unless the stop signal has aborted.\n- Memory-disabled path — worker.ts:512 — with `memorySyncIntervalMs === null`, memory is skipped entirely.\n- Memory save on teardown — worker.ts:569-587 — the final sync runs only after a clean end. The flush always runs. Both are bounded by `MEMORY_FLUSH_TIMEOUT_MS`, and `#saveWithinTimeout` logs a warning if cut off (589-600).\n- `handleItem` argument errors — worker.ts:342-357 — throws `AnthropicError` when `workId`, `environmentId`, or `sessionId` is missing, or when neither an environment key nor a work secret is present.\n- Unresolvable credential — worker.ts:403-407 — the `WorkItemRun` constructor throws when neither a sessions token nor an environment key is available.\n- `handleItem` error handling — worker.ts:372 — calls `itemRun.handle()` without a try/catch, so errors propagate to the caller except those swallowed inside `#serveSession`.\n- Not in the provided files: the force-stop implementation and the `Lease` class internals.",
+      "footer": "Less Usage: read 1 file (628 lines) for you. About 12,081 tokens stayed out of your context (estimated). Cost: $0.0030."
+    },
+    {
+      "tier": "M",
+      "path": "node_modules/@anthropic-ai/sdk/src/client.ts",
+      "lines": 3130,
+      "bytes": 137139,
+      "question": "What are the retry rules: which responses are retried, the default number of retries, and how the delay between retries is calculated?",
+      "exit": 0,
+      "client_seconds": 4.37,
+      "relay_ms": null,
+      "model_ms": null,
+      "whole_file_tokens": 72168,
+      "answer_tokens": 1004,
+      "relay_input_units": null,
+      "relay_output_units": null,
+      "thinking_units": null,
+      "provider_cost_cents": null,
+      "charged_cents": null,
+      "answer": "- `BaseAnthropic.constructor` default retries — node_modules/@anthropic-ai/sdk/src/client.ts:1123 — `maxRetries` defaults to 2 via `validatePositiveInteger('maxRetries', options.maxRetries ?? 2)`; the `ClientOptions.maxRetries` doc also states `@default 2` (line 884).\n- `BaseAnthropic.makeRequest` per-request override — node_modules/@anthropic-ai/sdk/src/client.ts:1679-1682 — uses `options.maxRetries ?? this.maxRetries`, and forces `maxRetries = 0` when the request body is a stream (`isStreamBody`).\n- `BaseAnthropic.shouldRetry(response, options)` — node_modules/@anthropic-ai/sdk/src/client.ts:2032-2070 — decides retryable responses in this order:\n  - A 401 on a request that used the token cache, not yet refreshed for this request: invalidates the token cache and retries once (lines 2039-2048).\n  - `x-should-retry: true` retries; `x-should-retry: false` does not retry (lines 2051-2055).\n  - Status 408 retries (line 2058).\n  - Status 409 retries (line 2061).\n  - Status 429 retries (line 2064).\n  - Status 500 and above retries (line 2067).\n  - Any other status does not retry (line 2069).\n- Connection-level failures (`makeRequest`, lines 1716-1791) retry when `retriesRemaining` is nonzero, including timeouts (`isAbortError` or timeout text match). With middleware present, non-timeout, non-retryable middleware errors are thrown without retry (lines 1735-1746).\n- Retry gating for responses: a response is retried only when `retriesRemaining` is nonzero and `shouldRetry` is true (line 1808). The streaming-body resend path also skips retry when `x-should-retry` is `'false'` (line 1873).\n- `BaseAnthropic.retryRequest` delay — node_modules/@anthropic-ai/sdk/src/client.ts:2072-2111 — the server's `retry-after-ms` header is read first, then `retry-after` (seconds, or an HTTP date). The value is used only if it is positive and at most `2 ** 31 - 1` ms (line 2104); otherwise the default is used. The wait is `sleep(timeoutMillis, options.signal)`, then `makeRequest` runs with `retriesRemaining - 1`.\n- `BaseAnthropic.calculateDefaultRetryTimeoutMillis` — node_modules/@anthropic-ai/sdk/src/client.ts:2113-2126 — delay is `min(0.5 * 2^numRetries, 8)` seconds, where `numRetries = maxRetries - retriesRemaining`, multiplied by a jitter of `1 - random * 0.25` (up to 25% reduction), then converted to milliseconds.",
+      "footer": "Less Usage: read 1 file (3,130 lines) for you. About 71,253 tokens stayed out of your context (estimated). Cost: $0.0097."
+    },
+    {
+      "tier": "L",
+      "path": "node_modules/zod/src/v4/core/schemas.ts",
+      "lines": 5226,
+      "bytes": 177123,
+      "question": "List every schema constructor that handles string formats (email, url, uuid and so on), with the line where each is defined.",
+      "exit": 0,
+      "client_seconds": 6.25,
+      "relay_ms": null,
+      "model_ms": null,
+      "whole_file_tokens": 94390,
+      "answer_tokens": 1057,
+      "relay_input_units": null,
+      "relay_output_units": null,
+      "thinking_units": null,
+      "provider_cost_cents": null,
+      "charged_cents": null,
+      "answer": "- `$ZodStringFormat` — node_modules/zod/src/v4/core/schemas.ts:437 — base constructor that all string formats initialize from.\n- `$ZodGUID` — node_modules/zod/src/v4/core/schemas.ts:454\n- `$ZodUUID` — node_modules/zod/src/v4/core/schemas.ts:473\n- `$ZodEmail` — node_modules/zod/src/v4/core/schemas.ts:500\n- `$ZodURL` — node_modules/zod/src/v4/core/schemas.ts:587\n- `$ZodEmoji` — node_modules/zod/src/v4/core/schemas.ts:672\n- `$ZodNanoID` — node_modules/zod/src/v4/core/schemas.ts:693\n- `$ZodCUID` — node_modules/zod/src/v4/core/schemas.ts:732 (deprecated)\n- `$ZodCUID2` — node_modules/zod/src/v4/core/schemas.ts:746\n- `$ZodULID` — node_modules/zod/src/v4/core/schemas.ts:763\n- `$ZodXID` — node_modules/zod/src/v4/core/schemas.ts:777\n- `$ZodKSUID` — node_modules/zod/src/v4/core/schemas.ts:791\n- `$ZodISODateTime` — node_modules/zod/src/v4/core/schemas.ts:815\n- `$ZodISODate` — node_modules/zod/src/v4/core/schemas.ts:832\n- `$ZodISOTime` — node_modules/zod/src/v4/core/schemas.ts:854\n- `$ZodISODuration` — node_modules/zod/src/v4/core/schemas.ts:871\n- `$ZodIPv4` — node_modules/zod/src/v4/core/schemas.ts:893\n- `$ZodIPv6` — node_modules/zod/src/v4/core/schemas.ts:920\n- `$ZodMAC` — node_modules/zod/src/v4/core/schemas.ts:950\n- `$ZodCIDRv4` — node_modules/zod/src/v4/core/schemas.ts:969\n- `$ZodCIDRv6` — node_modules/zod/src/v4/core/schemas.ts:1002\n- `$ZodBase64` — node_modules/zod/src/v4/core/schemas.ts:1047\n- `$ZodBase64URL` — node_modules/zod/src/v4/core/schemas.ts:1085\n- `$ZodE164` — node_modules/zod/src/v4/core/schemas.ts:1114\n- `$ZodCreditCard` — node_modules/zod/src/v4/core/schemas.ts:1150\n- `$ZodIBAN` — node_modules/zod/src/v4/core/schemas.ts:1200\n- `$ZodJWT` — node_modules/zod/src/v4/core/schemas.ts:1247\n- `$ZodCustomStringFormat` — node_modules/zod/src/v4/core/schemas.ts:1277 (generic format, takes a user `fn`)",
+      "footer": "Less Usage: read 1 file (5,226 lines) for you. About 93,418 tokens stayed out of your context (estimated). Cost: $0.0130."
+    },
+    {
+      "tier": "XL",
+      "path": "node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts",
+      "lines": 10790,
+      "bytes": 327098,
+      "question": "Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined?",
+      "exit": 0,
+      "client_seconds": 4.94,
+      "relay_ms": null,
+      "model_ms": null,
+      "whole_file_tokens": 178745,
+      "answer_tokens": 496,
+      "relay_input_units": null,
+      "relay_output_units": null,
+      "thinking_units": null,
+      "provider_cost_cents": null,
+      "charged_cents": null,
+      "answer": "- `MessageCreateParamsStreaming` — messages.ts:9912-9924 — adds no parameters. It extends `MessageCreateParamsBase` like `MessageCreateParamsNonStreaming` (messages.ts:9898), and differs only in `stream`, which is required with type `true` (line 9923). The non-streaming variant has `stream?: false` (line 9909).\n- `Messages.create` overloads — messages.ts:125-133 — the streaming overload takes `MessageCreateParamsStreaming` and returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`. The non-streaming overload returns `APIPromise<BetaMessage>`.\n- `BetaRawMessageStreamEvent` — messages.ts:6516-6522 — union of the six streaming event types:\n  - `BetaRawMessageStartEvent` — messages.ts:6506\n  - `BetaRawMessageDeltaEvent` — messages.ts:6430\n  - `BetaRawMessageStopEvent` — messages.ts:6512\n  - `BetaRawContentBlockStartEvent` — messages.ts:6398\n  - `BetaRawContentBlockDeltaEvent` — messages.ts:6390\n  - `BetaRawContentBlockStopEvent` — messages.ts:6424\n- `Stream` — imported at messages.ts:5 from `../../../core/streaming`; its definition is not in the provided files.",
+      "footer": "Less Usage: read 1 file (10,790 lines) for you. About 178,349 tokens stayed out of your context (estimated). Cost: $0.1153."
+    },
+    {
+      "tier": "XXL",
+      "path": "node_modules/vite/dist/node/chunks/node.js",
+      "lines": 38907,
+      "bytes": 1410473,
+      "question": "Where is the dev server's HTTP request pipeline set up, and which middlewares does it register, in order?",
+      "exit": 0,
+      "client_seconds": 27.61,
+      "relay_ms": null,
+      "model_ms": null,
+      "whole_file_tokens": 750758,
+      "answer_tokens": 875,
+      "relay_input_units": null,
+      "relay_output_units": null,
+      "thinking_units": null,
+      "provider_cost_cents": null,
+      "charged_cents": null,
+      "answer": "- `_createServer` — node_modules/vite/dist/node/chunks/node.js:25778-26028 — creates the connect app (`middlewares`) and HTTP server, then calls `applyMiddlewares` (line 26008) to register the pipeline.\n- `applyMiddlewares` — node_modules/vite/dist/node/chunks/node.js:26081-26125 — registers middlewares in this order:\n  1. `timeMiddleware(root)` — only if time debugging is enabled (line 26085)\n  2. `rejectInvalidRequestMiddleware()` (line 26086)\n  3. CORS via `(0, import_lib.default)(...)` — unless `cors === false` (line 26088)\n  4. `hostValidationMiddleware(allowedHosts, false)` — unless `allowedHosts === true` or `server.https` is set (line 26090)\n  5. Middlewares added by `configureServer` hooks (postHooks collected at line 26096), plus `cachedTransformMiddleware(server)` unless `experimental.bundledDev` (line 26097)\n  6. `proxyMiddleware(...)` — only if `server.proxy` is set (line 26099–26100)\n  7. `baseMiddleware(config.rawBase, ...)` — only if `config.base !== \"/\"` (line 26103)\n  8. `/__open-in-editor` launch-editor middleware (line 26104)\n  9. Inline HMR ping handler for `text/x-vite-ping` accept header (line 26105–26107)\n  10. `servePublicMiddleware(...)` — only if `publicDir` is set (line 26109)\n  11. Bundled-dev branch: `triggerLazyBundlingMiddleware` and `memoryFilesMiddleware` (lines 26110–26112); otherwise `transformMiddleware(server)`, `serveRawFsMiddleware(server)`, `serveStaticMiddleware(server)` (lines 26114–26116)\n  12. `htmlFallbackMiddleware(...)` — only when `appType` is `spa` or `mpa` (line 26118)\n  13. Post hooks returned from `configureServer` run (line 26119)\n  14. `indexHtmlMiddleware(...)` and `notFoundMiddleware()` — only when `appType` is `spa` or `mpa` (lines 26120–26123)\n  15. `errorMiddleware(server, !!middlewareMode)` (line 26124)\n\nNot in the provided files: the body of the `configureServer` hooks that feed step 5 and the ordering of the connect `use` calls beyond what is shown here.",
+      "footer": "Less Usage: read 1 file (38,907 lines) for you. About 749,966 tokens stayed out of your context (estimated). Cost: $0.4723."
+    }
+  ],
+  "sessions": [
+    {
+      "tier": "S",
+      "lines": 628,
+      "prompt": "Read src/worker.ts and answer: How does the worker decide when to stop, and what does it do on each kind of error? Keep the answer to a few short bullets.",
+      "with": {
+        "label": "S-with",
+        "seconds": 21.7,
+        "exit": 0,
+        "cost_usd": 0.0339892,
+        "turns": 3,
+        "usage": {
+          "input": 6,
+          "cache_write": 8056,
+          "cache_read": 52572,
+          "output": 858
+        },
+        "final_text": "**When it stops** (`src/worker.ts`)\n- `EnvironmentWorker.run` (253-281) loops `for await (const work of poller)`. It stops when the poller ends or the abort signal fires. The signal is the `run` argument, or the constructor's if none is passed. `autoStop: false` is set at line 268.\n- Within one item, `#serveSession` returns early if the stop signal is aborted. It also returns for non-session items and for terminated sessions (441-456).\n- The poller's own termination logic and the lease force-stop aren't in this file. I couldn't confirm either.\n\n**Errors**\n- **Setup:** `run` throws `AnthropicError` if `environmentId` or `environmentKey` is missing. `handleItem` throws on a missing `workId`, `environmentId`, `sessionId` or credentials. The `WorkItemRun` constructor throws if no token resolves.\n- **Per item in `run`:** any error is caught, logged as `'work item failed'`, and polling continues (274-279).\n- **Skill setup failure:** logged as a warning, and the item continues without skills (470-475).\n- **During `#serveSession`:**\n  - If the stop signal is aborted, the error is logged as `'work item interrupted'` and swallowed (482-484).\n  - Otherwise it is rethrown.\n  - In both cases the `finally` runs skill cleanup and a memory save-and-remove (485-488).\n- **Reading the session (`#readSession`, 491-505):**\n  - Retries have no attempt limit.\n  - Each attempt has a timeout.\n  - Backoff with jitter runs from 1s to 8s.\n  - It throws immediately on a fatal 4xx or an abort.\n- **Lease lost:** errors after lease loss aren't treated as failures (291-296).\n- **Memory save timeouts:** a save that hits its deadline is logged as a warning (594-599).",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01G7HebY4k46HReWtw8pQLzc",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/S/src/worker.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01G7HebY4k46HReWtw8pQLzc",
+            "is_error": true,
+            "text": "PreToolUse:Read hook error: Less Usage: worker.ts is a large file (628 lines, about 6,879 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:\nbulk-read --question \"<what you need to know>\" --paths '/home/user/lds/.dev/proof/work/S/src/worker.ts'\nTo change the file, first read only the lines you need: Read with offset and limit (up to 350 lines at a time)."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_012aEpfEKZYhtLd9vRBX5tgd",
+            "name": "Bash",
+            "input": {
+              "command": "bulk-read --question \"How does the worker decide when to stop (loop exit conditions, shutdown, max attempts, idle), and what does it do on each kind of error (catch blocks, retries, backoff, fatal vs transient)?\" --paths '/home/user/lds/.dev/proof/work/S/src/worker.ts'"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_012aEpfEKZYhtLd9vRBX5tgd",
+            "is_error": false,
+            "text": "- `EnvironmentWorker.run(signal?)` — src/worker.ts:253-281 — throws `AnthropicError` if `environmentId` or `environmentKey` is missing; otherwise it loops `for await (const work of poller)` until the poller ends.\n- `EnvironmentWorker.run` abort signal — src/worker.ts:260-268 — uses the `signal` argument, falling back to the constructor `signal`, and passes it to `WorkPoller`. `autoStop: false` is set at line 268.\n- `EnvironmentWorker.run` per-item errors — src/worker.ts:274-279 — any error from handling one item is caught, logged as `'work item failed'`, and the loop continues polling.\n- `EnvironmentWorker.#handlePolled` — src/worker.ts:291-296 — after `itemRun.handle()`, in `finally`, ends `poller._workSpan` only if `itemRun.lease.lost.aborted`, so errors after lease loss are not treated as failures.\n- `EnvironmentWorker.handleItem(opts?)` — src/worker.ts:334-373 — no loop and no retry. Throws `AnthropicError` when `workId`, `environmentId`, or `sessionId` is missing (342-352), or when neither an environment key nor a work secret is present (353-357). It then runs one `WorkItemRun`.\n- `WorkItemRun` constructor — src/worker.ts:399-416 — throws if neither a sessions token nor an environment key resolves (403-408). Logs a warning and falls back to the environment key if a secret exists but yields no token (410-416).\n- `WorkItemRun.handle()` — src/worker.ts:434-436 — runs `#serveSession` inside `lease.holdDuring(..., signal)`.\n- `#serveSession` non-session items — src/worker.ts:441-444 — skipped with an info log.\n- `#serveSession` terminated sessions — src/worker.ts:452-456 — the session is read, then the method returns without running tools.\n- `#serveSession` skill setup failure — src/worker.ts:470-475 — caught and logged as a warning; the item continues without skills.\n- `#serveSession` abort checks — src/worker.ts:476 and 481 — returns early if `stopSignal` is aborted, and sets `cleanEnd = !stopSignal.aborted` after tools finish.\n- `#serveSession` catch — src/worker.ts:482-484 — if `stopSignal` is aborted, logs `'work item interrupted'` and swallows the error; otherwise rethrows.\n- `#serveSession` finally — src/worker.ts:485-488 — always runs `cleanupSkills()`, then `#saveAndRemoveMemory` if memory was mounted.\n- `#readSession` retry — src/worker.ts:491-505 — retries with no attempt limit. Each attempt has a `WORK_REQUEST_TIMEOUT_MS` deadline (497). It throws immediately on `isFatal4xx(e)` or abort (499). Otherwise it sleeps `jitter(delayMs / 2, delayMs)` where `delayMs = backoff(attempt, READ_BACKOFF_START_MS, READ_BACKOFF_CAP_MS)` (502-503). The constants are 1,000 ms start and 8,000 ms cap (384-385).\n- `#memoryStoresFor` — src/worker.ts:512-520 — returns undefined when `memorySyncIntervalMs === null`. Without a sessions token, it throws `SessionMemoryError` if the session has a memory store, and returns undefined otherwise.\n- `#runTools` loop — src/worker.ts:562-566 — iterates `for await (const _ of runner)`, queues `sync` on each event, and calls `saves.interrupt()` in `finally`.\n- `#runTools` runner hooks — src/worker.ts:554-560 — `sendRetryWindowMs` uses `lease.ttlMs`, `leaseLost` is `lease.lost`, `onIdle` queues a flush, and `onCallStopped` restores missing memory files.\n- `#saveAndRemoveMemory` — src/worker.ts:575-587 — runs the final sync only after a clean end (575-580). The flush always runs (582-585), then `memory.dispose()` (586).\n- `#saveWithinTimeout` — src/worker.ts:594-599 — bounds each save with `withDeadline` and logs a warning if the save is cut off.\n- `BackgroundSaves` — src/worker.ts:611-627 — serializes saves. The stop signal aborts its controller (612), and `interrupt()` aborts and awaits the last save (624-627).\n- Not in the provided files: the poller's termination logic, the `Lease` heartbeat and force-stop behavior, `backoff`/`isFatal4xx` definitions, idle detection inside `SessionToolRunner` (only `maxIdleMs` is forwarded, at line 540), and any max-attempts limit on polling.\nLess Usage: read 1 file (628 lines) for you. About 11,571 tokens stayed out of your context (estimated). Cost: $0.0035."
+          }
+        ],
+        "stderr_tail": "",
+        "lessusage_charged_cents": 0,
+        "lessusage_calls": 0
+      },
+      "without": {
+        "label": "S-without",
+        "seconds": 7.8,
+        "exit": 0,
+        "cost_usd": 0.05746710000000001,
+        "turns": 2,
+        "usage": {
+          "input": 4,
+          "cache_write": 18303,
+          "cache_read": 32716,
+          "output": 843
+        },
+        "final_text": "- **When it stops:**\n  - The poll loop in `run()` ends when the external abort signal fires.\n  - Each item ends when its `SessionToolRunner` iterator finishes, or when the lease's `stopSignal` aborts (`holdDuring`, `worker.ts:435`). That happens on lease loss or an API shutdown signal, or when the external signal aborts.\n  - A non-session work item, or a session already `terminated`, is skipped without running any tools.\n\n- **Errors in `run()`:** an error from one item is logged with `loggerFor(client).error('work item failed')` and the loop moves on to the next item. A work span is ended only if the lease was lost.\n\n- **Errors while serving a session (`#serveSession`):**\n  - If `stopSignal` is aborted, the error is logged at info as \"work item interrupted\" and not rethrown. Otherwise it is rethrown.\n  - Skill setup failure is only warned about, and the tools still run.\n  - A missing sessions token on a session with memory stores, or a failed memory download, throws `SessionMemoryError`. This is skipped if `memorySyncIntervalMs` is `null`.\n\n- **Session read (`#readSession`):**\n  - It retries with backoff (1s up to 8s, with jitter) until it succeeds or the lease is gone.\n  - It throws at once on a fatal 4xx or when the signal is aborted.\n\n- **Cleanup in `finally`:**\n  - Skills are always cleaned up.\n  - Memory gets a final sync only after a clean end. A push-only flush always runs, and each is bounded by `MEMORY_FLUSH_TIMEOUT_MS`. If either is cut off, it logs a warning.\n\n- **Constructor and `handleItem` validation:**\n  - Passing `unrestrictedPaths`, or an invalid `maxConcurrentCalls` or `memorySyncIntervalMs`, throws.\n  - A missing `workId`, `environmentId` or `sessionId`, or having neither an environment key nor a work secret, also throws.\n\n- **Force-stop and lease loss:** the doc comments say the item is force-stopped on exit unless the lease was lost, and that failures after lease loss are logged rather than thrown. The code for both is in `Lease` (`../internal/environments/lease`), which I didn't read.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01X8jhV4D6YuugYD6xK4btth",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/S/src/worker.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01X8jhV4D6YuugYD6xK4btth",
+            "is_error": false,
+            "text": "1\timport { AnthropicError } from '../../core/error';\n2\timport type { Anthropic } from '../../client';\n3\timport type { BetaSelfHostedWork } from '../../resources/beta/environments/work';\n4\timport { loggerFor, type Logger } from '../../internal/utils/log';\n5\timport { readEnv } from '../../internal/utils/env';\n6\timport { sleep } from '../../internal/utils/sleep';\n7\timport { backoff, isFatal4xx, jitter } from '../../internal/utils/backoff';\n8\timport { linkAbort, withDeadline } from '../../internal/utils/abort';\n9\timport { buildHeaders } from '../../internal/headers';\n10\timport { guardTracing } from '../../internal/tracing';\n11\timport type { BetaRunnableTool } from '../tools/BetaRunnableTool';\n12\timport type { BetaToolRunnerRequestOptions } from '../tools/BetaToolRunner';\n13\timport { SessionToolRunner } from '../tools/SessionToolRunner';\n14\timport { WorkPoller } from './poller';\n15\timport { copyClientForHelper } from '../helper-client';\n16\timport { checkJSON } from '../internal/check-json';\n17\timport { Lease } from '../internal/environments/lease';\n18\timport { sessionsTokenFromSecret } from '../internal/environments/sessions-token';\n19\timport { WORK_REQUEST_TIMEOUT_MS } from '../internal/environments/stop';\n20\timport { checkMaxConcurrentCalls } from '../internal/max-concurrent-calls';\n21\timport { withEnvironmentWorkSpan } from '../internal/tracing';\n22\timport type { AgentToolContext, MemoryDeleteMode, SessionMemoryStores } from '../../tools/agent-toolset/node';\n23\timport { checkMemorySyncInterval } from '../../tools/agent-toolset/sync-interval';\n24\timport type { BetaManagedAgentsSession } from '../../resources/beta/sessions/sessions';\n25\t\n26\texport { sessionsTokenFromSecret };\n27\t\n28\t/**\n29\t * Either a fixed tool array or a factory invoked once per claimed session with\n30\t * that session's {@link AgentToolContext} — use the factory form to bind\n31\t * `betaAgentToolset20260401` (or any tool that needs the workdir / session\n32\t * id) to the right session.\n33\t */\n34\texport type EnvironmentWorkerTools =\n35\t  | Array<BetaRunnableTool>\n36\t  | ((ctx: AgentToolContext) => Array<BetaRunnableTool>);\n37\t\n38\texport interface EnvironmentWorkerOptions {\n39\t  client: Anthropic;\n40\t  /**\n41\t   * The self-hosted environment to poll for work. Required by\n42\t   * {@link EnvironmentWorker.run}; not used by {@link EnvironmentWorker.handleItem}.\n43\t   */\n44\t  environmentId?: string;\n45\t  /**\n46\t   * The environment key authorizes polling, and the calls for an item whose\n47\t   * secret has no sessions token. Required by\n48\t   * {@link EnvironmentWorker.run}; {@link EnvironmentWorker.handleItem} falls\n49\t   * back to `ANTHROPIC_ENVIRONMENT_KEY` and needs a key only when the work\n50\t   * item's `secret` yields no sessions token.\n51\t   */\n52\t  environmentKey?: string;\n53\t  /**\n54\t   * Tools to expose to each claimed session. Defaults to\n55\t   * `betaAgentToolset20260401(ctx)` (the standard `agent_toolset_20260401` set\n56\t   * bound to the per-session {@link AgentToolContext}).\n57\t   *\n58\t   * A `run` that blocks the event loop synchronously also stalls the lease\n59\t   * heartbeat, and the worker can lose the lease; keep tools non-blocking (see\n60\t   * {@link BetaRunnableTool.run}).\n61\t   */\n62\t  tools?: EnvironmentWorkerTools;\n63\t  /** Base directory for the per-session {@link AgentToolContext}. Defaults to `process.cwd()`. */\n64\t  workdir?: string;\n65\t  /**\n66\t   * @deprecated No longer accepted: the file tools are always confined to\n67\t   * `workdir` plus `allowedRoots`, which is neither behavior this flag used to\n68\t   * select, so passing either value throws. Remove it; list extra directories\n69\t   * in {@link AgentToolContext.allowedRoots}. The property is removed in a\n70\t   * future release.\n71\t   */\n72\t  unrestrictedPaths?: boolean;\n73\t  /** Forwarded to the per-session {@link AgentToolContext} (`maxFileBytes`). */\n74\t  maxFileBytes?: number | null;\n75\t  /** Forwarded to {@link SessionToolRunner} (`maxIdleMs`). */\n76\t  maxIdleMs?: number;\n77\t  /**\n78\t   * Forwarded to {@link SessionToolRunner} (`maxConcurrentCalls`).\n79\t   *\n80\t   * @default 1\n81\t   */\n82\t  maxConcurrentCalls?: number | null;\n83\t  /**\n84\t   * How often (milliseconds) to sync the session's attached memory stores back\n85\t   * while it runs — checked after each dispatched tool call, plus one final\n86\t   * sync when the session ends cleanly. Defaults to\n87\t   * `DEFAULT_MEMORY_SYNC_INTERVAL_MS` (15s); the constructor throws for\n88\t   * values below `MIN_MEMORY_SYNC_INTERVAL_MS` (5s). The worker also uploads\n89\t   * when the session goes idle. Every teardown also runs\n90\t   * a push-only flush of changed files; that flush and the final sync are\n91\t   * each bounded by `MEMORY_FLUSH_TIMEOUT_MS`, and a warning is logged when\n92\t   * either bound cuts work off. `null` disables memory download and sync\n93\t   * entirely. Memory stores are only touched for work items whose `secret`\n94\t   * carries a `sessions_token`; while sync is enabled, an item without one\n95\t   * fails when its session has not terminated and has memory stores attached,\n96\t   * because those stores cannot be mounted without the token. With `null`\n97\t   * the same item runs, without memory, and nothing is logged — turning sync\n98\t   * off is the operator's explicit choice.\n99\t   */\n100\t  memorySyncIntervalMs?: number | null;\n101\t  /**\n102\t   * Whether local file deletions may delete on the server — see\n103\t   * {@link MemoryDeleteMode}. Uploads and pulls are unaffected.\n104\t   * Defaults to `\"enabled\"`.\n105\t   */\n106\t  memorySyncDeletions?: MemoryDeleteMode;\n107\t  /** Forwarded to the {@link WorkPoller}. */\n108\t  workerId?: string;\n109\t  /** External abort signal; aborting it ends the run. */\n110\t  signal?: AbortSignal;\n111\t  /**\n112\t   * Extra per-request options merged into the read of the session, the\n113\t   * work poll/ack/heartbeat/stop calls and the per-session\n114\t   * SessionToolRunner's calls. Mirrors what\n115\t   * `client.beta.messages.toolRunner` accepts: custom `headers` (e.\n…[23883 more characters]"
+          }
+        ],
+        "stderr_tail": ""
+      }
+    },
+    {
+      "tier": "M",
+      "lines": 3130,
+      "prompt": "Read src/client.ts and answer: What are the retry rules: which responses are retried, the default number of retries, and how the delay between retries is calculated? Keep the answer to a few short bullets.",
+      "with": {
+        "label": "M-with",
+        "seconds": 12.2,
+        "exit": 0,
+        "cost_usd": 0.04208580000000001,
+        "turns": 5,
+        "usage": {
+          "input": 10,
+          "cache_write": 9041,
+          "cache_read": 98533,
+          "output": 961
+        },
+        "final_text": "- **Default retries:** 2, set by `maxRetries` (`src/client.ts:1123`). It can be overridden per client or per request.\n- **Retried responses** (`shouldRetry`, line 2032):\n  - If the `x-should-retry` header is `true` or `false`, the client does what it says. This check comes first.\n  - Otherwise it retries on 408, 409, 429 and any status of 500 or above. Other 4xx responses are not retried.\n  - A 401 gets one extra retry after the token cache is invalidated. This applies only when the request used bearer auth through the token cache.\n  - Connection errors and timeouts are also retried.\n  - When middleware is installed, errors that aren't timeouts or retryable errors skip the retry path.\n- **Delay:**\n  - A server-provided delay is used first: `retry-after-ms`, then `retry-after`, which can be seconds or an HTTP date. It must be positive and at most 2^31−1 ms. Otherwise the default backoff applies.\n  - The default is exponential backoff, `0.5s × 2^attempt`, capped at 8s (`calculateDefaultRetryTimeoutMillis`, line 2113).\n  - Jitter then shortens the delay by a random 0–25%.\n  - With 2 retries, the waits are about 0.5s and then 1s, before jitter.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_0174N3YzmxiJvnQ63isjwdhV",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/M/src/client.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_0174N3YzmxiJvnQ63isjwdhV",
+            "is_error": true,
+            "text": "PreToolUse:Read hook error: Less Usage: client.ts is a large file (3,130 lines, about 34,284 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:\nbulk-read --question \"<what you need to know>\" --paths '/home/user/lds/.dev/proof/work/M/src/client.ts'\nTo change the file, first read only the lines you need: Read with offset and limit (up to 350 lines at a time)."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_0183i99NpkdozXx8ZC9kSCHz",
+            "name": "Grep",
+            "input": {
+              "pattern": "retr|backoff|delay|jitter",
+              "path": "/home/user/lds/.dev/proof/work/M/src/client.ts",
+              "-i": true,
+              "output_mode": "content",
+              "head_limit": 60
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_0183i99NpkdozXx8ZC9kSCHz",
+            "is_error": false,
+            "text": "47:  isRetryableError,\n84:  FileRetrieveMetadataParams,\n99:  ModelRetrieveParams,\n668:  SkillRetrieveParams,\n707:  UserProfileRetrieveParams,\n849:   * Note that request timeouts are retried by default, so in a worst-case scenario you may wait\n872:   * Middleware runs per HTTP attempt, including retries. It observes the\n881:   * The maximum number of times that the client will retry a request in case of a\n886:  maxRetries?: number | undefined;\n959:   * request and the client must be reconstructed — there is no retry path.\n981:  maxRetries: number;\n1053:   * @param {number} [opts.maxRetries=2] - The maximum number of times the client will retry a request.\n1123:    this.maxRetries = validatePositiveInteger('maxRetries', options.maxRetries ?? 2);\n1299:      maxRetries: this.maxRetries,\n1585:   * the caller as-is — no retries, no `APIConnectionError` wrapping — unless\n1586:   * retryable (see {@link Middleware}); throw a `RetryableError` to opt into\n1587:   * the retry path.\n1627:    remainingRetries: number | null = null,\n1630:      return new APIPromise(this, this.makeRequest(options, remainingRetries, undefined));\n1632:    return new APIPromise(this, this.makeTracedRequest(options, remainingRetries));\n1642:    retriesRemaining: number | null,\n1647:      return this.makeRequest(options, retriesRemaining, undefined);\n1650:      this.makeRequest(options, retriesRemaining, undefined, span),\n1674:    retriesRemaining: number | null,\n1675:    retryOfRequestLogID: string | undefined,\n1679:    let maxRetries = validatePositiveInteger('maxRetries', options.maxRetries ?? this.maxRetries);\n1681:      maxRetries = 0;\n1683:    if (retriesRemaining == null) {\n1684:      retriesRemaining = maxRetries;\n1693:      retryCount: maxRetries - retriesRemaining,\n1698:    const retryLogStr = retryOfRequestLogID === undefined ? '' : `, retryOf: ${retryOfRequestLogID}`;\n1712:      retryOfRequestLogID,\n1718:      const retryMessage = `retrying, ${retriesRemaining} attempts remaining`;\n1731:      // alike) propagate to the caller as-is — no retries, no APIConnectionError\n1732:      // wrapping — except retryable errors (timeouts/aborts, APIConnectionErrors,\n1733:      // and RetryableErrors, directly or in the `cause` chain), which stay on the\n1734:      // retry path.\n1737:      if (hasMiddleware && !isTimeout && !isRetryableError(response)) {\n1738:        loggerFor(this).info(`[${requestLogID}] middleware error (not retryable)`);\n1739:        debugLogRequestDetails(loggerFor(this), `[${requestLogID}] middleware error (not retryable)`, {\n1740:          retryOfRequestLogID,\n1747:      if (retriesRemaining) {\n1749:          `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} - ${retryMessage}`,\n1753:          `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} (${retryMessage})`,\n1755:            retryOfRequestLogID,\n1761:        return this.retryRequest(options, retriesRemaining, retryOfRequestLogID ?? requestLogID, span);\n1764:        `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} - error; no more retries left`,\n1768:        `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} (error; no more retries left)`,\n1770:          retryOfRequestLogID,\n1782:      // a retryable middleware-origin error is still the caller's error: once retries are\n1797:    const responseInfo = `[${requestLogID}${retryLogStr}${specialHeaders}] ${req.method} ${url} ${\n1807:      const shouldRetry = await this.shouldRetry(response, options);\n1808:      if (retriesRemaining && shouldRetry) {\n1809:        const retryMessage = `retrying, ${retriesRemaining} attempts remaining`;\n1814:        loggerFor(this).info(`${responseInfo} - ${retryMessage}`);\n1815:        debugLogRequestDetails(loggerFor(this), `[${requestLogID}] response error (${retryMessage})`, {\n1816:          retryOfRequestLogID,\n1822:        return this.retryRequest(\n1824:          retriesRemaining,\n1825:          retryOfRequestLogID ?? requestLogID,\n\n[Showing results with pagination = limit: 60]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01MrkqJCkoQo6jy5ND1Vyk9T",
+            "name": "Grep",
+            "input": {
+              "pattern": "async shouldRetry|async retryRequest|calculateDefaultRetryTimeoutMillis",
+              "path": "/home/user/lds/.dev/proof/work/M/src/client.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01MrkqJCkoQo6jy5ND1Vyk9T",
+            "is_error": false,
+            "text": "2032:  private async shouldRetry(response: Response, options: FinalRequestOptions): Promise<boolean> {\n2072:  private async retryRequest(\n2106:      timeoutMillis = this.calculateDefaultRetryTimeoutMillis(retriesRemaining, maxRetries);\n2113:  private calculateDefaultRetryTimeoutMillis(retriesRemaining: number, maxRetries: number): number {"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01VjGRJM7DDThPu3boaf17hk",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/M/src/client.ts",
+              "offset": 2030,
+              "limit": 105
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01VjGRJM7DDThPu3boaf17hk",
+            "is_error": false,
+            "text": "2030\t  }\n2031\t\n2032\t  private async shouldRetry(response: Response, options: FinalRequestOptions): Promise<boolean> {\n2033\t    // Reactive refresh: on a 401 from a request that used the token cache,\n2034\t    // invalidate and retry once. Only fires when this specific request was\n2035\t    // bearer-authenticated (not when an apiKey was used) and only once per\n2036\t    // request — a second 401 after refresh falls through to the normal\n2037\t    // retry policy below (which treats 4xx as non-retryable).\n2038\t    const flags = this._authFlags(options);\n2039\t    if (\n2040\t      response.status === 401 &&\n2041\t      this._authState.tokenCache &&\n2042\t      flags.usedTokenCache &&\n2043\t      !flags.didRefreshFor401\n2044\t    ) {\n2045\t      flags.didRefreshFor401 = true;\n2046\t      this._authState.tokenCache.invalidate();\n2047\t      return true;\n2048\t    }\n2049\t\n2050\t    // Note this is not a standard header.\n2051\t    const shouldRetryHeader = response.headers.get('x-should-retry');\n2052\t\n2053\t    // If the server explicitly says whether or not to retry, obey.\n2054\t    if (shouldRetryHeader === 'true') return true;\n2055\t    if (shouldRetryHeader === 'false') return false;\n2056\t\n2057\t    // Retry on request timeouts.\n2058\t    if (response.status === 408) return true;\n2059\t\n2060\t    // Retry on lock timeouts.\n2061\t    if (response.status === 409) return true;\n2062\t\n2063\t    // Retry on rate limits.\n2064\t    if (response.status === 429) return true;\n2065\t\n2066\t    // Retry internal errors.\n2067\t    if (response.status >= 500) return true;\n2068\t\n2069\t    return false;\n2070\t  }\n2071\t\n2072\t  private async retryRequest(\n2073\t    options: FinalRequestOptions,\n2074\t    retriesRemaining: number,\n2075\t    requestLogID: string,\n2076\t    span: Span | undefined,\n2077\t    responseHeaders?: Headers | undefined,\n2078\t  ): Promise<APIResponseProps> {\n2079\t    let timeoutMillis: number | undefined;\n2080\t\n2081\t    // Note the `retry-after-ms` header may not be standard, but is a good idea and we'd like proactive support for it.\n2082\t    const retryAfterMillisHeader = responseHeaders?.get('retry-after-ms');\n2083\t    if (retryAfterMillisHeader) {\n2084\t      const timeoutMs = parseFloat(retryAfterMillisHeader);\n2085\t      if (!Number.isNaN(timeoutMs)) {\n2086\t        timeoutMillis = timeoutMs;\n2087\t      }\n2088\t    }\n2089\t\n2090\t    // About the Retry-After header: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After\n2091\t    const retryAfterHeader = responseHeaders?.get('retry-after');\n2092\t    if (retryAfterHeader && !timeoutMillis) {\n2093\t      const timeoutSeconds = parseFloat(retryAfterHeader);\n2094\t      if (!Number.isNaN(timeoutSeconds)) {\n2095\t        timeoutMillis = timeoutSeconds * 1000;\n2096\t      } else {\n2097\t        timeoutMillis = Date.parse(retryAfterHeader) - Date.now();\n2098\t      }\n2099\t    }\n2100\t\n2101\t    // If the API asks us to wait a certain amount of time, do what it says, as long as it's a positive delay that\n2102\t    // one timer can represent (setTimeout fires after 1ms for anything above 2^31 - 1). Otherwise (no header, an\n2103\t    // unparseable value, zero/negative, a date in the past) calculate a default.\n2104\t    if (timeoutMillis === undefined || !(timeoutMillis > 0 && timeoutMillis <= 2 ** 31 - 1)) {\n2105\t      const maxRetries = options.maxRetries ?? this.maxRetries;\n2106\t      timeoutMillis = this.calculateDefaultRetryTimeoutMillis(retriesRemaining, maxRetries);\n2107\t    }\n2108\t    await sleep(timeoutMillis, options.signal ?? undefined);\n2109\t\n2110\t    return this.makeRequest(options, retriesRemaining - 1, requestLogID, span);\n2111\t  }\n2112\t\n2113\t  private calculateDefaultRetryTimeoutMillis(retriesRemaining: number, maxRetries: number): number {\n2114\t    const initialRetryDelay = 0.5;\n2115\t    const maxRetryDelay = 8.0;\n2116\t\n2117\t    const numRetries = maxRetries - retriesRemaining;\n2118\t\n2119\t    // Apply exponential backoff, but not more than the max.\n2120\t    const sleepSeconds = Math.min(initialRetryDelay * Math.pow(2, numRetries), maxRetryDelay);\n2121\t\n2122\t    // Apply some jitter, take up to at most 25 percent of the retry time.\n2123\t    const jitter = 1 - Math.random() * 0.25;\n2124\t\n2125\t    return sleepSeconds * jitter * 1000;\n2126\t  }\n2127\t\n2128\t  public calculateNonstreamingTimeout(maxTokens: number, maxNonstreamingTokens?: number): number {\n2129\t    const maxTime = 60 * 60 * 1000; // 60 minutes\n2130\t    const defaultTime = 60 * 10 * 1000; // 10 minutes\n2131\t\n2132\t    const expectedTime = (maxTime * maxTokens) / 128000;\n2133\t    if (expectedTime > defaultTime || (maxNonstreamingTokens != null && maxTokens > maxNonstreamingTokens)) {\n2134\t      throw new Errors.AnthropicError("
+          }
+        ],
+        "stderr_tail": "",
+        "lessusage_charged_cents": 0,
+        "lessusage_calls": 0
+      },
+      "without": {
+        "label": "M-without",
+        "seconds": 9.2,
+        "exit": 0,
+        "cost_usd": 0.0916893,
+        "turns": 5,
+        "usage": {
+          "input": 8,
+          "cache_write": 28190,
+          "cache_read": 114583,
+          "output": 974
+        },
+        "final_text": "- **Retried:**\n  - Responses with status 408, 409, 429 or any 5xx are retried (`src/client.ts:2058-2067`).\n  - Connection errors and timeouts are also retried (`:1747`).\n  - A 401 is retried once, after the token cache is invalidated. This applies only to requests that used the token cache (`:2040-2048`).\n  - The `x-should-retry` header overrides all of this: `true` forces a retry and `false` blocks it (`:2051-2055`).\n  - Other 4xx responses are not retried.\n  - When middleware is configured, a failure that isn't a timeout and isn't `isRetryableError` is thrown immediately (`:1737`).\n- **Default retries:** `maxRetries` defaults to 2 (`:886`), and a request can override it with `options.maxRetries`.\n- **Delay:**\n  - The server's `retry-after-ms` header is used first. If that isn't set, `retry-after` is used, either as seconds or as an HTTP date (`:2082-2099`).\n  - The header value is only used if it is greater than 0 and at most 2^31−1 ms. Otherwise the default backoff applies (`:2104`).\n  - The default is exponential backoff: `0.5s × 2^attempt`, capped at 8s (`:2113-2120`).\n  - Jitter then multiplies that by a random factor between 0.75 and 1, so up to 25% is shaved off (`:2123-2125`).",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01AZdryg4m33VC3vrCz9WefM",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/M/src/client.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01AZdryg4m33VC3vrCz9WefM",
+            "is_error": false,
+            "text": "1\timport type { RequestInit, RequestInfo, BodyInit } from './internal/builtin-types';\n2\timport type { HTTPMethod, PromiseOrValue, MergedRequestInit, FinalizedRequestInit } from './internal/types';\n3\timport { validatePositiveInteger, isAbsoluteURL, safeJSON } from './internal/utils/values';\n4\timport { sleep } from './internal/utils/sleep';\n5\texport type { Logger, LogLevel } from './internal/utils/log';\n6\timport { castToError, describeFetchFailure, isAbortError } from './internal/errors';\n7\timport type { APIResponseProps } from './internal/parse';\n8\timport { getPlatformHeaders } from './internal/detect-platform';\n9\timport {\n10\t  armAbandonmentBackstop,\n11\t  registerRequestSignalCleanup,\n12\t  releaseRequestSignal,\n13\t} from './internal/request-signal';\n14\timport * as Shims from './internal/shims';\n15\timport * as Opts from './internal/request-options';\n16\timport {\n17\t  endApiCallSpan,\n18\t  getTracer,\n19\t  guardTracing,\n20\t  injectTraceHeaders,\n21\t  recordAttempt,\n22\t  resolveOpenTelemetryOptions,\n23\t  type ApiCallResult,\n24\t  type OpenTelemetryOptions,\n25\t  type ResolvedOpenTelemetryOptions,\n26\t} from './internal/tracing';\n27\texport type {\n28\t  OpenTelemetryOptions,\n29\t  OpenTelemetryRequestOptions,\n30\t  OpenTelemetryTracesOptions,\n31\t  ResolvedOpenTelemetryOptions,\n32\t} from './internal/tracing';\n33\timport { stringifyQuery } from './internal/utils/query';\n34\timport { context, trace, type Span, type Tracer } from '@opentelemetry/api';\n35\timport { VERSION } from './version';\n36\timport { ERROR_CODE_CLASSES } from './core/error-classes';\n37\timport * as Errors from './core/error';\n38\timport type { AccessTokenProvider } from './lib/credentials/types';\n39\timport { OAUTH_API_BETA_HEADER } from './lib/credentials/types';\n40\timport { TokenCache } from './lib/credentials/token-cache';\n41\timport { takeTraceHeaders, withoutTraceHeaders } from './lib/internal/tracing';\n42\timport { defaultCredentials, resolveCredentialsFromConfig } from './lib/credentials/credential-chain';\n43\timport type { AnthropicConfig } from './core/credentials';\n44\timport {\n45\t  type Middleware,\n46\t  isFetchOriginError,\n47\t  isRetryableError,\n48\t  wrapFetchWithMiddleware,\n49\t} from './core/middleware';\n50\texport type { Middleware, MiddlewareContext, MiddlewareNext } from './core/middleware';\n51\texport type { APIRequest } from './core/api';\n52\timport * as Pagination from './core/pagination';\n53\timport {\n54\t  type BidirectionalPageCursor,\n55\t  type BidirectionalPageCursorParams,\n56\t  BidirectionalPageCursorResponse,\n57\t  type Page,\n58\t  type PageCursor,\n59\t  type PageCursorParams,\n60\t  PageCursorResponse,\n61\t  type PageParams,\n62\t  PageResponse,\n63\t  type ReportPageCursor,\n64\t  type ReportPageCursorParams,\n65\t  ReportPageCursorResponse,\n66\t  type TokenPage,\n67\t  type TokenPageParams,\n68\t  TokenPageResponse,\n69\t} from './core/pagination';\n70\timport * as Uploads from './core/uploads';\n71\timport * as API from './resources/index';\n72\timport { APIPromise } from './core/api-promise';\n73\timport {\n74\t  DeletedFile,\n75\t  FileDeleteParams,\n76\t  FileDownloadParams,\n77\t  FileExpiredError,\n78\t  FileExpiredErrorDetails,\n79\t  FileListParams,\n80\t  FileMetadata,\n81\t  FileMetadataPageCursor,\n82\t  FileNotDownloadableError,\n83\t  FileNotDownloadableErrorDetails,\n84\t  FileRetrieveMetadataParams,\n85\t  FileUploadParams,\n86\t  Files,\n87\t  StorageQuotaExceededError,\n88\t  StorageQuotaExceededErrorDetails,\n89\t} from './resources/files';\n90\timport {\n91\t  CapabilitySupport,\n92\t  ContextManagementCapability,\n93\t  EffortCapability,\n94\t  ModelCapabilities,\n95\t  ModelInfo,\n96\t  ModelInfosPage,\n97\t  ModelLine,\n98\t  ModelListParams,\n99\t  ModelRetrieveParams,\n100\t  Models,\n101\t  ServerToolsCapability,\n102\t  ThinkingCapability,\n103\t  ThinkingTypes,\n104\t} from './resources/models';\n105\timport {\n106\t  CMEKContextUnavailableError,\n107\t  CMEKKeyDisabledError,\n108\t  CMEKKeyNetworkBlockedError,\n109\t  CMEKKeyUnreachableError,\n110\t  ClaudeCodeKeyCreatorNotMemberError,\n111\t  ClaudeCodeVersionTooOldError,\n112\t  ContractSpendLimitReachedError,\n113\t  EnforcedSpendLimitReachedError,\n114\t  LinkedOrganizationBillingUnavailableError,\n115\t  LinkedOrganizationSpendLimitReachedError,\n116\t  OrganizationOnHoldError,\n117\t  OrganizationTypeNotSupportedError,\n118\t  OrganizationURLFetchDisabledError,\n119\t  ParentOrganizationRequiredError,\n120\t  RampLimitExceededError,\n121\t  RequestBodyEncodingInvalidError,\n122\t  RequestBodyEncodingUnsupportedError,\n123\t  RequestBodyTooLargeAfterDecodingError,\n124\t  SandboxEgressRestrictedError,\n125\t  StorageNotReadyError,\n126\t  WorkspaceHumanReviewDisabledError,\n127\t} from './resources/shared';\n128\timport {\n129\t  AnthropicBeta,\n130\t  Beta,\n131\t  BetaAPIError,\n132\t  BetaAPIErrorObject,\n133\t  BetaAuthenticationError,\n134\t  BetaAuthenticationErrorObject,\n135\t  BetaBillingError,\n136\t  BetaBillingErrorObject,\n137\t  BetaCMEKNotApprovedError,\n138\t  BetaCMEKNotApprovedErrorDetails,\n139\t  BetaCurrency,\n140\t  BetaError,\n141\t  BetaErrorObject,\n142\t  BetaErrorResponse,\n143\t  BetaExternalKeyNotFoundError,\n144\t  BetaExternalKeyNotFoundErrorDetails,\n145\t  BetaExternalKeyProviderMismatchError,\n146\t  BetaExternalKeyProviderMismatchErrorDetails,\n147\t  BetaGCPProjectControlledByAnotherOrganizationError,\n148\t  BetaGCPProjectControlledByAnotherOrganizationErrorDetails,\n149\t  BetaGCPProjectNotVerifiedError,\n150\t  BetaGCPProjectNotVerifiedErrorDetails,\n151\t  BetaGatewayTimeoutError,\n152\t  BetaGatewayTimeoutErrorObject,\n153\t  BetaInvalidRequestError,\n154\t  BetaInvalidRequestErrorObject,\n155\t  BetaMonetaryAmount,\n156\t  BetaNotFoundError,\n157\t  BetaNotFoundErrorObject,\n158\t  BetaOrganizationNotEnrolledInBetaError,\n159\t  BetaOrganizationNotEnrolledInBetaErrorDetails,\n160\t  BetaOverloadedError,\n161\t  BetaOverloadedErrorObject,\n162\t  BetaPermissionError,\n163\t  BetaPermissionErrorObject,\n164\t  BetaRateLimitError,\n165\t  BetaRateLimitErrorObject,\n166\t  BetaRegionNotSupportedError,\n167\t  BetaRegionNotSupportedErrorDetails,\n168\t  BetaRequestBodyTimeoutError,\n169\t  BetaRequestBodyTimeoutErrorDetail\n…[35684 more characters]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01Viqe4JRKjGQYcxeJhrMKZL",
+            "name": "Grep",
+            "input": {
+              "pattern": "shouldRetry|calculateDefaultRetryTimeoutMillis|retry-after|INITIAL_RETRY_DELAY|MAX_RETRY_DELAY|retriesRemaining",
+              "path": "/home/user/lds/.dev/proof/work/M/src/client.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01Viqe4JRKjGQYcxeJhrMKZL",
+            "is_error": false,
+            "text": "1642:    retriesRemaining: number | null,\n1647:      return this.makeRequest(options, retriesRemaining, undefined);\n1650:      this.makeRequest(options, retriesRemaining, undefined, span),\n1674:    retriesRemaining: number | null,\n1683:    if (retriesRemaining == null) {\n1684:      retriesRemaining = maxRetries;\n1693:      retryCount: maxRetries - retriesRemaining,\n1718:      const retryMessage = `retrying, ${retriesRemaining} attempts remaining`;\n1747:      if (retriesRemaining) {\n1761:        return this.retryRequest(options, retriesRemaining, retryOfRequestLogID ?? requestLogID, span);\n1807:      const shouldRetry = await this.shouldRetry(response, options);\n1808:      if (retriesRemaining && shouldRetry) {\n1809:        const retryMessage = `retrying, ${retriesRemaining} attempts remaining`;\n1824:          retriesRemaining,\n1831:      const retryMessage = shouldRetry ? `error; no more retries left` : `error; not retryable`;\n1862:    const retries = retriesRemaining;\n2032:  private async shouldRetry(response: Response, options: FinalRequestOptions): Promise<boolean> {\n2051:    const shouldRetryHeader = response.headers.get('x-should-retry');\n2054:    if (shouldRetryHeader === 'true') return true;\n2055:    if (shouldRetryHeader === 'false') return false;\n2074:    retriesRemaining: number,\n2081:    // Note the `retry-after-ms` header may not be standard, but is a good idea and we'd like proactive support for it.\n2082:    const retryAfterMillisHeader = responseHeaders?.get('retry-after-ms');\n2091:    const retryAfterHeader = responseHeaders?.get('retry-after');\n2106:      timeoutMillis = this.calculateDefaultRetryTimeoutMillis(retriesRemaining, maxRetries);\n2110:    return this.makeRequest(options, retriesRemaining - 1, requestLogID, span);\n2113:  private calculateDefaultRetryTimeoutMillis(retriesRemaining: number, maxRetries: number): number {\n2117:    const numRetries = maxRetries - retriesRemaining;"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01DrHLLTUAY53cB7ySHTDxez",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/M/src/client.ts",
+              "offset": 1735,
+              "limit": 30
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01DrHLLTUAY53cB7ySHTDxez",
+            "is_error": false,
+            "text": "1735\t      const hasMiddleware =\n1736\t        this.middleware.length > 0 || !!options.middleware?.length || this.backendMiddleware().length > 0;\n1737\t      if (hasMiddleware && !isTimeout && !isRetryableError(response)) {\n1738\t        loggerFor(this).info(`[${requestLogID}] middleware error (not retryable)`);\n1739\t        debugLogRequestDetails(loggerFor(this), `[${requestLogID}] middleware error (not retryable)`, {\n1740\t          retryOfRequestLogID,\n1741\t          url,\n1742\t          durationMs: headersTime - startTime,\n1743\t          message: response.message,\n1744\t        });\n1745\t        throw response;\n1746\t      }\n1747\t      if (retriesRemaining) {\n1748\t        loggerFor(this).info(\n1749\t          `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} - ${retryMessage}`,\n1750\t        );\n1751\t        debugLogRequestDetails(\n1752\t          loggerFor(this),\n1753\t          `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} (${retryMessage})`,\n1754\t          {\n1755\t            retryOfRequestLogID,\n1756\t            url,\n1757\t            durationMs: headersTime - startTime,\n1758\t            message: response.message,\n1759\t          },\n1760\t        );\n1761\t        return this.retryRequest(options, retriesRemaining, retryOfRequestLogID ?? requestLogID, span);\n1762\t      }\n1763\t      loggerFor(this).info(\n1764\t        `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} - error; no more retries left`,"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01JeJgwm69jasWpSidtGJTJh",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/M/src/client.ts",
+              "offset": 2030,
+              "limit": 105
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01JeJgwm69jasWpSidtGJTJh",
+            "is_error": false,
+            "text": "2030\t  }\n2031\t\n2032\t  private async shouldRetry(response: Response, options: FinalRequestOptions): Promise<boolean> {\n2033\t    // Reactive refresh: on a 401 from a request that used the token cache,\n2034\t    // invalidate and retry once. Only fires when this specific request was\n2035\t    // bearer-authenticated (not when an apiKey was used) and only once per\n2036\t    // request — a second 401 after refresh falls through to the normal\n2037\t    // retry policy below (which treats 4xx as non-retryable).\n2038\t    const flags = this._authFlags(options);\n2039\t    if (\n2040\t      response.status === 401 &&\n2041\t      this._authState.tokenCache &&\n2042\t      flags.usedTokenCache &&\n2043\t      !flags.didRefreshFor401\n2044\t    ) {\n2045\t      flags.didRefreshFor401 = true;\n2046\t      this._authState.tokenCache.invalidate();\n2047\t      return true;\n2048\t    }\n2049\t\n2050\t    // Note this is not a standard header.\n2051\t    const shouldRetryHeader = response.headers.get('x-should-retry');\n2052\t\n2053\t    // If the server explicitly says whether or not to retry, obey.\n2054\t    if (shouldRetryHeader === 'true') return true;\n2055\t    if (shouldRetryHeader === 'false') return false;\n2056\t\n2057\t    // Retry on request timeouts.\n2058\t    if (response.status === 408) return true;\n2059\t\n2060\t    // Retry on lock timeouts.\n2061\t    if (response.status === 409) return true;\n2062\t\n2063\t    // Retry on rate limits.\n2064\t    if (response.status === 429) return true;\n2065\t\n2066\t    // Retry internal errors.\n2067\t    if (response.status >= 500) return true;\n2068\t\n2069\t    return false;\n2070\t  }\n2071\t\n2072\t  private async retryRequest(\n2073\t    options: FinalRequestOptions,\n2074\t    retriesRemaining: number,\n2075\t    requestLogID: string,\n2076\t    span: Span | undefined,\n2077\t    responseHeaders?: Headers | undefined,\n2078\t  ): Promise<APIResponseProps> {\n2079\t    let timeoutMillis: number | undefined;\n2080\t\n2081\t    // Note the `retry-after-ms` header may not be standard, but is a good idea and we'd like proactive support for it.\n2082\t    const retryAfterMillisHeader = responseHeaders?.get('retry-after-ms');\n2083\t    if (retryAfterMillisHeader) {\n2084\t      const timeoutMs = parseFloat(retryAfterMillisHeader);\n2085\t      if (!Number.isNaN(timeoutMs)) {\n2086\t        timeoutMillis = timeoutMs;\n2087\t      }\n2088\t    }\n2089\t\n2090\t    // About the Retry-After header: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After\n2091\t    const retryAfterHeader = responseHeaders?.get('retry-after');\n2092\t    if (retryAfterHeader && !timeoutMillis) {\n2093\t      const timeoutSeconds = parseFloat(retryAfterHeader);\n2094\t      if (!Number.isNaN(timeoutSeconds)) {\n2095\t        timeoutMillis = timeoutSeconds * 1000;\n2096\t      } else {\n2097\t        timeoutMillis = Date.parse(retryAfterHeader) - Date.now();\n2098\t      }\n2099\t    }\n2100\t\n2101\t    // If the API asks us to wait a certain amount of time, do what it says, as long as it's a positive delay that\n2102\t    // one timer can represent (setTimeout fires after 1ms for anything above 2^31 - 1). Otherwise (no header, an\n2103\t    // unparseable value, zero/negative, a date in the past) calculate a default.\n2104\t    if (timeoutMillis === undefined || !(timeoutMillis > 0 && timeoutMillis <= 2 ** 31 - 1)) {\n2105\t      const maxRetries = options.maxRetries ?? this.maxRetries;\n2106\t      timeoutMillis = this.calculateDefaultRetryTimeoutMillis(retriesRemaining, maxRetries);\n2107\t    }\n2108\t    await sleep(timeoutMillis, options.signal ?? undefined);\n2109\t\n2110\t    return this.makeRequest(options, retriesRemaining - 1, requestLogID, span);\n2111\t  }\n2112\t\n2113\t  private calculateDefaultRetryTimeoutMillis(retriesRemaining: number, maxRetries: number): number {\n2114\t    const initialRetryDelay = 0.5;\n2115\t    const maxRetryDelay = 8.0;\n2116\t\n2117\t    const numRetries = maxRetries - retriesRemaining;\n2118\t\n2119\t    // Apply exponential backoff, but not more than the max.\n2120\t    const sleepSeconds = Math.min(initialRetryDelay * Math.pow(2, numRetries), maxRetryDelay);\n2121\t\n2122\t    // Apply some jitter, take up to at most 25 percent of the retry time.\n2123\t    const jitter = 1 - Math.random() * 0.25;\n2124\t\n2125\t    return sleepSeconds * jitter * 1000;\n2126\t  }\n2127\t\n2128\t  public calculateNonstreamingTimeout(maxTokens: number, maxNonstreamingTokens?: number): number {\n2129\t    const maxTime = 60 * 60 * 1000; // 60 minutes\n2130\t    const defaultTime = 60 * 10 * 1000; // 10 minutes\n2131\t\n2132\t    const expectedTime = (maxTime * maxTokens) / 128000;\n2133\t    if (expectedTime > defaultTime || (maxNonstreamingTokens != null && maxTokens > maxNonstreamingTokens)) {\n2134\t      throw new Errors.AnthropicError("
+          }
+        ],
+        "stderr_tail": ""
+      }
+    },
+    {
+      "tier": "L",
+      "lines": 5226,
+      "prompt": "Read src/schemas.ts and answer: List every schema constructor that handles string formats (email, url, uuid and so on), with the line where each is defined. Keep the answer to a few short bullets.",
+      "with": {
+        "label": "L-with",
+        "seconds": 7.6,
+        "exit": 0,
+        "cost_usd": 0.0539577,
+        "turns": 3,
+        "usage": {
+          "input": 6,
+          "cache_write": 15472,
+          "cache_read": 61857,
+          "output": 908
+        },
+        "final_text": "String-format constructors in `src/schemas.ts` (line of each `export const`):\n\n- **Base:** `$ZodStringFormat` (437), `$ZodCustomStringFormat` (1277)\n- **IDs:** `$ZodGUID` (454), `$ZodUUID` (473), `$ZodNanoID` (693), `$ZodCUID` (732, deprecated), `$ZodCUID2` (746), `$ZodULID` (763), `$ZodXID` (777), `$ZodKSUID` (791)\n- **Web and text:** `$ZodEmail` (500), `$ZodURL` (587), `$ZodEmoji` (672)\n- **ISO date/time:** `$ZodISODateTime` (815), `$ZodISODate` (832), `$ZodISOTime` (854), `$ZodISODuration` (871)\n- **Network:** `$ZodIPv4` (893), `$ZodIPv6` (920), `$ZodMAC` (950), `$ZodCIDRv4` (969), `$ZodCIDRv6` (1002)\n- **Encodings and tokens:** `$ZodBase64` (1047), `$ZodBase64URL` (1085), `$ZodJWT` (1247)\n- **Other:** `$ZodE164` (1114), `$ZodCreditCard` (1150), `$ZodIBAN` (1200)\n\n`$ZodString` (399) is the plain string type, not a format constructor.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01BnrUN8wT2GUBZkaNBeiwgj",
+            "name": "Grep",
+            "input": {
+              "pattern": "email|url|uuid|cuid|ulid|ipv|datetime|base64|jwt|nanoid|emoji|guid|hex|mac|cidr|hostname",
+              "path": "/home/user/lds/.dev/proof/work/L/src/schemas.ts",
+              "-i": true,
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01BnrUN8wT2GUBZkaNBeiwgj",
+            "is_error": false,
+            "text": "11:import type { ProcessParams, ToJSONSchemaContext } from \"./to-json-schema.js\";\n171:    | ((ctx: ToJSONSchemaContext, json: JSONSchema.BaseSchema, params: ProcessParams) => void)\n446://////////////////////////////   ZodGUID   //////////////////////////////\n447:export interface $ZodGUIDDef extends $ZodStringFormatDef<\"guid\"> {}\n448:export interface $ZodGUIDInternals extends $ZodStringFormatInternals<\"guid\"> {}\n450:export interface $ZodGUID extends $ZodType {\n451:  _zod: $ZodGUIDInternals;\n454:export const $ZodGUID: core.$constructor<$ZodGUID> = /*@__PURE__*/ core.$constructor(\"$ZodGUID\", (inst, def): void => {\n455:  def.pattern ??= regexes.guid;\n459://////////////////////////////   ZodUUID   //////////////////////////////\n461:export interface $ZodUUIDDef extends $ZodStringFormatDef<\"uuid\"> {\n465:export interface $ZodUUIDInternals extends $ZodStringFormatInternals<\"uuid\"> {\n466:  def: $ZodUUIDDef;\n469:export interface $ZodUUID extends $ZodType {\n470:  _zod: $ZodUUIDInternals;\n473:export const $ZodUUID: core.$constructor<$ZodUUID> = /*@__PURE__*/ core.$constructor(\"$ZodUUID\", (inst, def): void => {\n486:    if (v === undefined) throw new Error(`Invalid UUID version: \"${def.version}\"`);\n487:    def.pattern ??= regexes.uuid(v);\n488:  } else def.pattern ??= regexes.uuid();\n492://////////////////////////////   ZodEmail   //////////////////////////////\n494:export interface $ZodEmailDef extends $ZodStringFormatDef<\"email\"> {}\n495:export interface $ZodEmailInternals extends $ZodStringFormatInternals<\"email\"> {}\n496:export interface $ZodEmail extends $ZodType {\n497:  _zod: $ZodEmailInternals;\n500:export const $ZodEmail: core.$constructor<$ZodEmail> = /*@__PURE__*/ core.$constructor(\n501:  \"$ZodEmail\",\n503:    def.pattern ??= regexes.email;\n508://////////////////////////////   ZodURL   //////////////////////////////\n510:export interface $ZodURLDef extends $ZodStringFormatDef<\"url\"> {\n511:  hostname?: RegExp | undefined;\n515:export interface $ZodURLInternals extends $ZodStringFormatInternals<\"url\"> {\n516:  def: $ZodURLDef;\n519:export interface $ZodURL extends $ZodType {\n520:  _zod: $ZodURLInternals;\n523:/** The `://` guard rejected the input before the URL constructor saw it. */\n524:export const URL_BAD_FORMAT = 1;\n525:/** The URL parser rejected the input. */\n526:export const URL_UNPARSEABLE = 2;\n528:export function canParseURL(input: string): boolean {\n530:    if (typeof URL !== \"undefined\" && typeof URL.canParse === \"function\") return URL.canParse(input);\n531:    new URL(input);\n538:export function validateURL(\n540:  def: Pick<$ZodURLDef, \"protocol\" | \"hostname\" | \"normalize\">\n541:): URL | true | typeof URL_BAD_FORMAT | typeof URL_UNPARSEABLE {\n542:  if (!(\"normalize\" in def) && !(\"hostname\" in def) && !(\"protocol\" in def)) {\n543:    return canParseURL(trimmed) || URL_UNPARSEABLE;\n545:  return parseURLObject(trimmed, def);\n548:/** Parses a URL while preserving the non-normalizing HTTP guard. */\n549:export function parseURLObject(\n551:  def: Pick<$ZodURLDef, \"protocol\" | \"normalize\">\n552:): URL | typeof URL_BAD_FORMAT | typeof URL_UNPARSEABLE {\n553:  // When normalize is off, require :// for http/https URLs. This prevents strings like \"http:example.com\" or \"https:/path\" from being silently accepted\n555:    return URL_BAD_FORMAT;\n559:    if (typeof URL !== \"undefined\") {\n560:      const URLStatic = URL as typeof URL & { parse?: (input: string) => URL | null };\n561:      if (typeof URLStatic.parse === \"function\") return URLStatic.parse(trimmed) ?? URL_UNPARSEABLE;\n564:    return new URL(trimmed);\n566:    return URL_UNPARSEABLE;\n572:/** The URL parser deletes every ASCII tab, LF and CR from its input before it parses, so `new URL(\"https://exa\\nmple.com\")` reports on `example.com`. Applying the same deletion to the returned value closes the half of that divergence which can move the host; the parser's other rewrite, stripping C0 controls at the edges, cannot. */\n577:export function urlHostnameOk(url: URL, hostname: RegExp): boolean {\n578:  hostname.lastIndex = 0;\n579:  return hostname.test(url.hostname);\n582:export function urlProtocolOk(url: URL, protocol: RegExp): boolean {\n584:  return protocol.test(url.protocol.endsWith(\":\") ? url.protocol.slice(0, -1) : url.protocol);\n587:export const $ZodURL: core.$constructor<$ZodURL> = /*@__PURE__*/ core.$constructor(\"$ZodURL\", (inst, def) => {\n593:      const url = validateURL(trimmed, def);\n595:      if (url === URL_BAD_FORMAT) {\n598:          format: \"url\",\n599:          note: \"Invalid URL format\",\n607:      if (url === URL_UNPARSEABLE) {\n610:          format: \"url\",\n618:      if (url === true) {\n623:      if (def.hostname && !urlHostnameOk(url, def.hostname)) {\n626:          format: \"url\",\n627:          note: \"Invalid hostname\",\n628:          pattern: def.hostname.source,\n635:      if (def.protocol && !urlProtocolOk(url, def.protocol)) {\n638:          format: \"url\",\n648:      payload.value = def.normalize ? url.href : stripTabAndNewline(trimmed);\n654:        format: \"url\",\n663://////////////////////////////   ZodEmoji   //////////////////////////////\n665:export interface $ZodEmojiDef extends $ZodStringFormatDef<\"emoji\"> {}\n666:export interface $ZodEmojiInternals extends $ZodStringFormatInternals<\"emoji\"> {}\n668:export interface $ZodEmoji extends $ZodType {\n669:  _zod: $ZodEmojiInternals;\n672:export const $ZodEmoji: core.$constructor<$ZodEmoji> = /*@__PURE__*/ core.$constructor(\n673:  \"$ZodEmoji\",\n675:    def.pattern ??= regexes.emoji();\n680://////////////////////////////   ZodNanoID   //////////////////////////////\n682:export interface $ZodNanoIDDef extends $ZodStringFormatDef<\"nanoid\"> {\n685:export interface $ZodNanoIDInternals extends $ZodStringFormatInternals<\"nanoid\"> {\n686:  def: $ZodNanoIDDef;\n689:export interface $ZodNanoID extends $ZodType {\n690:  _zod: $ZodNanoIDInternals;\n693:export const $ZodNanoID: core.$constructor<$ZodNanoID> = /*@__PURE__*/ core.$constructor(\n694:  \"$ZodNanoID\",\n697:      throw new Error(`Invalid nanoid length: ${def.length}\n…[9409 more characters]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01KWxqB3QQbiojcZjFU4RtZc",
+            "name": "Grep",
+            "input": {
+              "pattern": "^export const \\$Zod\\w+: core\\.\\$constructor",
+              "path": "/home/user/lds/.dev/proof/work/L/src/schemas.ts",
+              "output_mode": "content",
+              "head_limit": 60
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01KWxqB3QQbiojcZjFU4RtZc",
+            "is_error": false,
+            "text": "203:export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constructor<$ZodType>(\n399:export const $ZodString: core.$constructor<$ZodString> = /*@__PURE__*/ core.$constructor(\"$ZodString\", (inst, def) => {\n437:export const $ZodStringFormat: core.$constructor<$ZodStringFormat> = /*@__PURE__*/ core.$constructor(\n454:export const $ZodGUID: core.$constructor<$ZodGUID> = /*@__PURE__*/ core.$constructor(\"$ZodGUID\", (inst, def): void => {\n473:export const $ZodUUID: core.$constructor<$ZodUUID> = /*@__PURE__*/ core.$constructor(\"$ZodUUID\", (inst, def): void => {\n500:export const $ZodEmail: core.$constructor<$ZodEmail> = /*@__PURE__*/ core.$constructor(\n587:export const $ZodURL: core.$constructor<$ZodURL> = /*@__PURE__*/ core.$constructor(\"$ZodURL\", (inst, def) => {\n672:export const $ZodEmoji: core.$constructor<$ZodEmoji> = /*@__PURE__*/ core.$constructor(\n693:export const $ZodNanoID: core.$constructor<$ZodNanoID> = /*@__PURE__*/ core.$constructor(\n732:export const $ZodCUID: core.$constructor<$ZodCUID> = /*@__PURE__*/ core.$constructor(\"$ZodCUID\", (inst, def): void => {\n746:export const $ZodCUID2: core.$constructor<$ZodCUID2> = /*@__PURE__*/ core.$constructor(\n763:export const $ZodULID: core.$constructor<$ZodULID> = /*@__PURE__*/ core.$constructor(\"$ZodULID\", (inst, def): void => {\n777:export const $ZodXID: core.$constructor<$ZodXID> = /*@__PURE__*/ core.$constructor(\"$ZodXID\", (inst, def): void => {\n791:export const $ZodKSUID: core.$constructor<$ZodKSUID> = /*@__PURE__*/ core.$constructor(\n815:export const $ZodISODateTime: core.$constructor<$ZodISODateTime> = /*@__PURE__*/ core.$constructor(\n832:export const $ZodISODate: core.$constructor<$ZodISODate> = /*@__PURE__*/ core.$constructor(\n854:export const $ZodISOTime: core.$constructor<$ZodISOTime> = /*@__PURE__*/ core.$constructor(\n871:export const $ZodISODuration: core.$constructor<$ZodISODuration> = /*@__PURE__*/ core.$constructor(\n893:export const $ZodIPv4: core.$constructor<$ZodIPv4> = /*@__PURE__*/ core.$constructor(\"$ZodIPv4\", (inst, def): void => {\n920:export const $ZodIPv6: core.$constructor<$ZodIPv6> = /*@__PURE__*/ core.$constructor(\"$ZodIPv6\", (inst, def): void => {\n950:export const $ZodMAC: core.$constructor<$ZodMAC> = /*@__PURE__*/ core.$constructor(\"$ZodMAC\", (inst, def): void => {\n969:export const $ZodCIDRv4: core.$constructor<$ZodCIDRv4> = /*@__PURE__*/ core.$constructor(\n1002:export const $ZodCIDRv6: core.$constructor<$ZodCIDRv6> = /*@__PURE__*/ core.$constructor(\n1047:export const $ZodBase64: core.$constructor<$ZodBase64> = /*@__PURE__*/ core.$constructor(\n1085:export const $ZodBase64URL: core.$constructor<$ZodBase64URL> = /*@__PURE__*/ core.$constructor(\n1114:export const $ZodE164: core.$constructor<$ZodE164> = /*@__PURE__*/ core.$constructor(\"$ZodE164\", (inst, def): void => {\n1150:export const $ZodCreditCard: core.$constructor<$ZodCreditCard> = /*@__PURE__*/ core.$constructor(\n1200:export const $ZodIBAN: core.$constructor<$ZodIBAN> = /*@__PURE__*/ core.$constructor(\"$ZodIBAN\", (inst, def): void => {\n1247:export const $ZodJWT: core.$constructor<$ZodJWT> = /*@__PURE__*/ core.$constructor(\"$ZodJWT\", (inst, def): void => {\n1277:export const $ZodCustomStringFormat: core.$constructor<$ZodCustomStringFormat> = /*@__PURE__*/ core.$constructor(\n1329:export const $ZodNumber: core.$constructor<$ZodNumber> = /*@__PURE__*/ core.$constructor(\"$ZodNumber\", (inst, def) => {\n1382:export const $ZodNumberFormat: core.$constructor<$ZodNumberFormat> = /*@__PURE__*/ core.$constructor(\n1414:export const $ZodBoolean: core.$constructor<$ZodBoolean> = /*@__PURE__*/ core.$constructor(\n1469:export const $ZodBigInt: core.$constructor<$ZodBigInt> = /*@__PURE__*/ core.$constructor(\"$ZodBigInt\", (inst, def) => {\n1510:export const $ZodBigIntFormat: core.$constructor<$ZodBigIntFormat> = /*@__PURE__*/ core.$constructor(\n1538:export const $ZodSymbol: core.$constructor<$ZodSymbol> = /*@__PURE__*/ core.$constructor(\"$ZodSymbol\", (inst, def) => {\n1577:export const $ZodUndefined: core.$constructor<$ZodUndefined> = /*@__PURE__*/ core.$constructor(\n1622:export const $ZodNull: core.$constructor<$ZodNull> = /*@__PURE__*/ core.$constructor(\"$ZodNull\", (inst, def) => {\n1662:export const $ZodAny: core.$constructor<$ZodAny> = /*@__PURE__*/ core.$constructor(\"$ZodAny\", (inst, def) => {\n1689:export const $ZodUnknown: core.$constructor<$ZodUnknown> = /*@__PURE__*/ core.$constructor(\n1719:export const $ZodNever: core.$constructor<$ZodNever> = /*@__PURE__*/ core.$constructor(\"$ZodNever\", (inst, def) => {\n1754:export const $ZodVoid: core.$constructor<$ZodVoid> = /*@__PURE__*/ core.$constructor(\"$ZodVoid\", (inst, def) => {\n1797:export const $ZodDate: core.$constructor<$ZodDate> = /*@__PURE__*/ core.$constructor(\"$ZodDate\", (inst, def) => {\n1882:export const $ZodArray: core.$constructor<$ZodArray> = /*@__PURE__*/ core.$constructor(\"$ZodArray\", (inst, def) => {\n2181:export const $ZodObject: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$constructor(\"$ZodObject\", (inst, def) => {\n2271:export const $ZodObjectJIT: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$constructor(\n2486:export const $ZodUnion: core.$constructor<$ZodUnion> = /*@__PURE__*/ core.$constructor(\"$ZodUnion\", (inst, def) => {\n2595:export const $ZodXor: core.$constructor<$ZodXor> = /*@__PURE__*/ core.$constructor(\"$ZodXor\", (inst, def) => {\n2721:export const $ZodDiscriminatedUnion: core.$constructor<$ZodDiscriminatedUnion> =\n2833:export const $ZodIntersection: core.$constructor<$ZodIntersection> = /*@__PURE__*/ core.$constructor(\n3036:export const $ZodTuple: core.$constructor<$ZodTuple> = /*@__PURE__*/ core.$constructor(\"$ZodTuple\", (inst, def) => {\n3266:export const $ZodRecord: core.$constructor<$ZodRecord> = /*@__PURE__*/ core.$constructor(\"$ZodRecord\", (inst, def) => {\n3470:export const $ZodMap: core.$constructor<$ZodMap> = /*@__PURE__*/ core.$constructor(\"$ZodMap\", (inst, def) => {\n3583:export const $ZodSet: core.$constructor<$ZodSet> = /*@__PURE__*/ core.$constructor(\"$ZodSet\", (inst, def)\n…[696 more characters]"
+          }
+        ],
+        "stderr_tail": "",
+        "lessusage_charged_cents": 0,
+        "lessusage_calls": 0
+      },
+      "without": {
+        "label": "L-without",
+        "seconds": 14,
+        "exit": 0,
+        "cost_usd": 0.1001551,
+        "turns": 3,
+        "usage": {
+          "input": 6,
+          "cache_write": 31792,
+          "cache_read": 78931,
+          "output": 1277
+        },
+        "final_text": "All the string-format constructors in `src/schemas.ts` sit in lines 399–1293. The Read only covered lines 1–1505, so I grepped the rest of the file (1506–5227). It has no `$ZodStringFormat.init` calls, so nothing was missed.\n\n- **Base:** `$ZodString` (399) and `$ZodStringFormat` (437), the shared base that every format below calls.\n- **IDs:** `$ZodGUID` (454), `$ZodUUID` (473), `$ZodNanoID` (693), `$ZodCUID` (732), `$ZodCUID2` (746), `$ZodULID` (763), `$ZodXID` (777), `$ZodKSUID` (791).\n- **Web and contact:** `$ZodEmail` (500), `$ZodURL` (587), `$ZodEmoji` (672), `$ZodE164` (1114).\n- **ISO date and time:** `$ZodISODateTime` (815), `$ZodISODate` (832), `$ZodISOTime` (854), `$ZodISODuration` (871).\n- **Network:** `$ZodIPv4` (893), `$ZodIPv6` (920), `$ZodMAC` (950), `$ZodCIDRv4` (969), `$ZodCIDRv6` (1002).\n- **Encoding and tokens:** `$ZodBase64` (1047), `$ZodBase64URL` (1085), `$ZodJWT` (1247).\n- **Finance:** `$ZodCreditCard` (1150), `$ZodIBAN` (1200).\n- **User-defined:** `$ZodCustomStringFormat` (1277).\n\n`$ZodNumberFormat` (1382) and `$ZodBigIntFormat` (1510) are number and bigint formats, so I left them out.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01EB8zqifVsjHsC9RVGM3Bw2",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/L/src/schemas.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01EB8zqifVsjHsC9RVGM3Bw2",
+            "is_error": false,
+            "text": "1\timport * as checks from \"./checks.js\";\n2\timport type { $ZodNumberFormats } from \"./checks.js\";\n3\timport type { $ZodBigIntFormats } from \"./checks.js\";\n4\timport * as core from \"./core.js\";\n5\timport { Doc } from \"./doc.js\";\n6\timport type * as errors from \"./errors.js\";\n7\timport type * as JSONSchema from \"./json-schema.js\";\n8\timport { parse, parseAsync } from \"./parse.js\";\n9\timport * as regexes from \"./regexes.js\";\n10\timport type { StandardSchemaV1 } from \"./standard-schema.js\";\n11\timport type { ProcessParams, ToJSONSchemaContext } from \"./to-json-schema.js\";\n12\timport * as util from \"./util.js\";\n13\timport { version } from \"./versions.js\";\n14\t\n15\t/////////////////////////////   PARSE   //////////////////////////////\n16\t\n17\texport interface ParseContext<T extends errors.$ZodIssueBase = never> {\n18\t  /** Customize error messages. */\n19\t  readonly error?: errors.$ZodErrorMap<T>;\n20\t  /** Include the `input` field in issue objects. Default `false`. */\n21\t  readonly reportInput?: boolean;\n22\t  /** Skip eval-based fast path. Default `false`. */\n23\t  readonly jitless?: boolean;\n24\t  /** Abort validation after the first error. Default `false`. */\n25\t  // readonly abortEarly?: boolean;\n26\t}\n27\t\n28\t/** @internal */\n29\texport interface ParseContextInternal<T extends errors.$ZodIssueBase = never> extends ParseContext<T> {\n30\t  readonly async?: boolean | undefined;\n31\t  readonly direction?: \"forward\" | \"backward\";\n32\t  readonly skipChecks?: boolean;\n33\t  /** Set only by `validate`/`validateAsync`. A container may stop before its next child, never inside one, so a map entry and a tuple's fixed items parse whole. */\n34\t  readonly abortEarly?: boolean;\n35\t}\n36\t\n37\t/** Gives a container cycle support: `attach` wraps its parse, and `alloc` registers the object it builds into before any child is parsed so a reference back to the same input resolves to it. */\n38\texport interface $ZodMemoizer {\n39\t  attach(inst: $ZodType): void;\n40\t  guard(inst: $ZodType): void;\n41\t  alloc<T extends object>(inst: $ZodType, payload: ParsePayload, empty: T, ctx: ParseContextInternal): T;\n42\t}\n43\t\n44\texport interface ParsePayload<T = unknown> {\n45\t  value: T;\n46\t  issues: errors.$ZodRawIssue[];\n47\t  /** A way to mark a whole payload as aborted. Used in codecs/pipes. */\n48\t  aborted?: boolean;\n49\t  /** @internal Set when the value came from a repeat visit to a node still being\n50\t   * parsed. Its checks run on the node itself, against the finished value. */\n51\t  memo?: boolean | undefined;\n52\t}\n53\t\n54\texport type CheckFn<T> = (input: ParsePayload<T>) => util.MaybeAsync<void>;\n55\t\n56\t/////////////////////////////   SCHEMAS   //////////////////////////////\n57\t\n58\texport interface $ZodTypeDef {\n59\t  type:\n60\t    | \"string\"\n61\t    | \"number\"\n62\t    | \"int\"\n63\t    | \"boolean\"\n64\t    | \"bigint\"\n65\t    | \"symbol\"\n66\t    | \"null\"\n67\t    | \"undefined\"\n68\t    | \"void\" // merge with undefined?\n69\t    | \"never\"\n70\t    | \"any\"\n71\t    | \"unknown\"\n72\t    | \"date\"\n73\t    | \"object\"\n74\t    | \"record\"\n75\t    | \"file\"\n76\t    | \"array\"\n77\t    | \"tuple\"\n78\t    | \"union\"\n79\t    | \"intersection\"\n80\t    | \"map\"\n81\t    | \"set\"\n82\t    | \"enum\"\n83\t    | \"literal\"\n84\t    | \"nullable\"\n85\t    | \"optional\"\n86\t    | \"nonoptional\"\n87\t    | \"success\"\n88\t    | \"transform\"\n89\t    | \"default\"\n90\t    | \"prefault\"\n91\t    | \"catch\"\n92\t    | \"nan\"\n93\t    | \"pipe\"\n94\t    | \"readonly\"\n95\t    | \"template_literal\"\n96\t    | \"promise\"\n97\t    | \"lazy\"\n98\t    | \"function\"\n99\t    | \"custom\";\n100\t  error?: errors.$ZodErrorMap<never> | undefined;\n101\t  checks?: checks.$ZodCheck<never>[];\n102\t}\n103\t\n104\texport interface _$ZodTypeInternals {\n105\t  /** The `@zod/core` version of this schema */\n106\t  version: typeof version;\n107\t\n108\t  /** Schema definition. */\n109\t  def: $ZodTypeDef;\n110\t  // types: Types;\n111\t\n112\t  /** @internal Randomly generated ID for this schema. */\n113\t  // id: string;\n114\t\n115\t  /** @internal List of deferred initializers. */\n116\t  deferred: util.AnyFunc[] | undefined;\n117\t\n118\t  /** @internal Parses input and runs all checks (refinements). */\n119\t  run(payload: ParsePayload<any>, ctx: ParseContextInternal): util.MaybeAsync<ParsePayload>;\n120\t\n121\t  /** @internal Parses input, doesn't run checks. */\n122\t  parse(payload: ParsePayload<any>, ctx: ParseContextInternal): util.MaybeAsync<ParsePayload>;\n123\t\n124\t  /** @internal  Stores identifiers for the set of traits implemented by this schema. */\n125\t  traits: Set<string>;\n126\t\n127\t  /** @internal Indicates that a schema output type should be considered optional inside objects.\n128\t   * @default Required\n129\t   */\n130\t\n131\t  /** @internal Three rungs, each strictly stronger than the last:\n132\t   *   undefined    — required; the container may not omit this slot\n133\t   *   \"optional\"   — the container may omit it; nothing is supplied in its place\n134\t   *   \"defaulted\"  — the container may omit it AND this schema substitutes a value\n135\t   * Consumers asking \"may the slot be absent?\" test `!== undefined`.\n136\t   * $ZodOptional asks the stronger question and tests `=== \"defaulted\"`. */\n137\t  optin?: \"optional\" | \"defaulted\" | undefined;\n138\t  /** @internal */\n139\t  optout?: \"optional\" | undefined;\n140\t\n141\t  /** @internal The set of literal values that will pass validation. Must be an exhaustive set. Used to determine optionality in z.record().\n142\t   *\n143\t   * Defined on: enum, const, literal, null, undefined\n144\t   * Passthrough: optional, nullable, branded, default, catch, pipe\n145\t   * Todo: unions?\n146\t   */\n147\t  values?: util.PrimitiveSet | undefined;\n148\t\n149\t  /** Default value bubbled up from  */\n150\t  // default?: unknown | undefined;\n151\t\n152\t  /** @internal A set of literal discriminators used for the fast path in discriminated unions. */\n153\t  propValues?: util.PropValues | undefined;\n154\t\n155\t  /** @internal This flag indicates that a schema validation can be represented with a regular expression. Used to determine allowable schemas in z.templateLiteral(). */\n156\t  pattern: RegExp | undefined;\n157\t\n1\n…[48717 more characters]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01CCYxBdkNGc1RzjzZBx2rZy",
+            "name": "Grep",
+            "input": {
+              "pattern": "^export const \\$Zod\\w+: core\\.\\$constructor|\\$ZodStringFormat\\.init",
+              "path": "/home/user/lds/.dev/proof/work/L/src/schemas.ts",
+              "output_mode": "content",
+              "offset": 60
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01CCYxBdkNGc1RzjzZBx2rZy",
+            "is_error": false,
+            "text": "1469:export const $ZodBigInt: core.$constructor<$ZodBigInt> = /*@__PURE__*/ core.$constructor(\"$ZodBigInt\", (inst, def) => {\n1510:export const $ZodBigIntFormat: core.$constructor<$ZodBigIntFormat> = /*@__PURE__*/ core.$constructor(\n1538:export const $ZodSymbol: core.$constructor<$ZodSymbol> = /*@__PURE__*/ core.$constructor(\"$ZodSymbol\", (inst, def) => {\n1577:export const $ZodUndefined: core.$constructor<$ZodUndefined> = /*@__PURE__*/ core.$constructor(\n1622:export const $ZodNull: core.$constructor<$ZodNull> = /*@__PURE__*/ core.$constructor(\"$ZodNull\", (inst, def) => {\n1662:export const $ZodAny: core.$constructor<$ZodAny> = /*@__PURE__*/ core.$constructor(\"$ZodAny\", (inst, def) => {\n1689:export const $ZodUnknown: core.$constructor<$ZodUnknown> = /*@__PURE__*/ core.$constructor(\n1719:export const $ZodNever: core.$constructor<$ZodNever> = /*@__PURE__*/ core.$constructor(\"$ZodNever\", (inst, def) => {\n1754:export const $ZodVoid: core.$constructor<$ZodVoid> = /*@__PURE__*/ core.$constructor(\"$ZodVoid\", (inst, def) => {\n1797:export const $ZodDate: core.$constructor<$ZodDate> = /*@__PURE__*/ core.$constructor(\"$ZodDate\", (inst, def) => {\n1882:export const $ZodArray: core.$constructor<$ZodArray> = /*@__PURE__*/ core.$constructor(\"$ZodArray\", (inst, def) => {\n2181:export const $ZodObject: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$constructor(\"$ZodObject\", (inst, def) => {\n2271:export const $ZodObjectJIT: core.$constructor<$ZodObject> = /*@__PURE__*/ core.$constructor(\n2486:export const $ZodUnion: core.$constructor<$ZodUnion> = /*@__PURE__*/ core.$constructor(\"$ZodUnion\", (inst, def) => {\n2595:export const $ZodXor: core.$constructor<$ZodXor> = /*@__PURE__*/ core.$constructor(\"$ZodXor\", (inst, def) => {\n2721:export const $ZodDiscriminatedUnion: core.$constructor<$ZodDiscriminatedUnion> =\n2833:export const $ZodIntersection: core.$constructor<$ZodIntersection> = /*@__PURE__*/ core.$constructor(\n3036:export const $ZodTuple: core.$constructor<$ZodTuple> = /*@__PURE__*/ core.$constructor(\"$ZodTuple\", (inst, def) => {\n3266:export const $ZodRecord: core.$constructor<$ZodRecord> = /*@__PURE__*/ core.$constructor(\"$ZodRecord\", (inst, def) => {\n3470:export const $ZodMap: core.$constructor<$ZodMap> = /*@__PURE__*/ core.$constructor(\"$ZodMap\", (inst, def) => {\n3583:export const $ZodSet: core.$constructor<$ZodSet> = /*@__PURE__*/ core.$constructor(\"$ZodSet\", (inst, def) => {\n3661:export const $ZodEnum: core.$constructor<$ZodEnum> = /*@__PURE__*/ core.$constructor(\"$ZodEnum\", (inst, def) => {\n3716:export const $ZodLiteral: core.$constructor<$ZodLiteral> = /*@__PURE__*/ core.$constructor(\n3830:export const $ZodFile: core.$constructor<$ZodFile> = /*@__PURE__*/ core.$constructor(\"$ZodFile\", (inst, def) => {\n3868:export const $ZodTransform: core.$constructor<$ZodTransform> = /*@__PURE__*/ core.$constructor(\n3931:export const $ZodOptional: core.$constructor<$ZodOptional> = /*@__PURE__*/ core.$constructor(\n3986:export const $ZodExactOptional: core.$constructor<$ZodExactOptional> = /*@__PURE__*/ core.$constructor(\n4029:export const $ZodNullable: core.$constructor<$ZodNullable> = /*@__PURE__*/ core.$constructor(\n4081:export const $ZodDefault: core.$constructor<$ZodDefault> = /*@__PURE__*/ core.$constructor(\n4148:export const $ZodPrefault: core.$constructor<$ZodPrefault> = /*@__PURE__*/ core.$constructor(\n4195:export const $ZodNonOptional: core.$constructor<$ZodNonOptional> = /*@__PURE__*/ core.$constructor(\n4290:export const $ZodSuccess: core.$constructor<$ZodSuccess> = /*@__PURE__*/ core.$constructor(\n4365:export const $ZodCatch: core.$constructor<$ZodCatch> = /*@__PURE__*/ core.$constructor(\"$ZodCatch\", (inst, def) => {\n4408:export const $ZodNaN: core.$constructor<$ZodNaN> = /*@__PURE__*/ core.$constructor(\"$ZodNaN\", (inst, def) => {\n4456:export const $ZodPipe: core.$constructor<$ZodPipe> = /*@__PURE__*/ core.$constructor(\"$ZodPipe\", (inst, def) => {\n4516:export const $ZodCodec: core.$constructor<$ZodCodec> = /*@__PURE__*/ core.$constructor(\"$ZodCodec\", (inst, def) => {\n4600:export const $ZodPreprocess: core.$constructor<$ZodPreprocess> = /*@__PURE__*/ core.$constructor(\n4634:export const $ZodReadonly: core.$constructor<$ZodReadonly> = /*@__PURE__*/ core.$constructor(\n4780:export const $ZodTemplateLiteral: core.$constructor<$ZodTemplateLiteral> = /*@__PURE__*/ core.$constructor(\n4908:export const $ZodFunction: core.$constructor<$ZodFunction> = /*@__PURE__*/ core.$constructor(\n5031:export const $ZodPromise: core.$constructor<$ZodPromise> = /*@__PURE__*/ core.$constructor(\n5071:export const $ZodLazy: core.$constructor<$ZodLazy> = /*@__PURE__*/ core.$constructor(\"$ZodLazy\", (inst, def) => {\n5121:export const $ZodCustom: core.$constructor<$ZodCustom> = /*@__PURE__*/ core.$constructor(\"$ZodCustom\", (inst, def) => {\n\n[Showing results with pagination = offset: 60]"
+          }
+        ],
+        "stderr_tail": ""
+      }
+    },
+    {
+      "tier": "XL",
+      "lines": 10790,
+      "prompt": "Read src/messages.ts and answer: Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined? Keep the answer to a few short bullets.",
+      "with": {
+        "label": "XL-with",
+        "seconds": 12.3,
+        "exit": 0,
+        "cost_usd": 0.0275398,
+        "turns": 4,
+        "usage": {
+          "input": 8,
+          "cache_write": 5462,
+          "cache_read": 74488,
+          "output": 642
+        },
+        "final_text": "- **Parameters:** The streaming call accepts no parameters beyond `stream`. `MessageCreateParamsStreaming` (`src/messages.ts:9912-9924`) extends the shared `MessageCreateParamsBase` (`9485-9891`) and sets `stream: true` as required. The non-streaming type (`9898-9910`) has `stream?: false` as optional.\n- **Overload:** The streaming `create` overload (`src/messages.ts:126-129`) returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`.\n- **Event types:** `BetaRawMessageStreamEvent` is a union defined at `src/messages.ts:6516-6522`. It covers the message start, delta and stop events and the content-block start, delta and stop events. Only `Beta`-prefixed event types are defined in this file.\n- **Not in this file:** `Stream` is imported from `../../../core/streaming` (line 5).\n\nI didn't read the file directly. A `bulk-read` summary supplied these line numbers and types, so I haven't checked them against the source.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01GGpbENqQ7K5grUgy9Ros5T",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01GGpbENqQ7K5grUgy9Ros5T",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_0123uLxHXvq8BttmZ77ZHwV2",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_0123uLxHXvq8BttmZ77ZHwV2",
+            "is_error": true,
+            "text": "PreToolUse:Read hook error: Less Usage: messages.ts is a large file (10,790 lines, about 81,774 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:\nbulk-read --question \"<what you need to know>\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'\nTo change the file, first read only the lines you need: Read with offset and limit (up to 350 lines at a time)."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01ERkZ5EabYZrHqPEkvEhGvE",
+            "name": "Bash",
+            "input": {
+              "command": "bulk-read --question \"Which parameters does the streaming create call (overload/params type) accept that the non-streaming one does not? Where are the stream event types (e.g. RawMessageStreamEvent) defined?\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01ERkZ5EabYZrHqPEkvEhGvE",
+            "is_error": false,
+            "text": "- `MessageCreateParamsStreaming` — src/messages.ts:9912-9924 — extends `MessageCreateParamsBase` and differs from the non-streaming type only in `stream: true` (required), whereas `MessageCreateParamsNonStreaming` (src/messages.ts:9898-9910) sets `stream?: false` (optional).\n- `MessageCreateParamsBase` — src/messages.ts:9485-9891 — the shared parameter set; the streaming type adds no other parameters beyond `stream`.\n- `Messages.create` streaming overload — src/messages.ts:126-129 — `create(params: MessageCreateParamsStreaming, options?: RequestOptions): APIPromise<Stream<BetaRawMessageStreamEvent>>`.\n- Stream event union `BetaRawMessageStreamEvent` — src/messages.ts:6516-6522 — members: `BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStopEvent`.\n- Not in the provided files: a non-beta `RawMessageStreamEvent` type. The file defines only the `Beta`-prefixed event types. Also not in the provided files: the definition of `Stream`, which is imported from `../../../core/streaming` (src/messages.ts:5).\nLess Usage: read 1 file (10,790 lines) for you. About 178,332 tokens stayed out of your context (estimated). Cost: $0.1137."
+          }
+        ],
+        "stderr_tail": "",
+        "lessusage_charged_cents": 0,
+        "lessusage_calls": 0
+      },
+      "without": {
+        "label": "XL-without",
+        "seconds": 6.7,
+        "exit": 0,
+        "cost_usd": 0.030692699999999996,
+        "turns": 4,
+        "usage": {
+          "input": 8,
+          "cache_write": 6773,
+          "cache_read": 73842,
+          "output": 636
+        },
+        "final_text": "- **Parameter difference:** Only `stream`. Both `MessageCreateParamsNonStreaming` (`src/messages.ts:9898`) and `MessageCreateParamsStreaming` (`src/messages.ts:9912`) extend `MessageCreateParamsBase`. The non-streaming one has `stream?: false` (line 9909). The streaming one requires `stream: true` (line 9923). No other parameters differ.\n- **Return types:** The non-streaming `create` returns `APIPromise<BetaMessage>`. The streaming `create` returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (lines 125-129).\n- **Stream event types:** `BetaRawMessageStreamEvent` is defined in this file at `src/messages.ts:6516`. `Stream` is imported from `../../../core/streaming` (line 5). `BetaMessageStream`, the helper behind `messages.stream()`, is imported from `../../../lib/BetaMessageStream` (line 21).",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01URXWvBa3FHF4r2WMqBH2bA",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01URXWvBa3FHF4r2WMqBH2bA",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01M15FCKAvqZcwGiY71zX9wq",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01M15FCKAvqZcwGiY71zX9wq",
+            "is_error": true,
+            "text": "File content (319.4KB) exceeds maximum allowed size (256KB). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file. To read it anyway, up to what still fits in your context, call Read again with allow_large: true — only if you genuinely need all of it or the user asked for the whole file."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01GoZS57RYWKxmw1jZyFq6nf",
+            "name": "Grep",
+            "input": {
+              "pattern": "stream|Stream",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "head_limit": 80
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01GoZS57RYWKxmw1jZyFq6nf",
+            "is_error": false,
+            "text": "5:import { Stream } from '../../../core/streaming';\n21:import { BetaMessageStream } from '../../../lib/BetaMessageStream';\n125:  create(params: MessageCreateParamsNonStreaming, options?: RequestOptions): APIPromise<BetaMessage>;\n127:    params: MessageCreateParamsStreaming,\n129:  ): APIPromise<Stream<BetaRawMessageStreamEvent>>;\n133:  ): APIPromise<Stream<BetaRawMessageStreamEvent> | BetaMessage>;\n137:  ): APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>> {\n162:    if (!body.stream && timeout == null) {\n163:      const maxNonstreamingTokens = MODEL_NONSTREAMING_TOKENS[body.model] ?? undefined;\n164:      timeout = this._client.calculateNonstreamingTimeout(body.max_tokens, maxNonstreamingTokens);\n172:      stream: modifiedParams.stream ?? false,\n185:    const promise = this._client.post<BetaMessage | Stream<unknown>>('/v1/messages', {\n195:      : promise) as APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>>;\n214:  parse<Params extends MessageCreateParamsNonStreaming>(\n232:   * Create a Message stream\n234:  stream<Params extends BetaMessageStreamParams>(\n237:  ): BetaMessageStream<ExtractParsedContentFromBetaParams<Params>> {\n238:    return BetaMessageStream.createMessage(this, body, options, { client: this._client });\n308:    body: BetaToolRunnerParams & { stream?: false },\n312:    body: BetaToolRunnerParams & { stream: true },\n572:export type BetaMessageStreamParams = MessageCreateParamsBase;\n3467:  'eager_input_streaming',\n5229: * The block is treated like a server-tool content block for streaming: it arrives\n6120:   * - `\"refusal\"`: when streaming classifiers intervene to handle potential policy\n6124:   * In non-streaming mode this value is always non-null. In streaming mode, it is\n6180:   * `usage.input_tokens`; blocks left in place count as sent. When streaming, the\n6182:   * only when a server-side model fallback happened mid-stream, in which case it\n6476:   * `usage.input_tokens`; blocks left in place count as sent. When streaming, the\n6478:   * only when a server-side model fallback happened mid-stream, in which case it\n6516:export type BetaRawMessageStreamEvent =\n6781:   * Enable eager input streaming for this tool. When true, tool input parameters\n6782:   * will be streamed incrementally as they are generated, and types will be inferred\n6783:   * on-the-fly rather than buffering the full JSON output. When false, streaming is\n6784:   * disabled for this tool even if the fine-grained-tool-streaming beta is active.\n6787:  eager_input_streaming?: boolean | null;\n7601:   * Enable eager input streaming for this tool. When true, tool input parameters\n7602:   * will be streamed incrementally as they are generated, and types will be inferred\n7603:   * on-the-fly rather than buffering the full JSON output. When false, streaming is\n7604:   * disabled for this tool even if the fine-grained-tool-streaming beta is active.\n7607:  eager_input_streaming?: boolean | null;\n9483:export type MessageCreateParams = MessageCreateParamsNonStreaming | MessageCreateParamsStreaming;\n9649:   * block — and paired server-tool blocks streamed before the refusal; the\n9741:   * Body param: Whether to incrementally stream the response using server-sent\n9742:   * events. When `true`, SDKs return a raw event stream.\n9744:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9745:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9747:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9750:  stream?: boolean;\n9894:  export type MessageCreateParamsNonStreaming = BetaMessagesAPI.MessageCreateParamsNonStreaming;\n9895:  export type MessageCreateParamsStreaming = BetaMessagesAPI.MessageCreateParamsStreaming;\n9898:export interface MessageCreateParamsNonStreaming extends MessageCreateParamsBase {\n9900:   * Body param: Whether to incrementally stream the response using server-sent\n9901:   * events. When `true`, SDKs return a raw event stream.\n9903:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9904:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9906:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9909:  stream?: false;\n9912:export interface MessageCreateParamsStreaming extends MessageCreateParamsBase {\n9914:   * Body param: Whether to incrementally stream the response using server-sent\n9915:   * events. When `true`, SDKs return a raw event stream.\n9917:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9918:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9920:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9923:  stream: true;\n10569:    type BetaRawMessageStreamEvent as BetaRawMessageStreamEvent,\n10763:    type MessageCreateParamsNonStreaming as MessageCreateParamsNonStreaming,\n10764:    type MessageCreateParamsStreaming as MessageCreateParamsStreaming,"
+          }
+        ],
+        "stderr_tail": ""
+      }
+    }
+  ],
+  "failopen": {
+    "session": {
+      "label": "failopen-session",
+      "seconds": 9.7,
+      "exit": 0,
+      "cost_usd": 0.041117799999999996,
+      "turns": 5,
+      "usage": {
+        "input": 10,
+        "cache_write": 8479,
+        "cache_read": 99403,
+        "output": 996
+      },
+      "final_text": "- **Default retries:** 2 (`maxRetries ?? 2`, `src/client.ts:1123`). It can be overridden per client or per request.\n- **Retried responses:**\n  - 408, 409, 429, and any status ≥ 500.\n  - A 401 is retried once, after the token cache is invalidated, if the request used a cached bearer token.\n  - The `x-should-retry` header overrides all of the above: `true` forces a retry and `false` forbids one.\n  - Other 4xx responses are not retried.\n- **Retried errors:** connection errors and timeouts are retried while retries remain. Middleware errors are retried only if they are timeouts, `APIConnectionError`s or `RetryableError`s.\n- **Delay:**\n  - If the server sends `retry-after-ms` or `retry-after` (seconds or an HTTP date), that value is used. It must be positive and at most 2^31−1 ms.\n  - Otherwise the delay is exponential backoff: `min(0.5s × 2^attempt, 8s)`, so 0.5s, 1s, 2s, 4s and so on, capped at 8s.\n  - Jitter then multiplies the delay by a random factor between 0.75 and 1.0, so it shortens it by up to 25% (`src/client.ts:2113-2126`).",
+      "steps": [
+        {
+          "kind": "tool_use",
+          "id": "toolu_01EJQs1r5Nzf6QnwYfJ8mUFe",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/client.ts"
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01EJQs1r5Nzf6QnwYfJ8mUFe",
+          "is_error": true,
+          "text": "PreToolUse:Read hook error: Less Usage: client.ts is a large file (3,130 lines, about 34,284 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:\nbulk-read --question \"<what you need to know>\" --paths '/home/user/lds/.dev/proof/work/failopen/src/client.ts'\nTo change the file, first read only the lines you need: Read with offset and limit (up to 350 lines at a time)."
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_012vDahgskG9uJk19yLTBn1u",
+          "name": "Grep",
+          "input": {
+            "pattern": "retry|retries|backoff|Retry-After|delay",
+            "path": "/home/user/lds/.dev/proof/work/failopen/src/client.ts",
+            "-i": true,
+            "output_mode": "content",
+            "head_limit": 60
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_012vDahgskG9uJk19yLTBn1u",
+          "is_error": false,
+          "text": "47:  isRetryableError,\n872:   * Middleware runs per HTTP attempt, including retries. It observes the\n881:   * The maximum number of times that the client will retry a request in case of a\n886:  maxRetries?: number | undefined;\n959:   * request and the client must be reconstructed — there is no retry path.\n981:  maxRetries: number;\n1053:   * @param {number} [opts.maxRetries=2] - The maximum number of times the client will retry a request.\n1123:    this.maxRetries = validatePositiveInteger('maxRetries', options.maxRetries ?? 2);\n1299:      maxRetries: this.maxRetries,\n1585:   * the caller as-is — no retries, no `APIConnectionError` wrapping — unless\n1586:   * retryable (see {@link Middleware}); throw a `RetryableError` to opt into\n1587:   * the retry path.\n1627:    remainingRetries: number | null = null,\n1630:      return new APIPromise(this, this.makeRequest(options, remainingRetries, undefined));\n1632:    return new APIPromise(this, this.makeTracedRequest(options, remainingRetries));\n1642:    retriesRemaining: number | null,\n1647:      return this.makeRequest(options, retriesRemaining, undefined);\n1650:      this.makeRequest(options, retriesRemaining, undefined, span),\n1674:    retriesRemaining: number | null,\n1675:    retryOfRequestLogID: string | undefined,\n1679:    let maxRetries = validatePositiveInteger('maxRetries', options.maxRetries ?? this.maxRetries);\n1681:      maxRetries = 0;\n1683:    if (retriesRemaining == null) {\n1684:      retriesRemaining = maxRetries;\n1693:      retryCount: maxRetries - retriesRemaining,\n1698:    const retryLogStr = retryOfRequestLogID === undefined ? '' : `, retryOf: ${retryOfRequestLogID}`;\n1712:      retryOfRequestLogID,\n1718:      const retryMessage = `retrying, ${retriesRemaining} attempts remaining`;\n1731:      // alike) propagate to the caller as-is — no retries, no APIConnectionError\n1732:      // wrapping — except retryable errors (timeouts/aborts, APIConnectionErrors,\n1733:      // and RetryableErrors, directly or in the `cause` chain), which stay on the\n1734:      // retry path.\n1737:      if (hasMiddleware && !isTimeout && !isRetryableError(response)) {\n1738:        loggerFor(this).info(`[${requestLogID}] middleware error (not retryable)`);\n1739:        debugLogRequestDetails(loggerFor(this), `[${requestLogID}] middleware error (not retryable)`, {\n1740:          retryOfRequestLogID,\n1747:      if (retriesRemaining) {\n1749:          `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} - ${retryMessage}`,\n1753:          `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} (${retryMessage})`,\n1755:            retryOfRequestLogID,\n1761:        return this.retryRequest(options, retriesRemaining, retryOfRequestLogID ?? requestLogID, span);\n1764:        `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} - error; no more retries left`,\n1768:        `[${requestLogID}] connection ${isTimeout ? 'timed out' : 'failed'} (error; no more retries left)`,\n1770:          retryOfRequestLogID,\n1782:      // a retryable middleware-origin error is still the caller's error: once retries are\n1797:    const responseInfo = `[${requestLogID}${retryLogStr}${specialHeaders}] ${req.method} ${url} ${\n1807:      const shouldRetry = await this.shouldRetry(response, options);\n1808:      if (retriesRemaining && shouldRetry) {\n1809:        const retryMessage = `retrying, ${retriesRemaining} attempts remaining`;\n1814:        loggerFor(this).info(`${responseInfo} - ${retryMessage}`);\n1815:        debugLogRequestDetails(loggerFor(this), `[${requestLogID}] response error (${retryMessage})`, {\n1816:          retryOfRequestLogID,\n1822:        return this.retryRequest(\n1824:          retriesRemaining,\n1825:          retryOfRequestLogID ?? requestLogID,\n1831:      const retryMessage = shouldRetry ? `error; no more retries left` : `error; not retryable`;\n1833:      loggerFor(this).info(`${responseInfo} - ${retryMessage}`);\n1839:      debugLogRequestDetails(loggerFor(this), `[${requestLogID}] response error (${retryMessage})`, {\n1840:        retryOfRequestLogID,\n1855:      retryOfRequestLogID,\n\n[Showing results with pagination = limit: 60]"
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_01Evn2aaHdjEXoW7b6y5f7CM",
+          "name": "Grep",
+          "input": {
+            "pattern": "async shouldRetry|calculateDefaultRetryTimeoutMillis|async retryRequest",
+            "path": "/home/user/lds/.dev/proof/work/failopen/src/client.ts",
+            "output_mode": "content"
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01Evn2aaHdjEXoW7b6y5f7CM",
+          "is_error": false,
+          "text": "2032:  private async shouldRetry(response: Response, options: FinalRequestOptions): Promise<boolean> {\n2072:  private async retryRequest(\n2106:      timeoutMillis = this.calculateDefaultRetryTimeoutMillis(retriesRemaining, maxRetries);\n2113:  private calculateDefaultRetryTimeoutMillis(retriesRemaining: number, maxRetries: number): number {"
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_01Qt1oXdVyivryJDLo9stRNh",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/client.ts",
+            "offset": 2030,
+            "limit": 105
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01Qt1oXdVyivryJDLo9stRNh",
+          "is_error": false,
+          "text": "2030\t  }\n2031\t\n2032\t  private async shouldRetry(response: Response, options: FinalRequestOptions): Promise<boolean> {\n2033\t    // Reactive refresh: on a 401 from a request that used the token cache,\n2034\t    // invalidate and retry once. Only fires when this specific request was\n2035\t    // bearer-authenticated (not when an apiKey was used) and only once per\n2036\t    // request — a second 401 after refresh falls through to the normal\n2037\t    // retry policy below (which treats 4xx as non-retryable).\n2038\t    const flags = this._authFlags(options);\n2039\t    if (\n2040\t      response.status === 401 &&\n2041\t      this._authState.tokenCache &&\n2042\t      flags.usedTokenCache &&\n2043\t      !flags.didRefreshFor401\n2044\t    ) {\n2045\t      flags.didRefreshFor401 = true;\n2046\t      this._authState.tokenCache.invalidate();\n2047\t      return true;\n2048\t    }\n2049\t\n2050\t    // Note this is not a standard header.\n2051\t    const shouldRetryHeader = response.headers.get('x-should-retry');\n2052\t\n2053\t    // If the server explicitly says whether or not to retry, obey.\n2054\t    if (shouldRetryHeader === 'true') return true;\n2055\t    if (shouldRetryHeader === 'false') return false;\n2056\t\n2057\t    // Retry on request timeouts.\n2058\t    if (response.status === 408) return true;\n2059\t\n2060\t    // Retry on lock timeouts.\n2061\t    if (response.status === 409) return true;\n2062\t\n2063\t    // Retry on rate limits.\n2064\t    if (response.status === 429) return true;\n2065\t\n2066\t    // Retry internal errors.\n2067\t    if (response.status >= 500) return true;\n2068\t\n2069\t    return false;\n2070\t  }\n2071\t\n2072\t  private async retryRequest(\n2073\t    options: FinalRequestOptions,\n2074\t    retriesRemaining: number,\n2075\t    requestLogID: string,\n2076\t    span: Span | undefined,\n2077\t    responseHeaders?: Headers | undefined,\n2078\t  ): Promise<APIResponseProps> {\n2079\t    let timeoutMillis: number | undefined;\n2080\t\n2081\t    // Note the `retry-after-ms` header may not be standard, but is a good idea and we'd like proactive support for it.\n2082\t    const retryAfterMillisHeader = responseHeaders?.get('retry-after-ms');\n2083\t    if (retryAfterMillisHeader) {\n2084\t      const timeoutMs = parseFloat(retryAfterMillisHeader);\n2085\t      if (!Number.isNaN(timeoutMs)) {\n2086\t        timeoutMillis = timeoutMs;\n2087\t      }\n2088\t    }\n2089\t\n2090\t    // About the Retry-After header: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After\n2091\t    const retryAfterHeader = responseHeaders?.get('retry-after');\n2092\t    if (retryAfterHeader && !timeoutMillis) {\n2093\t      const timeoutSeconds = parseFloat(retryAfterHeader);\n2094\t      if (!Number.isNaN(timeoutSeconds)) {\n2095\t        timeoutMillis = timeoutSeconds * 1000;\n2096\t      } else {\n2097\t        timeoutMillis = Date.parse(retryAfterHeader) - Date.now();\n2098\t      }\n2099\t    }\n2100\t\n2101\t    // If the API asks us to wait a certain amount of time, do what it says, as long as it's a positive delay that\n2102\t    // one timer can represent (setTimeout fires after 1ms for anything above 2^31 - 1). Otherwise (no header, an\n2103\t    // unparseable value, zero/negative, a date in the past) calculate a default.\n2104\t    if (timeoutMillis === undefined || !(timeoutMillis > 0 && timeoutMillis <= 2 ** 31 - 1)) {\n2105\t      const maxRetries = options.maxRetries ?? this.maxRetries;\n2106\t      timeoutMillis = this.calculateDefaultRetryTimeoutMillis(retriesRemaining, maxRetries);\n2107\t    }\n2108\t    await sleep(timeoutMillis, options.signal ?? undefined);\n2109\t\n2110\t    return this.makeRequest(options, retriesRemaining - 1, requestLogID, span);\n2111\t  }\n2112\t\n2113\t  private calculateDefaultRetryTimeoutMillis(retriesRemaining: number, maxRetries: number): number {\n2114\t    const initialRetryDelay = 0.5;\n2115\t    const maxRetryDelay = 8.0;\n2116\t\n2117\t    const numRetries = maxRetries - retriesRemaining;\n2118\t\n2119\t    // Apply exponential backoff, but not more than the max.\n2120\t    const sleepSeconds = Math.min(initialRetryDelay * Math.pow(2, numRetries), maxRetryDelay);\n2121\t\n2122\t    // Apply some jitter, take up to at most 25 percent of the retry time.\n2123\t    const jitter = 1 - Math.random() * 0.25;\n2124\t\n2125\t    return sleepSeconds * jitter * 1000;\n2126\t  }\n2127\t\n2128\t  public calculateNonstreamingTimeout(maxTokens: number, maxNonstreamingTokens?: number): number {\n2129\t    const maxTime = 60 * 60 * 1000; // 60 minutes\n2130\t    const defaultTime = 60 * 10 * 1000; // 10 minutes\n2131\t\n2132\t    const expectedTime = (maxTime * maxTokens) / 128000;\n2133\t    if (expectedTime > defaultTime || (maxNonstreamingTokens != null && maxTokens > maxNonstreamingTokens)) {\n2134\t      throw new Errors.AnthropicError("
+        }
+      ],
+      "stderr_tail": ""
+    },
+    "session_relay_log": [],
+    "status_after_session": "Active: files over 350 lines are read through Less Usage (http://127.0.0.1:46001).",
+    "manual_timeout": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps. Read the files normally instead.\n",
+      "seconds": 3.09
+    },
+    "status_after_manual": "Paused for a few minutes, so files are read normally.\nReason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\nRun `lessusage resume` to end the pause now.",
+    "hook_while_paused": "{\"systemMessage\":\"Less Usage is stepping aside for a few minutes, so files are being read normally. Reason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\"}",
+    "hook_while_paused_again": "",
+    "wrong_key": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: Your Less Usage key wasn't recognised. (Your key is the private code that connects your coding tool to your Less Usage account.) You can create a new one in your Less Usage account. Until then, your coding tool works as usual, without the savings. Read the files normally instead.\n",
+      "seconds": 0.07
+    },
+    "unreachable": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: Couldn't connect to the Less Usage service. Check this computer's internet connection. Read the files normally instead.\n",
+      "seconds": 0.06
+    },
+    "status_after_unreachable": "Paused for a few minutes, so files are read normally.\nReason: Couldn't connect to the Less Usage service. Check this computer's internet connection.\nRun `lessusage resume` to end the pause now.",
+    "recovery": {
+      "code": 0,
+      "stdout": "- Not in the provided files: `node_modules/@anthropic-ai/sdk/src/client.ts` contains no `export default` statement. Its classes (`BaseAnthropic`, `Anthropic`) are exported by name.\n",
+      "stderr": "Less Usage: read 1 file (3,130 lines) for you. About 72,147 tokens stayed out of your context (estimated). Cost: $0.0092.\n",
+      "seconds": 1.51
+    },
+    "status_after_recovery": "Active: files over 350 lines are read through Less Usage (http://127.0.0.1:46001).",
+    "hook_after_recovery": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Less Usage: schemas.ts is a large file (5,226 lines, about 44,280 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:\\nbulk-read --question \\\"<what you need to know>\\\" --paths '/home/user/lds/node_modules/zod/src/v4/core/schemas.ts'\\nTo change the file, first read only the lines you need: Read with offset and limit (up to 350 lines at a time).\"}}"
+  },
+  "codeWrite": {
+    "exit": 0,
+    "client_seconds": 7.73,
+    "relay_ms": null,
+    "attempts": null,
+    "self_check_passed": null,
+    "charged_cents": null,
+    "stdout": "Wrote /home/user/lds/.dev/proof/generated/teams.ts (117 lines), following node_modules/@anthropic-ai/sdk/src/resources/models.ts. Checked: the spec, the reference's style, and only real functions and imports.",
+    "stderr": "Less Usage: about 6,016 tokens of reading and writing stayed out of your context (estimated). Cost: $0.0446.",
+    "written": "import { APIResource } from '../core/resource';\nimport { APIPromise } from '../core/api-promise';\nimport { Page, type PageParams, PagePromise } from '../core/pagination';\nimport { buildHeaders } from '../internal/headers';\nimport { RequestOptions } from '../internal/request-options';\nimport { startApiCallSpan } from '../internal/tracing';\nimport { path } from '../internal/utils/path';\n\nexport class Teams extends APIResource {\n  /**\n   * Get a specific team.\n   *\n   * @example\n   * ```ts\n   * const team = await client.teams.retrieve('team_id');\n   * ```\n   */\n  retrieve(\n    teamID: string,\n    params: TeamRetrieveParams | null | undefined = {},\n    options?: RequestOptions,\n  ): APIPromise<Team> {\n    const { workspace_id } = params ?? {};\n    return this._client.get(path`/v1/teams/${teamID}`, {\n      ...options,\n      headers: buildHeaders([\n        { ...(workspace_id != null ? { 'anthropic-workspace-id': workspace_id } : undefined) },\n        options?.headers,\n      ]),\n      __span: startApiCallSpan(this._client, 'anthropic.teams.retrieve', options, {\n        route: '/v1/teams/{team_id}',\n        attributes: { 'anthropic.team.id': teamID },\n      }),\n    });\n  }\n\n  /**\n   * List teams.\n   *\n   * @example\n   * ```ts\n   * // Automatically fetches more pages as needed.\n   * for await (const team of client.teams.list()) {\n   *   // ...\n   * }\n   * ```\n   */\n  list(\n    params: TeamListParams | null | undefined = {},\n    options?: RequestOptions,\n  ): PagePromise<TeamsPage, Team> {\n    const { workspace_id, ...query } = params ?? {};\n    return this._client.getAPIList('/v1/teams', Page<Team>, {\n      query,\n      ...options,\n      headers: buildHeaders([\n        { ...(workspace_id != null ? { 'anthropic-workspace-id': workspace_id } : undefined) },\n        options?.headers,\n      ]),\n      __span: startApiCallSpan(this._client, 'anthropic.teams.list', options, {\n        route: '/v1/teams',\n        queryParams: ['after_id', 'before_id', 'limit'],\n      }),\n    });\n  }\n}\n\nexport type TeamsPage = Page<Team>;\n\nexport interface Team {\n  /**\n   * Unique team identifier.\n   */\n  id: string;\n\n  /**\n   * RFC 3339 datetime string representing the time at which the team was created.\n   */\n  created_at: string;\n\n  /**\n   * A human-readable name for the team.\n   */\n  name: string;\n\n  /**\n   * Object type.\n   *\n   * For Teams, this is always `\"team\"`.\n   */\n  type: 'team';\n}\n\nexport interface TeamRetrieveParams {\n  /**\n   * Optional header to select the Workspace for this request. The value is a\n   * Workspace ID.\n   */\n  workspace_id?: string;\n}\n\nexport interface TeamListParams extends PageParams {\n  /**\n   * Header param: Optional header to select the Workspace for this request. The\n   * value is a Workspace ID.\n   */\n  workspace_id?: string;\n}\n\nexport declare namespace Teams {\n  export {\n    type Team as Team,\n    type TeamsPage as TeamsPage,\n    type TeamRetrieveParams as TeamRetrieveParams,\n    type TeamListParams as TeamListParams,\n  };\n}\n"
+  },
+  "spend": {
+    "sessions_usd": 0.43757670000000004
+  },
+  "install": "\n1/3  Copying Less Usage to /home/user/lds/.dev/proof/home/.lessusage\n     Done.\n\n2/3  Adding the commands to /home/user/lds/.dev/proof/home/.local/bin\n     bulk-read, code-write and lessusage are installed.\n\n3/3  Connecting to Claude Code\n     The Less Usage plugin is installed. It takes effect in new Claude Code sessions.\n\nLast step: run `lessusage setup` and paste your access key from your Less Usage dashboard.\n\nAll set. Run `lessusage doctor` at any time to check everything is working.\n",
+  "doctor": "Less Usage 0.1.0: checking this computer\n\n  [ok]   bash 5.2.21(1)-release\n  [ok]   curl 8.5.0\n  [ok]   jq-1.7\n  [ok]   Access key found in /home/user/lds/.dev/proof/home/.config/lessusage/config\n  [ok]   Less Usage service reachable at http://127.0.0.1:46001\n  [info] Files over 350 lines are sent through Less Usage.\n\nEverything looks good.\n",
+  "plugin_list": "Installed plugins:\n\n  ❯ lessusage@lessusage\n    Version: 0.1.0\n    Read from: /home/user/lds/.dev/proof/home/.lessusage/marketplace/plugin\n    Scope: user\n    Status: ✔ enabled\n\nBuilt-in plugins:\n\n  ❯ cc-plugin-agents-md@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-plugin-authoring@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-privacy@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-telemetry@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-verbs@builtin\n    Status: ✔ enabled\n\n",
+  "relay_log": [
+    "Less Usage dev server on http://localhost:46001",
+    "  /v1/delegate -> delegate",
+    "  /v1/health -> health",
+    "GET /v1/health 200 4ms",
+    "{\"ts\":\"2026-12-03T23:00:30.988Z\",\"event\":\"delegate\",\"request_id\":\"33019458-9ea2-4463-a0de-91a502406b83\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":28367,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":13240,\"output_units\":1159,\"thinking_units\":882,\"provider_cost_cents\":0.23998,\"cost_cents\":0.299975,\"truncated\":false,\"duration_ms\":8809,\"provider_ms\":8805}",
+    "POST /v1/delegate 200 8811ms",
+    "{\"ts\":\"2026-12-03T23:00:35.552Z\",\"event\":\"delegate\",\"request_id\":\"b1ce8201-5e98-488d-8c8e-b33c4a93c19c\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":140554,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":72251,\"output_units\":998,\"thinking_units\":0,\"provider_cost_cents\":0.77794,\"cost_cents\":0.972425,\"truncated\":false,\"duration_ms\":4304,\"provider_ms\":4301}",
+    "POST /v1/delegate 200 4305ms",
+    "{\"ts\":\"2026-12-03T23:00:42.027Z\",\"event\":\"delegate\",\"request_id\":\"16269098-9352-4482-b1e5-92eed8e4e017\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":184049,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":94469,\"output_units\":1051,\"thinking_units\":677,\"provider_cost_cents\":1.03662,\"cost_cents\":1.295775,\"truncated\":false,\"duration_ms\":6187,\"provider_ms\":6184}",
+    "POST /v1/delegate 200 6188ms",
+    "{\"ts\":\"2026-12-03T23:00:47.194Z\",\"event\":\"delegate\",\"request_id\":\"70e1a3b2-f1ea-4a86-8c80-ab1295940718\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":338816,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":178839,\"output_units\":490,\"thinking_units\":540,\"provider_cost_cents\":9.2271,\"cost_cents\":11.533875,\"truncated\":false,\"duration_ms\":4862,\"provider_ms\":4855}",
+    "POST /v1/delegate 200 4864ms",
+    "{\"ts\":\"2026-12-03T23:01:15.190Z\",\"event\":\"delegate\",\"request_id\":\"5cdcf129-1c2b-4bb2-aa96-e27fec25ac84\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":1554015,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":750835,\"output_units\":869,\"thinking_units\":0,\"provider_cost_cents\":37.78665,\"cost_cents\":47.233313,\"truncated\":false,\"duration_ms\":27497,\"provider_ms\":27466}",
+    "POST /v1/delegate 200 27500ms",
+    "{\"ts\":\"2026-12-03T23:01:22.989Z\",\"event\":\"delegate\",\"request_id\":\"27f7ef9b-f70c-4d45-9630-668c438e5403\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":13121,\"mode\":\"code-write\",\"files_count\":1,\"status\":200,\"model\":\"claude-sonnet-5-5\",\"attempts\":2,\"input_units\":4798,\"output_units\":1218,\"thinking_units\":0,\"provider_cost_cents\":3.5696,\"cost_cents\":4.462,\"truncated\":false,\"self_check_passed\":true,\"duration_ms\":7631,\"provider_ms\":7628}",
+    "POST /v1/delegate 200 7631ms",
+    "{\"ts\":\"2026-12-03T23:01:39.056Z\",\"event\":\"delegate\",\"request_id\":\"f0940ef2-dbe3-45cc-b962-504426ae99cc\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":28425,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":13259,\"output_units\":1688,\"thinking_units\":1139,\"provider_cost_cents\":0.27947,\"cost_cents\":0.349337,\"truncated\":false,\"duration_ms\":11619,\"provider_ms\":11618}",
+    "POST /v1/delegate 200 11620ms",
+    "{\"ts\":\"2026-12-03T23:02:44.188Z\",\"event\":\"delegate\",\"request_id\":\"fd75f408-f71c-44d9-b9bb-dbb21f7417a3\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":338809,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":178836,\"output_units\":504,\"thinking_units\":0,\"provider_cost_cents\":9.09545,\"cost_cents\":11.369312,\"truncated\":false,\"duration_ms\":2460,\"provider_ms\":2453}",
+    "POST /v1/delegate 200 2461ms"
+  ],
+  "slow_relay_log": [
+    "Less Usage dev server on http://localhost:43269",
+    "  /v1/delegate -> delegate",
+    "  /v1/health -> health"
+  ]
+}

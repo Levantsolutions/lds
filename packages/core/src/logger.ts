@@ -30,10 +30,12 @@ const FIELDS = {
   duration_ms: "int",
   provider_ms: "int",
   attempts: "int",
+  chunks: "int",
   files_count: "int",
   bytes_in: "int",
   self_check_passed: "bool",
   truncated: "bool",
+  estimated_cost: "bool",
 } as const satisfies Record<string, Kind>;
 
 export type LogField = keyof typeof FIELDS;

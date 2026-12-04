@@ -9,7 +9,7 @@
  *    an HTTP status. Their messages, which can echo content, never travel further.
  */
 import Anthropic from "@anthropic-ai/sdk";
-import { ProviderError, type DelegationRequest, type DelegationResult, type ProviderAdapter } from "./types";
+import { ProviderError, type DelegationRequest, type DelegationResult, type PartialUsage, type ProviderAdapter } from "./types";
 
 /** Models that accept the server-side refusal fallback (`fallbacks: "default"`). Haiku 5.5 does not. */
 const SERVER_FALLBACK_MODELS = new Set(["claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"]);
@@ -40,39 +40,41 @@ export class AnthropicAdapter implements ProviderAdapter {
     const outputConfig: Anthropic.OutputConfig = { effort: req.effort };
     if (req.jsonSchema) outputConfig.format = { type: "json_schema", schema: req.jsonSchema };
 
+    // Kept so that, if the call fails part-way, the usage reported so far can still be metered.
+    let stream: { readonly currentMessage: Anthropic.Message | Anthropic.Beta.BetaMessage | undefined } | undefined;
     try {
       if (SERVER_FALLBACK_MODELS.has(req.model)) {
-        const message = await this.client.beta.messages
-          .stream(
-            {
-              model: req.model,
-              max_tokens: req.maxTokens,
-              system: req.system,
-              messages: [{ role: "user", content: req.user }],
-              output_config: outputConfig,
-              betas: [FALLBACK_BETA],
-              fallbacks: "default",
-            },
-            { signal: req.signal },
-          )
-          .finalMessage();
-        return this.toResult(message);
-      }
-      const message = await this.client.messages
-        .stream(
+        const s = this.client.beta.messages.stream(
           {
             model: req.model,
             max_tokens: req.maxTokens,
             system: req.system,
             messages: [{ role: "user", content: req.user }],
             output_config: outputConfig,
+            betas: [FALLBACK_BETA],
+            fallbacks: "default",
           },
           { signal: req.signal },
-        )
-        .finalMessage();
-      return this.toResult(message);
+        );
+        stream = s;
+        return this.toResult(await s.finalMessage());
+      }
+      const s = this.client.messages.stream(
+        {
+          model: req.model,
+          max_tokens: req.maxTokens,
+          system: req.system,
+          messages: [{ role: "user", content: req.user }],
+          output_config: outputConfig,
+        },
+        { signal: req.signal },
+      );
+      stream = s;
+      return this.toResult(await s.finalMessage());
     } catch (err) {
-      throw toProviderError(err, req.signal);
+      const e = toProviderError(err, req.signal);
+      e.usage ??= partialUsage(stream?.currentMessage);
+      throw e;
     }
   }
 
@@ -91,7 +93,12 @@ export class AnthropicAdapter implements ProviderAdapter {
   }
 
   private toResult(message: Anthropic.Message | Anthropic.Beta.BetaMessage): DelegationResult {
-    if (message.stop_reason === "refusal") throw new ProviderError("declined");
+    if (message.stop_reason === "refusal") {
+      // A declined call is still billed for what it read and wrote.
+      const e = new ProviderError("declined");
+      e.usage = partialUsage(message, false);
+      throw e;
+    }
     let text = "";
     for (const block of message.content) {
       if (block.type === "text") text += block.text;
@@ -110,6 +117,34 @@ export class AnthropicAdapter implements ProviderAdapter {
       truncated: message.stop_reason === "max_tokens",
     };
   }
+}
+
+/**
+ * Usage of a message that did not complete. The input count arrives with the
+ * first event; the output count only arrives at the end, so for a call cut off
+ * mid-answer it is estimated from the text received so far (about 4 characters
+ * per token). Returns undefined when nothing was received: no usage to report.
+ */
+function partialUsage(message: Anthropic.Message | Anthropic.Beta.BetaMessage | undefined, cutOff = true): PartialUsage | undefined {
+  if (!message) return undefined;
+  const u = message.usage;
+  let chars = 0;
+  for (const block of message.content) {
+    if (block.type === "text") chars += block.text.length;
+    else if (block.type === "thinking") chars += block.thinking.length;
+  }
+  const outputEstimate = Math.ceil(chars / 4);
+  const outputTokens = cutOff ? Math.max(u.output_tokens, outputEstimate) : u.output_tokens;
+  const cacheRead = u.cache_read_input_tokens ?? 0;
+  const cacheWrite = u.cache_creation_input_tokens ?? 0;
+  return {
+    model: message.model,
+    inputTokens: u.input_tokens + cacheRead + cacheWrite,
+    cacheReadTokens: cacheRead,
+    cacheWriteTokens: cacheWrite,
+    outputTokens,
+    estimated: cutOff && outputEstimate > u.output_tokens,
+  };
 }
 
 function toProviderError(err: unknown, signal: AbortSignal): ProviderError {

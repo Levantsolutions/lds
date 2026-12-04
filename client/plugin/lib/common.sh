@@ -261,7 +261,7 @@ lu_post() {
   local url key
   url="$(lu_endpoint)$1"
   key="$(lu_api_key)"
-  curl --silent --max-time "${LESSUSAGE_TIMEOUT:-75}" --connect-timeout 10 \
+  curl --silent --max-time "${LESSUSAGE_TIMEOUT:-40}" --connect-timeout 10 \
     --proto '=https,http' --request POST \
     --header 'content-type: application/json' \
     --header "user-agent: lessusage-client/$LU_VERSION" \

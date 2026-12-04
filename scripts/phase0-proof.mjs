@@ -34,6 +34,8 @@ const SESSION_MODEL = process.env.PROOF_SESSION_MODEL || "claude-sonnet-5-5";
 const SESSION_BUDGET_USD = process.env.PROOF_SESSION_BUDGET_USD || "1.00";
 const TOTAL_SESSION_BUDGET_USD = Number(process.env.PROOF_TOTAL_SESSION_BUDGET_USD || "3.50");
 const SESSION_TIERS = (process.env.PROOF_SESSION_TIERS || "S,M,L,XL").split(",");
+// Claude's choice of tool varies between runs, so each with/without pair can be repeated.
+const REPEATS = Math.max(1, Number(process.env.PROOF_REPEATS || "1"));
 const PARTS = (process.env.PROOF_PARTS || "sweep,codewrite,sessions,failopen").split(",");
 const RESULTS_FILE = process.env.PROOF_RESULTS_FILE || "results.json";
 const CLAUDE_DIR = dirname(spawnSync("bash", ["-lc", "command -v claude"], { encoding: "utf8" }).stdout.trim() || "/opt/node22/bin/claude");
@@ -166,6 +168,15 @@ function parseStream(stdout) {
   return { steps, result, events: events.length };
 }
 
+/** Which tools Claude used, in order: "Read", "Grep", "bulk-read" and so on. */
+function toolSummary(steps) {
+  const sequence = steps
+    .filter((x) => x.kind === "tool_use")
+    .map((x) => (x.name === "Bash" && /\bbulk-read\b/.test(x.input?.command ?? "") ? "bulk-read" : x.name));
+  const count = (n) => sequence.filter((x) => x === n).length;
+  return { sequence, used_bulk_read: count("bulk-read") > 0, bulk_read: count("bulk-read"), grep: count("Grep"), read: count("Read") };
+}
+
 function runSession(label, home, cwd, prompt, extraEnv = {}) {
   const args = [
     "-p", prompt,
@@ -202,9 +213,8 @@ async function main() {
   const key = mintKey();
   const keySha = createHash("sha256").update(key).digest("hex");
   const port = await freePort();
-  // Measurement relay: the deadline is raised so the sweep records each size's true
-  // time even past Netlify's limits. Section 3 runs the production cut-off behaviour.
-  const relay = await startRelay(port, keySha, { LESSUSAGE_DEADLINE_MS: "110000" });
+  // The relay runs with its production settings: 25 s deadline, reads over ~90K tokens split into parts.
+  const relay = await startRelay(port, keySha);
   const results = { date: new Date().toISOString(), session_model: SESSION_MODEL, prompt_version: null, sweep: [], sessions: [], failopen: {}, codeWrite: null, spend: {} };
   let slowRelay = null;
 
@@ -224,7 +234,7 @@ async function main() {
       const lines = content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
       const wholeFileTokens = await countTokens(numbered(content));
       const mark = relay.log.length;
-      const r = plain('bulk-read --question "$1" --paths "$2"', [f.question, f.path], { LESSUSAGE_TIMEOUT: "130" });
+      const r = plain('bulk-read --question "$1" --paths "$2"', [f.question, f.path]);
       await drain();
       const log = relayJson(relay, mark).find((l) => l.event === "delegate") ?? {};
       const answer = r.code === 0 ? r.stdout.trim() : "";
@@ -247,6 +257,11 @@ async function main() {
         thinking_units: log.thinking_units ?? null,
         provider_cost_cents: log.provider_cost_cents ?? null,
         charged_cents: log.cost_cents ?? null,
+        relay_status: log.status ?? null,
+        error_code: log.error_code ?? null,
+        chunks: log.chunks ?? 1,
+        calls: log.attempts ?? null,
+        estimated_cost: log.estimated_cost ?? false,
         answer,
         footer: r.stderr.trim(),
       });
@@ -272,25 +287,33 @@ async function main() {
     // 2. Real Claude Code sessions: with Less Usage, and the same task with nothing installed.
     let spent = 0;
     for (const f of PARTS.includes("sessions") ? FILES.filter((x) => SESSION_TIERS.includes(x.tier)) : []) {
-      if (spent > TOTAL_SESSION_BUDGET_USD) {
-        results.sessions.push({ tier: f.tier, skipped: `total session budget of $${TOTAL_SESSION_BUDGET_USD} reached` });
-        continue;
-      }
       const dir = join(WORK, f.tier);
       mkdirSync(join(dir, "src"), { recursive: true });
       cpSync(join(ROOT, f.path), join(dir, "src", basename(f.path)));
       const prompt = `Read src/${basename(f.path)} and answer: ${f.question} Keep the answer to a few short bullets.`;
-      plain("lessusage resume");
-      const mark = relay.log.length;
-      const withLU = runSession(`${f.tier}-with`, HOME, dir, prompt);
-      await drain();
-      const lu = relayJson(relay, mark).filter((l) => l.event === "delegate");
-      withLU.lessusage_charged_cents = lu.reduce((s, l) => s + (l.cost_cents ?? 0), 0);
-      withLU.lessusage_calls = lu.length;
-      const without = runSession(`${f.tier}-without`, HOME_BASE, dir, prompt);
-      spent += (withLU.cost_usd ?? 0) + (without.cost_usd ?? 0);
-      results.sessions.push({ tier: f.tier, lines: results.sweep.find((s) => s.tier === f.tier)?.lines, prompt, with: withLU, without });
-      process.stdout.write(`  session ${f.tier}: with $${withLU.cost_usd} (+LU ${withLU.lessusage_charged_cents.toFixed(3)}¢) / without $${without.cost_usd}\n`);
+      for (let repeat = 1; repeat <= REPEATS; repeat++) {
+        if (spent > TOTAL_SESSION_BUDGET_USD) {
+          results.sessions.push({ tier: f.tier, repeat, skipped: `total session budget of $${TOTAL_SESSION_BUDGET_USD} reached` });
+          continue;
+        }
+        plain("lessusage resume");
+        const mark = relay.log.length;
+        const withLU = runSession(`${f.tier}-with-${repeat}`, HOME, dir, prompt);
+        await drain();
+        const lu = relayJson(relay, mark).filter((l) => l.event === "delegate");
+        withLU.relay_log = lu;
+        withLU.lessusage_charged_cents = lu.reduce((s, l) => s + (l.cost_cents ?? 0), 0);
+        withLU.lessusage_provider_cents = lu.reduce((s, l) => s + (l.provider_cost_cents ?? 0), 0);
+        withLU.lessusage_calls = lu.length;
+        withLU.tools = toolSummary(withLU.steps);
+        const without = runSession(`${f.tier}-without-${repeat}`, HOME_BASE, dir, prompt);
+        without.tools = toolSummary(without.steps);
+        spent += (withLU.cost_usd ?? 0) + (without.cost_usd ?? 0);
+        results.sessions.push({ tier: f.tier, repeat, lines: results.sweep.find((s) => s.tier === f.tier)?.lines, prompt, with: withLU, without });
+        process.stdout.write(
+          `  session ${f.tier} #${repeat}: with $${withLU.cost_usd} + LU ${withLU.lessusage_charged_cents.toFixed(3)}¢ [${withLU.tools.sequence.join(" ")}] / without $${without.cost_usd} [${without.tools.sequence.join(" ")}]\n`,
+        );
+      }
     }
     results.spend.sessions_usd = spent;
 
@@ -326,7 +349,10 @@ async function main() {
 
       // 3b. By hand: the same cut-off, then what the hook does while paused.
       plain("lessusage resume");
+      const manualMark = slowRelay.log.length;
       fo.manual_timeout = plain('bulk-read --question "$1" --paths "$2"', [f.question, f.path], slowEnv);
+      await drain();
+      fo.manual_timeout_relay_log = relayJson(slowRelay, manualMark);
       fo.status_after_manual = plain("lessusage status").stdout.trim();
       const hookInput = JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "Read", tool_input: { file_path: join(ROOT, FILES[2].path) }, cwd: ROOT });
       fo.hook_while_paused = sh(join(HOME, ".lessusage/marketplace/plugin/hooks/check-file-size"), [], { env: envFor(HOME), input: hookInput }).stdout.trim();

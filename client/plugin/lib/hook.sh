@@ -66,13 +66,32 @@ lu_hook_notice() { # MESSAGE (shown to the person; does not change the decision)
   jq -cn --arg m "$1" '{systemMessage: $m}'
 }
 
+# Claude Code's own Read refuses to open a file over 256 KB whole; past that
+# size the agent's alternative is searching, not reading everything.
+LU_WHOLE_READ_LIMIT_BYTES=262144
+
+# Estimated tokens for a file: measured on real code at about 1.9 bytes per token.
+lu_estimate_tokens() { # BYTES
+  printf '%s' $(($1 * 10 / 19))
+}
+
 # The block message. It is read by the agent, and shown to the person.
 lu_hook_reason() { # ABS_PATH [EXTRA_HINT]
-  local abs="$1" hint="${2:-}" tokens threshold
+  local abs="$1" hint="${2:-}" tokens threshold name size command
   threshold="$(lu_threshold_lines)"
-  tokens=$((LU_HOOK_BYTES / 4))
-  printf '%s' "Less Usage: $(basename "$abs") is a large file ($(lu_commas "$LU_HOOK_LINES") lines, about $(lu_commas "$tokens") tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:
-bulk-read --question \"<what you need to know>\" --paths $(lu_shell_quote "$abs")
-To change the file, first read only the lines you need: Read with offset and limit (up to $threshold lines at a time).${hint:+
+  tokens="$(lu_estimate_tokens "$LU_HOOK_BYTES")"
+  name="$(basename "$abs")"
+  size="$(lu_commas "$LU_HOOK_LINES") lines, about $(lu_commas "$tokens") tokens"
+  command="bulk-read --question \"<your question about the file>\" --paths $(lu_shell_quote "$abs")"
+  if [ "$LU_HOOK_BYTES" -gt "$LU_WHOLE_READ_LIMIT_BYTES" ]; then
+    printf '%s' "Less Usage: $name is a very large file ($size), too large to read whole. To find one exact name or string, Grep is cheapest. For a question that needs much of the file (how something works across it, or a complete list of something), ask bulk-read: a smaller model reads the whole file and returns only the answer, with exact line numbers:
+$command
+To change the file, Read only the lines you need, with offset and limit (up to $threshold lines at a time).${hint:+
+$hint}"
+    return
+  fi
+  printf '%s' "Less Usage: $name is a large file ($size). Use bulk-read to answer your question about it: a smaller model reads the file and returns only the answer, with exact line numbers, for a small fraction of these tokens. Use it rather than Grep plus partial reads for anything beyond finding one exact name: how something works, where something happens, or a list of things.
+$command
+To change the file afterwards, Read only the lines the answer points to, with offset and limit (up to $threshold lines at a time).${hint:+
 $hint}"
 }

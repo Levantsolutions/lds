@@ -23,7 +23,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CODE_WRITE_SYSTEM } from "../../packages/prompts/src/index";
+import { BULK_READ_MERGE_SYSTEM, CODE_WRITE_SYSTEM } from "../../packages/prompts/src/index";
 import { MockAdapter, ProviderError } from "../../packages/providers/src/index";
 import { createDelegateHandler, createLogger, loadRelayConfig, phase0Authenticator, sha256Hex } from "../../packages/core/src/index";
 
@@ -139,6 +139,25 @@ describe("zero retention: production handler, mock model", () => {
     expect(body.answer).toContain(c.answer); // the content really flowed through
     expect(captured.some((l) => l.includes('"event":"delegate"'))).toBe(true); // and metadata was logged
     assertNoLeak(captured, [c.path, c.content, c.question, c.answer, fileContent]);
+  });
+
+  it("bulk-read split into parts: nothing from the parts, their answers or the combined answer reaches any output", async () => {
+    const handle = createDelegateHandler({
+      provider: new MockAdapter((req) => (req.system === BULK_READ_MERGE_SYSTEM ? `- \`merged\` — src/${c.path}.ts:1 — ${c.answer}` : `- \`part\` — src/${c.path}.ts:2 — ${c.error}`)),
+      authenticate: phase0Authenticator(sha256Hex(KEY)),
+      logger: createLogger(),
+      config: loadRelayConfig({ LESSUSAGE_PART_TOKENS: "500" }),
+    });
+    const big = Array.from({ length: 200 }, (_, i) => `export const v${i} = "${c.content}";`).join("\n");
+    const captured = captureAllOutput();
+    const res = await handle(post({ mode: "bulk-read", question: `Where is ${c.question}?`, files: [{ path: `src/${c.path}.ts`, content: big }] }), { requestId: "r1b" });
+    const body = (await res.json()) as { answer: string };
+    vi.restoreAllMocks();
+    expect(res.status).toBe(200);
+    expect(body.answer).toContain(c.answer);
+    const meta = captured.find((l) => l.includes('"event":"delegate"')) ?? "";
+    expect(JSON.parse(meta).chunks).toBeGreaterThan(1); // it really was split
+    assertNoLeak(captured, [c.path, c.content, c.question, c.answer, c.error]);
   });
 
   it("code-write: nothing from the spec, references or generated file reaches any output", async () => {

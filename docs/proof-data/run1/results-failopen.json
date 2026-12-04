@@ -1,0 +1,202 @@
+{
+  "date": "2026-12-03T23:04:09.081Z",
+  "session_model": "claude-sonnet-5-5",
+  "prompt_version": null,
+  "sweep": [],
+  "sessions": [],
+  "failopen": {
+    "session_attempts": [
+      {
+        "attempt": 1,
+        "cost_usd": 0.07159499999999999,
+        "used_bulk_read": true
+      }
+    ],
+    "session": {
+      "label": "failopen-session-1",
+      "seconds": 19.3,
+      "exit": 0,
+      "cost_usd": 0.07159499999999999,
+      "turns": 7,
+      "usage": {
+        "input": 10,
+        "cache_write": 18691,
+        "cache_read": 96275,
+        "output": 1522
+      },
+      "final_text": "The bulk-read helper timed out, so I read `src/worker.ts` directly. The lease logic lives in `internal/environments/lease`, which I didn't open.\n\n**When it stops**\n- `run()` polls in a `for await` loop and ends only when the external abort signal fires (`src/worker.ts:253-281`). One failed item doesn't end it.\n- Each item runs under `lease.holdDuring(...)`, which supplies a `stopSignal` (`:434-436`). That signal is aborted by the caller's signal, a lost lease, or an API shutdown. This is mostly inferred from the doc comments.\n- Within an item, the run ends when the `SessionToolRunner` finishes (`:563`). It also ends early if the session is already `terminated` (`:453`), the work item isn't for a session (`:441`), or `stopSignal` is aborted (`:476`).\n\n**Errors**\n- **Failed item in `run()`:** the error is logged (\"work item failed\") and the loop continues with the next item (`:277-279`).\n- **Error while serving a session:** if `stopSignal` is aborted, it's logged as \"work item interrupted\" and swallowed. Otherwise it's rethrown (`:482-484`).\n- **Failed session read:** it retries forever with backoff and jitter (1–8s) until the lease ends. A fatal 4xx or an aborted signal rethrows instead (`:491-505`).\n- **Skill setup failure:** logged as a warning, and the item continues (`:470-475`).\n- **No sessions token and memory stores attached:** throws `SessionMemoryError`. This is skipped if memory sync is `null` (`:513-521`).\n- **Missing config:** missing ids or credentials throw `AnthropicError`, both in `handleItem` (`:342-357`) and in the `WorkItemRun` constructor (`:403-408`). `run()` also throws immediately if `environmentId` or `environmentKey` is missing.\n- **Cleanup (`finally`):** skills are always cleaned up. Memory gets a final sync only after a clean end, then a flush, each bounded by a timeout. If either is cut off, it logs a warning (`:485-488`, `:569-600`).\n- **After a lost lease:** the tracing span is ended without recording the error (`:295`). The doc comment says a failure after the lease was lost is logged and not thrown.",
+      "steps": [
+        {
+          "kind": "tool_use",
+          "id": "toolu_01MCRoNzRjzAJdRoCmMAKn6N",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/worker.ts"
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01MCRoNzRjzAJdRoCmMAKn6N",
+          "is_error": true,
+          "text": "PreToolUse:Read hook error: Less Usage: worker.ts is a large file (628 lines, about 6,879 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:\nbulk-read --question \"<what you need to know>\" --paths '/home/user/lds/.dev/proof/work/failopen/src/worker.ts'\nTo change the file, first read only the lines you need: Read with offset and limit (up to 350 lines at a time)."
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_01BUJYf5cTu2iyASSCCmgQuV",
+          "name": "Skill",
+          "input": {
+            "skill": "lessusage:bulk-reader",
+            "args": "How does the worker decide when to stop, and what does it do on each kind of error? Path: /home/user/lds/.dev/proof/work/failopen/src/worker.ts"
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01BUJYf5cTu2iyASSCCmgQuV",
+          "is_error": false,
+          "text": "Launching skill: lessusage:bulk-reader"
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_01TdzE24zuytszKuvVpcEzEX",
+          "name": "Bash",
+          "input": {
+            "command": "bulk-read --question \"How does the worker decide when to stop (loop exit conditions, shutdown, limits), and what does it do on each kind of error (retry, backoff, skip, abort, log, rethrow)? List each error type/branch with its handling.\" --paths '/home/user/lds/.dev/proof/work/failopen/src/worker.ts'",
+            "description": "Ask bulk-read about worker stop and error handling"
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01TdzE24zuytszKuvVpcEzEX",
+          "is_error": true,
+          "text": "Exit code 3\nLess Usage couldn't help this time: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps. Read the files normally instead."
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_011M2wUf1ahFSZmT7ecMfY4M",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/worker.ts",
+            "limit": 350
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_011M2wUf1ahFSZmT7ecMfY4M",
+          "is_error": false,
+          "text": "1\timport { AnthropicError } from '../../core/error';\n2\timport type { Anthropic } from '../../client';\n3\timport type { BetaSelfHostedWork } from '../../resources/beta/environments/work';\n4\timport { loggerFor, type Logger } from '../../internal/utils/log';\n5\timport { readEnv } from '../../internal/utils/env';\n6\timport { sleep } from '../../internal/utils/sleep';\n7\timport { backoff, isFatal4xx, jitter } from '../../internal/utils/backoff';\n8\timport { linkAbort, withDeadline } from '../../internal/utils/abort';\n9\timport { buildHeaders } from '../../internal/headers';\n10\timport { guardTracing } from '../../internal/tracing';\n11\timport type { BetaRunnableTool } from '../tools/BetaRunnableTool';\n12\timport type { BetaToolRunnerRequestOptions } from '../tools/BetaToolRunner';\n13\timport { SessionToolRunner } from '../tools/SessionToolRunner';\n14\timport { WorkPoller } from './poller';\n15\timport { copyClientForHelper } from '../helper-client';\n16\timport { checkJSON } from '../internal/check-json';\n17\timport { Lease } from '../internal/environments/lease';\n18\timport { sessionsTokenFromSecret } from '../internal/environments/sessions-token';\n19\timport { WORK_REQUEST_TIMEOUT_MS } from '../internal/environments/stop';\n20\timport { checkMaxConcurrentCalls } from '../internal/max-concurrent-calls';\n21\timport { withEnvironmentWorkSpan } from '../internal/tracing';\n22\timport type { AgentToolContext, MemoryDeleteMode, SessionMemoryStores } from '../../tools/agent-toolset/node';\n23\timport { checkMemorySyncInterval } from '../../tools/agent-toolset/sync-interval';\n24\timport type { BetaManagedAgentsSession } from '../../resources/beta/sessions/sessions';\n25\t\n26\texport { sessionsTokenFromSecret };\n27\t\n28\t/**\n29\t * Either a fixed tool array or a factory invoked once per claimed session with\n30\t * that session's {@link AgentToolContext} — use the factory form to bind\n31\t * `betaAgentToolset20260401` (or any tool that needs the workdir / session\n32\t * id) to the right session.\n33\t */\n34\texport type EnvironmentWorkerTools =\n35\t  | Array<BetaRunnableTool>\n36\t  | ((ctx: AgentToolContext) => Array<BetaRunnableTool>);\n37\t\n38\texport interface EnvironmentWorkerOptions {\n39\t  client: Anthropic;\n40\t  /**\n41\t   * The self-hosted environment to poll for work. Required by\n42\t   * {@link EnvironmentWorker.run}; not used by {@link EnvironmentWorker.handleItem}.\n43\t   */\n44\t  environmentId?: string;\n45\t  /**\n46\t   * The environment key authorizes polling, and the calls for an item whose\n47\t   * secret has no sessions token. Required by\n48\t   * {@link EnvironmentWorker.run}; {@link EnvironmentWorker.handleItem} falls\n49\t   * back to `ANTHROPIC_ENVIRONMENT_KEY` and needs a key only when the work\n50\t   * item's `secret` yields no sessions token.\n51\t   */\n52\t  environmentKey?: string;\n53\t  /**\n54\t   * Tools to expose to each claimed session. Defaults to\n55\t   * `betaAgentToolset20260401(ctx)` (the standard `agent_toolset_20260401` set\n56\t   * bound to the per-session {@link AgentToolContext}).\n57\t   *\n58\t   * A `run` that blocks the event loop synchronously also stalls the lease\n59\t   * heartbeat, and the worker can lose the lease; keep tools non-blocking (see\n60\t   * {@link BetaRunnableTool.run}).\n61\t   */\n62\t  tools?: EnvironmentWorkerTools;\n63\t  /** Base directory for the per-session {@link AgentToolContext}. Defaults to `process.cwd()`. */\n64\t  workdir?: string;\n65\t  /**\n66\t   * @deprecated No longer accepted: the file tools are always confined to\n67\t   * `workdir` plus `allowedRoots`, which is neither behavior this flag used to\n68\t   * select, so passing either value throws. Remove it; list extra directories\n69\t   * in {@link AgentToolContext.allowedRoots}. The property is removed in a\n70\t   * future release.\n71\t   */\n72\t  unrestrictedPaths?: boolean;\n73\t  /** Forwarded to the per-session {@link AgentToolContext} (`maxFileBytes`). */\n74\t  maxFileBytes?: number | null;\n75\t  /** Forwarded to {@link SessionToolRunner} (`maxIdleMs`). */\n76\t  maxIdleMs?: number;\n77\t  /**\n78\t   * Forwarded to {@link SessionToolRunner} (`maxConcurrentCalls`).\n79\t   *\n80\t   * @default 1\n81\t   */\n82\t  maxConcurrentCalls?: number | null;\n83\t  /**\n84\t   * How often (milliseconds) to sync the session's attached memory stores back\n85\t   * while it runs — checked after each dispatched tool call, plus one final\n86\t   * sync when the session ends cleanly. Defaults to\n87\t   * `DEFAULT_MEMORY_SYNC_INTERVAL_MS` (15s); the constructor throws for\n88\t   * values below `MIN_MEMORY_SYNC_INTERVAL_MS` (5s). The worker also uploads\n89\t   * when the session goes idle. Every teardown also runs\n90\t   * a push-only flush of changed files; that flush and the final sync are\n91\t   * each bounded by `MEMORY_FLUSH_TIMEOUT_MS`, and a warning is logged when\n92\t   * either bound cuts work off. `null` disables memory download and sync\n93\t   * entirely. Memory stores are only touched for work items whose `secret`\n94\t   * carries a `sessions_token`; while sync is enabled, an item without one\n95\t   * fails when its session has not terminated and has memory stores attached,\n96\t   * because those stores cannot be mounted without the token. With `null`\n97\t   * the same item runs, without memory, and nothing is logged — turning sync\n98\t   * off is the operator's explicit choice.\n99\t   */\n100\t  memorySyncIntervalMs?: number | null;\n101\t  /**\n102\t   * Whether local file deletions may delete on the server — see\n103\t   * {@link MemoryDeleteMode}. Uploads and pulls are unaffected.\n104\t   * Defaults to `\"enabled\"`.\n105\t   */\n106\t  memorySyncDeletions?: MemoryDeleteMode;\n107\t  /** Forwarded to the {@link WorkPoller}. */\n108\t  workerId?: string;\n109\t  /** External abort signal; aborting it ends the run. */\n110\t  signal?: AbortSignal;\n111\t  /**\n112\t   * Extra per-request options merged into the read of the session, the\n113\t   * work poll/ack/heartbeat/stop calls and the per-session\n114\t   * SessionToolRunner's calls. Mirrors what\n115\t   * `client.beta.messages.toolRunner` accepts: custom `headers` (e.\n…[12427 more characters]"
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_01H55B82QRFde8q2tFwLGS9A",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/worker.ts",
+            "offset": 351,
+            "limit": 300
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01H55B82QRFde8q2tFwLGS9A",
+          "is_error": false,
+          "text": "351\t      throw new AnthropicError('handleItem: sessionId is required — pass it or set ANTHROPIC_SESSION_ID');\n352\t    }\n353\t    if (!environmentKey && !workSecret) {\n354\t      throw new AnthropicError(\n355\t        'handleItem: environmentKey is required when there is no work secret — pass it, construct the worker with it, or set ANTHROPIC_ENVIRONMENT_KEY',\n356\t      );\n357\t    }\n358\t\n359\t    const work: ClaimedWork = {\n360\t      id: workId,\n361\t      environment_id: environmentId,\n362\t      secret: workSecret,\n363\t      data: { type: 'session', id: sessionId },\n364\t    };\n365\t    const itemRun = new WorkItemRun({\n366\t      worker: this,\n367\t      maxConcurrentCalls: this.#maxConcurrentCalls,\n368\t      work,\n369\t      environmentKey,\n370\t      signal: opts?.signal ?? this.#signal,\n371\t    });\n372\t    await itemRun.handle();\n373\t  }\n374\t}\n375\t\n376\tinterface WorkItemRunOptions {\n377\t  worker: EnvironmentWorker;\n378\t  maxConcurrentCalls: number | null | undefined;\n379\t  work: ClaimedWork;\n380\t  environmentKey: string | undefined;\n381\t  signal: AbortSignal | undefined;\n382\t}\n383\t\n384\tconst READ_BACKOFF_START_MS = 1_000;\n385\tconst READ_BACKOFF_CAP_MS = 8_000;\n386\t\n387\ttype AgentToolset = typeof import('../../tools/agent-toolset/node');\n388\t\n389\tclass WorkItemRun {\n390\t  readonly lease: Lease;\n391\t  readonly #options: WorkItemRunOptions;\n392\t  readonly #sessionId: string | undefined;\n393\t  readonly #hasSessionsToken: boolean;\n394\t  /** Scoped to the item's credential. */\n395\t  readonly #client: Anthropic;\n396\t  readonly #logger: Logger;\n397\t  readonly #logFields: Record<string, unknown>;\n398\t\n399\t  constructor(options: WorkItemRunOptions) {\n400\t    const { worker, work, environmentKey } = options;\n401\t    const sessionsToken = sessionsTokenFromSecret(work.secret);\n402\t    const itemCredential = sessionsToken ?? environmentKey;\n403\t    if (itemCredential === undefined) {\n404\t      throw new AnthropicError(\n405\t        'the work secret carries no sessions token and no environment key is set — provide a work ' +\n406\t          'secret whose payload carries a sessions token, or provide the environment key',\n407\t      );\n408\t    }\n409\t    this.#logger = loggerFor(worker.client);\n410\t    if (work.secret && sessionsToken === null) {\n411\t      this.#logger.warn(\n412\t        'work item carried a secret payload but no sessions token could be extracted; ' +\n413\t          'falling back to the environment key',\n414\t        { work_id: work.id },\n415\t      );\n416\t    }\n417\t\n418\t    this.#options = options;\n419\t    // The queue can have items of types that the generated type does not model.\n420\t    this.#sessionId = work.data.type === 'session' ? work.data.id : undefined;\n421\t    this.#hasSessionsToken = sessionsToken !== null;\n422\t    const scoped = copyClientForHelper(worker.client, {\n423\t      authToken: itemCredential,\n424\t      helper: 'environments-worker',\n425\t    });\n426\t    // Skill and memory requests take no request options.\n427\t    this.#client = scoped.withOptions({\n428\t      defaultHeaders: buildHeaders([scoped._options.defaultHeaders, worker.requestOptions?.headers]),\n429\t    });\n430\t    this.#logFields = { session_id: this.#sessionId, work_id: work.id };\n431\t    this.lease = new Lease(this.#client, work, worker.requestOptions);\n432\t  }\n433\t\n434\t  async handle(): Promise<void> {\n435\t    await this.lease.holdDuring((stopSignal) => this.#serveSession(stopSignal), this.#options.signal);\n436\t  }\n437\t\n438\t  async #serveSession(stopSignal: AbortSignal): Promise<void> {\n439\t    const { worker } = this.#options;\n440\t    const sessionId = this.#sessionId;\n441\t    if (sessionId === undefined) {\n442\t      this.#logger.info('skipping a work item that is not for a session', this.#logFields);\n443\t      return;\n444\t    }\n445\t\n446\t    // Imported here to keep Node builtins out of the static imports of the SDK core.\n447\t    const toolset = await import('../../tools/agent-toolset/node');\n448\t    let cleanupSkills: () => Promise<void> = async () => {};\n449\t    let memory: SessionMemoryStores | undefined;\n450\t    let cleanEnd = false;\n451\t    try {\n452\t      const session = await this.#readSession(sessionId, stopSignal);\n453\t      if (session.status === 'terminated') {\n454\t        this.#logger.info('skipping the work item of a terminated session', this.#logFields);\n455\t        return;\n456\t      }\n457\t\n458\t      const ctx: AgentToolContext = {\n459\t        workdir: worker.workdir,\n460\t        client: this.#client,\n461\t        session,\n462\t        ...(worker.maxFileBytes !== undefined ? { maxFileBytes: worker.maxFileBytes } : {}),\n463\t      };\n464\t      memory = this.#memoryStoresFor(session, toolset);\n465\t      if (memory) {\n466\t        await memory.download(session, stopSignal);\n467\t        ctx.allowedRoots = memory.roots;\n468\t        ctx.readOnlyRoots = memory.readOnlyRoots;\n469\t      }\n470\t      try {\n471\t        cleanupSkills = await toolset.setupSkills(ctx, stopSignal);\n472\t      } catch (e) {\n473\t        // In a bundle for browsers the toolset is a stub, and custom tools still run.\n474\t        this.#logger.warn('skill setup failed', { ...this.#logFields, error: String(e) });\n475\t      }\n476\t      if (stopSignal.aborted) return;\n477\t\n478\t      const tools = worker.tools ?? toolset.betaAgentToolset20260401;\n479\t      const itemTools = typeof tools === 'function' ? tools(ctx) : tools;\n480\t      await this.#runTools(sessionId, itemTools, memory, toolset, stopSignal);\n481\t      cleanEnd = !stopSignal.aborted;\n482\t    } catch (e) {\n483\t      if (!stopSignal.aborted) throw e;\n484\t      this.#logger.info('work item interrupted', { ...this.#logFields, error: String(e) });\n485\t    } finally {\n486\t      await cleanupSkills();\n487\t      if (memory) await this.#saveAndRemoveMemory(memory, cleanEnd, toolset);\n488\t    }\n489\t  }\n490\t\n491\t  async #readSession(sessionId: string, signal: AbortSignal): Promise<BetaManagedAgentsSession> {\n492\t    // A failed read would stop the item, so retry while the lease lasts.\n493\t    const re\n…[5455 more characters]"
+        }
+      ],
+      "stderr_tail": "",
+      "relay_log": [
+        {
+          "ts": "2026-12-03T23:04:19.705Z",
+          "event": "delegate",
+          "request_id": "54a1dc16-83a7-4766-80be-23932b97edbd",
+          "provider": "anthropic",
+          "prompt_version": "2026-12-03.2",
+          "key_id": "phase0",
+          "user_id": null,
+          "bytes_in": 28451,
+          "mode": "bulk-read",
+          "files_count": 1,
+          "status": 504,
+          "error_code": "timeout",
+          "duration_ms": 3009,
+          "provider_ms": 3004
+        }
+      ],
+      "status_after": "Paused for a few minutes, so files are read normally.\nReason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\nRun `lessusage resume` to end the pause now."
+    },
+    "session_relay_log": [
+      {
+        "ts": "2026-12-03T23:04:19.705Z",
+        "event": "delegate",
+        "request_id": "54a1dc16-83a7-4766-80be-23932b97edbd",
+        "provider": "anthropic",
+        "prompt_version": "2026-12-03.2",
+        "key_id": "phase0",
+        "user_id": null,
+        "bytes_in": 28451,
+        "mode": "bulk-read",
+        "files_count": 1,
+        "status": 504,
+        "error_code": "timeout",
+        "duration_ms": 3009,
+        "provider_ms": 3004
+      }
+    ],
+    "status_after_session": "Paused for a few minutes, so files are read normally.\nReason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\nRun `lessusage resume` to end the pause now.",
+    "manual_timeout": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps. Read the files normally instead.\n",
+      "seconds": 3.07
+    },
+    "status_after_manual": "Paused for a few minutes, so files are read normally.\nReason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\nRun `lessusage resume` to end the pause now.",
+    "hook_while_paused": "{\"systemMessage\":\"Less Usage is stepping aside for a few minutes, so files are being read normally. Reason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\"}",
+    "hook_while_paused_again": "",
+    "wrong_key": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: Your Less Usage key wasn't recognised. (Your key is the private code that connects your coding tool to your Less Usage account.) You can create a new one in your Less Usage account. Until then, your coding tool works as usual, without the savings. Read the files normally instead.\n",
+      "seconds": 0.06
+    },
+    "unreachable": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: Couldn't connect to the Less Usage service. Check this computer's internet connection. Read the files normally instead.\n",
+      "seconds": 0.05
+    },
+    "status_after_unreachable": "Paused for a few minutes, so files are read normally.\nReason: Couldn't connect to the Less Usage service. Check this computer's internet connection.\nRun `lessusage resume` to end the pause now.",
+    "recovery": {
+      "code": 0,
+      "stdout": "- Not in the provided files: `client.ts` contains no `export default` statement. Its classes are exported by name, such as `BaseAnthropic` (src/client.ts:951) and `Anthropic` (src/client.ts:2319).\n",
+      "stderr": "Less Usage: read 1 file (3,130 lines) for you. About 72,146 tokens stayed out of your context (estimated). Cost: $0.0093.\n",
+      "seconds": 1.66
+    },
+    "status_after_recovery": "Active: files over 350 lines are read through Less Usage (http://127.0.0.1:33209).",
+    "hook_after_recovery": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Less Usage: schemas.ts is a large file (5,226 lines, about 44,280 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers:\\nbulk-read --question \\\"<what you need to know>\\\" --paths '/home/user/lds/node_modules/zod/src/v4/core/schemas.ts'\\nTo change the file, first read only the lines you need: Read with offset and limit (up to 350 lines at a time).\"}}"
+  },
+  "codeWrite": null,
+  "spend": {
+    "sessions_usd": 0
+  },
+  "install": "\n1/3  Copying Less Usage to /home/user/lds/.dev/proof/home/.lessusage\n     Done.\n\n2/3  Adding the commands to /home/user/lds/.dev/proof/home/.local/bin\n     bulk-read, code-write and lessusage are installed.\n\n3/3  Connecting to Claude Code\n     The Less Usage plugin is installed. It takes effect in new Claude Code sessions.\n\nLast step: run `lessusage setup` and paste your access key from your Less Usage dashboard.\n\nAll set. Run `lessusage doctor` at any time to check everything is working.\n",
+  "doctor": "Less Usage 0.1.0: checking this computer\n\n  [ok]   bash 5.2.21(1)-release\n  [ok]   curl 8.5.0\n  [ok]   jq-1.7\n  [ok]   Access key found in /home/user/lds/.dev/proof/home/.config/lessusage/config\n  [ok]   Less Usage service reachable at http://127.0.0.1:33209\n  [info] Files over 350 lines are sent through Less Usage.\n\nEverything looks good.\n",
+  "plugin_list": "Installed plugins:\n\n  ❯ lessusage@lessusage\n    Version: 0.1.0\n    Read from: /home/user/lds/.dev/proof/home/.lessusage/marketplace/plugin\n    Scope: user\n    Status: ✔ enabled\n\nBuilt-in plugins:\n\n  ❯ cc-plugin-agents-md@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-plugin-authoring@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-privacy@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-telemetry@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-verbs@builtin\n    Status: ✔ enabled\n\n",
+  "relay_log": [
+    "Less Usage dev server on http://localhost:33209",
+    "  /v1/delegate -> delegate",
+    "  /v1/health -> health",
+    "GET /v1/health 200 6ms",
+    "{\"ts\":\"2026-12-03T23:04:33.411Z\",\"event\":\"delegate\",\"request_id\":\"118a5728-c880-4627-b1d6-fba11c6cdff8\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"status\":401,\"error_code\":\"unauthorized\",\"duration_ms\":1,\"provider_ms\":0}",
+    "POST /v1/delegate 401 3ms",
+    "{\"ts\":\"2026-12-03T23:04:35.148Z\",\"event\":\"delegate\",\"request_id\":\"ed8ae6b9-e6a8-45d0-a04d-71cd7dbfda1e\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":140454,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"attempts\":1,\"input_units\":72224,\"output_units\":78,\"thinking_units\":190,\"provider_cost_cents\":0.74117,\"cost_cents\":0.926463,\"truncated\":false,\"duration_ms\":1599,\"provider_ms\":1593}",
+    "POST /v1/delegate 200 1600ms"
+  ],
+  "slow_relay_log": [
+    "Less Usage dev server on http://localhost:34795",
+    "  /v1/delegate -> delegate",
+    "  /v1/health -> health",
+    "{\"ts\":\"2026-12-03T23:04:19.705Z\",\"event\":\"delegate\",\"request_id\":\"54a1dc16-83a7-4766-80be-23932b97edbd\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":28451,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":504,\"error_code\":\"timeout\",\"duration_ms\":3009,\"provider_ms\":3004}",
+    "POST /v1/delegate 504 3014ms",
+    "{\"ts\":\"2026-12-03T23:04:33.247Z\",\"event\":\"delegate\",\"request_id\":\"0e535c7a-059d-4ef2-897a-40d3e7e3d8ba\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-03.2\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":140554,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":504,\"error_code\":\"timeout\",\"duration_ms\":3003,\"provider_ms\":3001}",
+    "POST /v1/delegate 504 3004ms"
+  ]
+}

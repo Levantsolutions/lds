@@ -12,7 +12,7 @@ export class MockAdapter implements ProviderAdapter {
 
   constructor(
     private readonly respond: MockResponder = () => "- `Mock` — mock.ts:1 — mock answer",
-    private readonly opts: { delayMs?: number; model?: string } = {},
+    private readonly opts: { delayMs?: number | ((req: DelegationRequest) => number); model?: string } = {},
   ) {}
 
   async send(req: DelegationRequest): Promise<DelegationResult> {
@@ -23,9 +23,11 @@ export class MockAdapter implements ProviderAdapter {
       userChars: req.user.length,
       json: req.jsonSchema !== undefined,
     });
-    if (this.opts.delayMs) {
+    const delayMs = typeof this.opts.delayMs === "function" ? this.opts.delayMs(req) : this.opts.delayMs;
+    if (delayMs) {
       await new Promise<void>((resolve, reject) => {
-        const t = setTimeout(resolve, this.opts.delayMs);
+        if (req.signal.aborted) return reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        const t = setTimeout(resolve, delayMs);
         req.signal.addEventListener("abort", () => {
           clearTimeout(t);
           reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
