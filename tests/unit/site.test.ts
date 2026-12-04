@@ -1,0 +1,90 @@
+/**
+ * The built website: what ships to browsers. Checks the no-refunds wording is
+ * identical everywhere it appears, Stripe is allowed only on the checkout page,
+ * the payment form can't appear before the notice, and nothing runs inline.
+ */
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { NO_REFUNDS_NOTICE } from "../../packages/core/src/billing";
+
+let out = "";
+const pages: Record<string, string> = {};
+
+function walk(dir: string, acc: string[] = []): string[] {
+  for (const e of readdirSync(dir)) {
+    const p = join(dir, e);
+    if (statSync(p).isDirectory()) walk(p, acc);
+    else acc.push(p);
+  }
+  return acc;
+}
+
+beforeAll(async () => {
+  out = mkdtempSync(join(tmpdir(), "lu-site-"));
+  // @ts-expect-error plain ES module without types
+  const { buildSite } = await import("../../scripts/build-site.mjs");
+  await buildSite({ minify: true, out });
+  for (const f of walk(out)) if (f.endsWith(".html")) pages[relative(out, f)] = readFileSync(f, "utf8");
+}, 60_000);
+
+afterAll(() => rmSync(out, { recursive: true, force: true }));
+
+const csp = (html: string) => /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1] ?? "";
+
+describe("the built site", () => {
+  it("has every console page, the home page and checkout", () => {
+    expect(Object.keys(pages).sort()).toEqual(
+      ["app/billing.html", "app/index.html", "app/install.html", "app/keys.html", "app/settings.html", "app/usage.html", "app/wallet.html", "checkout/index.html", "index.html"].sort(),
+    );
+    for (const [name, html] of Object.entries(pages)) {
+      expect(html, name).not.toContain("<!-- @include");
+      expect(html, name).not.toContain("{{title}}");
+    }
+  });
+
+  it("shows the no-refunds notice word for word as the server and Stripe's form state it", () => {
+    for (const name of ["index.html", "checkout/index.html", "app/billing.html"]) {
+      const found = /<p class="no-refunds">([^<]+)<\/p>/.exec(pages[name]!)?.[1];
+      expect(found, name).toBe(NO_REFUNDS_NOTICE);
+    }
+  });
+
+  it("on checkout, the notice and its box come before the payment form, which starts hidden", () => {
+    const html = pages["checkout/index.html"]!;
+    const notice = html.indexOf('class="no-refunds"');
+    const box = html.indexOf('id="ack"');
+    const form = html.indexOf('id="stripe-checkout"');
+    expect(notice).toBeGreaterThan(0);
+    expect(box).toBeGreaterThan(notice);
+    expect(form).toBeGreaterThan(box);
+    expect(html).toMatch(/<div id="stripe-checkout" hidden><\/div>/);
+    expect(html).toMatch(/<button[^>]*id="continue" disabled>/);
+    // Stripe.js isn't loaded by the page itself; the script adds it after the box is ticked.
+    expect(html).not.toMatch(/<script[^>]+js\.stripe\.com/);
+  });
+
+  it("allows Stripe only on the checkout page", () => {
+    for (const [name, html] of Object.entries(pages)) {
+      const policy = csp(html);
+      expect(policy, name).toContain("default-src 'self'");
+      expect(policy, name).toContain("object-src 'none'");
+      if (name === "checkout/index.html") expect(policy).toContain("https://js.stripe.com");
+      else {
+        expect(policy, name).not.toContain("stripe");
+        expect(policy, name).toContain("frame-src 'none'");
+      }
+      expect(policy, name).not.toContain("'unsafe-inline'");
+      expect(policy, name).not.toContain("'unsafe-eval'");
+    }
+  });
+
+  it("runs no inline script and no inline event handlers", () => {
+    for (const [name, html] of Object.entries(pages)) {
+      for (const tag of html.match(/<script\b[^>]*>/g) ?? []) expect(tag, name).toMatch(/\bsrc="\/scripts\/[a-z-]+\.js"/);
+      expect(html, name).not.toMatch(/\son[a-z]+\s*=/i);
+      expect(html, name).not.toMatch(/style="/);
+    }
+  });
+});

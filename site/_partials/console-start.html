@@ -1,0 +1,62 @@
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell" id="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Console">
+    <a class="brand" href="/app/" aria-label="Less Usage console home">
+      <!-- @include brand-mark -->
+      <span class="brand-word"><span>LESS</span><span>USAGE</span></span>
+    </a>
+    <nav class="nav" aria-label="Modules">
+      <ul class="nav-list">
+        <li><a class="nav-link" data-nav="overview" href="/app/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Overview</a></li>
+        <li><a class="nav-link" data-nav="usage" href="/app/usage.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20h17M7 16v-5M12 16V6M17 16v-8"/></svg>Usage</a></li>
+      </ul>
+      <div class="nav-group">
+        <button class="nav-group-title" type="button" aria-expanded="true" aria-controls="nav-connect" data-group="connect">Connect<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="nav-list" id="nav-connect">
+          <li><a class="nav-link" data-nav="keys" href="/app/keys.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.9 12.1 20 3M16.5 6.5l3 3M13.8 9.2l2 2"/></svg>Access keys</a></li>
+          <li><a class="nav-link" data-nav="install" href="/app/install.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15h4.5"/></svg>Install</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <button class="nav-group-title" type="button" aria-expanded="true" aria-controls="nav-money" data-group="money">Money<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="nav-list" id="nav-money">
+          <li><a class="nav-link" data-nav="wallet" href="/app/wallet.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5V7a2 2 0 0 1 2-2h11v2.5"/><rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M15.5 13.5h2"/></svg>Prepaid credit</a></li>
+          <li><a class="nav-link" data-nav="billing" href="/app/billing.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg>Plan &amp; billing</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <button class="nav-group-title" type="button" aria-expanded="true" aria-controls="nav-account" data-group="account">Account<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="nav-list" id="nav-account">
+          <li><a class="nav-link" data-nav="settings" href="/app/settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></svg>Settings</a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="side-foot" aria-live="polite">
+      <div class="plan-name" id="side-plan">Your plan</div>
+      <div class="plan-meta" id="side-plan-meta">Loading…</div>
+    </div>
+  </aside>
+  <div class="column">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-sm menu-toggle" id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="visually-hidden">Menu</span></button>
+      <ol class="crumbs" aria-label="Breadcrumb">
+        <li><a href="/app/">Console</a></li>
+        <li aria-current="page">{{title}}</li>
+      </ol>
+      <div class="topbar-end">
+        <span class="test-mode" id="test-mode" hidden title="Payments use Stripe's test mode: no real money moves.">TEST MODE</span>
+        <div class="account">
+          <button class="account-btn" id="account-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+            <span class="avatar" id="avatar" aria-hidden="true">·</span>
+            <span class="account-email" id="account-email">Account</span>
+          </button>
+          <div class="account-menu" id="account-menu" role="menu" hidden>
+            <a role="menuitem" href="/app/settings.html">Settings</a>
+            <a role="menuitem" href="/app/billing.html">Plan &amp; billing</a>
+            <hr>
+            <form method="post" action="/api/auth/logout"><button role="menuitem" type="submit">Sign out</button></form>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="main" id="main" tabindex="-1">

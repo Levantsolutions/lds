@@ -85,6 +85,15 @@ describe("dashboard summary (item 11)", () => {
     expect(body.recent[0]).toMatchObject({ ok: false, error_code: null, input_units: 70_000 });
     // Nothing in the answer could be content: every value is a number, a date, or a short code.
     for (const row of body.recent) expect(Object.keys(row).sort()).toEqual(["at", "cost_micros", "error_code", "funding", "input_units", "mode", "model", "ok", "output_units"]);
+
+    // The Usage page asks for more rows; the number is clamped to 1–200.
+    const two = await u.get("/api/usage/summary?from=2026-11-09&to=2026-11-13&tz=UTC&limit=2");
+    expect(two.body.recent.map((r: any) => r.at)).toEqual(body.recent.slice(0, 2).map((r: any) => r.at));
+    for (const bad of ["0", "-5", "abc", "1.5", "100000"]) {
+      const r = await u.get(`/api/usage/summary?from=2026-11-09&to=2026-11-13&tz=UTC&limit=${bad}`);
+      expect(r.status).toBe(200);
+      expect(r.body.recent.length).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it("days follow the person's time zone", async () => {

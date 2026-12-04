@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="keys">
+  <meta name="lu-title" content="Access keys">
+  <title>Access keys · Less Usage</title>
+  <script type="module" src="/scripts/keys.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Access keys</h1>
+          <p>Your coding tool uses an access key to reach Less Usage. Use one key per computer, so you can switch one off without affecting the others.</p>
+        </div>
+        <button class="btn btn-primary" type="button" id="new-key">Create access key</button>
+      </div>
+
+      <div class="stack">
+        <div id="page-msg"></div>
+        <section class="card reveal" id="reveal" hidden aria-labelledby="reveal-title" tabindex="-1">
+          <div class="card-pad stack-sm">
+            <h2 id="reveal-title">Copy your new key now</h2>
+            <p>This is the only time it’s shown. We keep a scrambled version that can check the key but can’t show it again. If you lose it, just create a new one.</p>
+            <div class="copy"><code id="reveal-key"></code><button type="button" id="copy-key">Copy</button></div>
+            <p class="hint">Next: <a href="/app/install.html">install Less Usage</a> and paste this key when the installer asks for it.</p>
+            <div><button class="btn btn-secondary btn-sm" type="button" id="reveal-done">I’ve copied it</button></div>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="keys-title">
+          <div class="card-head">
+            <div>
+              <h2 id="keys-title">Active keys</h2>
+              <p id="keys-count">Up to 10 at a time.</p>
+            </div>
+          </div>
+          <div class="table-wrap" id="keys"></div>
+        </section>
+      </div>
+
+      <dialog class="dialog" id="create-dialog" aria-labelledby="create-title">
+        <form method="dialog" id="create-form">
+          <div class="dialog-body">
+            <h2 id="create-title">Create an access key</h2>
+            <div class="field">
+              <label for="key-name">Name it after the computer it’s for</label>
+              <input class="input" id="key-name" name="name" maxlength="60" autocomplete="off" placeholder="Work laptop">
+              <span class="hint">Only you see this name. It helps you tell keys apart later.</span>
+            </div>
+            <div id="create-error"></div>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn btn-ghost" type="button" value="cancel" id="create-cancel">Cancel</button>
+            <button class="btn btn-primary" type="submit" id="create-submit">Create key</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog class="dialog" id="revoke-dialog" aria-labelledby="revoke-title">
+        <div class="dialog-body">
+          <h2 id="revoke-title">Switch off this key?</h2>
+          <p id="revoke-text"></p>
+          <div id="revoke-error"></div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="revoke-cancel">Keep it</button>
+          <button class="btn btn-danger-solid" type="button" id="revoke-confirm">Switch off key</button>
+        </div>
+      </dialog>
+<!-- @include console-end -->
+</body>
+</html>

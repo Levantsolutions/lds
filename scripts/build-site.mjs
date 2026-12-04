@@ -1,0 +1,124 @@
+// Builds site/ into dist/: HTML with shared partials and a per-page Content
+// Security Policy, one minified script bundle per page, one stylesheet per
+// surface, and the self-hosted fonts. Used by the production build and the
+// local dev server.
+//
+// Partials:   <!-- @include name -->   → site/_partials/name.html
+// Active nav: <meta name="lu-page" content="overview"> marks the sidebar link
+//             with data-nav="overview" as the current page.
+// CSP:        every page gets a <meta> policy (script, style, font and connect
+//             sources: this site only). A page that declares
+//             <meta name="lu-csp" content="stripe"> also allows Stripe's
+//             Embedded Checkout. Directives that can't live in a meta tag
+//             (frame-ancestors) are sent as headers by netlify.toml.
+import { build } from "esbuild";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+
+const SITE = "site";
+
+function auth0Origin() {
+  const d = (process.env.LESSUSAGE_AUTH0_DOMAIN ?? "").trim();
+  if (!d) return "https://*.auth0.com";
+  try {
+    return new URL(/^https?:\/\//.test(d) ? d : `https://${d}`).origin;
+  } catch {
+    return "https://*.auth0.com";
+  }
+}
+
+export function cspFor(kind) {
+  const stripe = kind === "stripe";
+  const d = {
+    "default-src": ["'self'"],
+    "script-src": ["'self'", ...(stripe ? ["https://js.stripe.com", "https://*.js.stripe.com"] : [])],
+    "style-src": ["'self'"],
+    "img-src": ["'self'", "data:", ...(stripe ? ["https://*.stripe.com"] : [])],
+    "font-src": ["'self'"],
+    "connect-src": ["'self'", ...(stripe ? ["https://api.stripe.com", "https://checkout.stripe.com", "https://merchant-ui-api.stripe.com"] : [])],
+    "frame-src": stripe ? ["https://js.stripe.com", "https://*.js.stripe.com", "https://checkout.stripe.com", "https://hooks.stripe.com"] : ["'none'"],
+    // Sign-in forms and sign-out redirect to Auth0's own domain.
+    "form-action": ["'self'", auth0Origin()],
+    "base-uri": ["'none'"],
+    "object-src": ["'none'"],
+  };
+  return Object.entries(d)
+    .map(([k, v]) => `${k} ${v.join(" ")}`)
+    .join("; ");
+}
+
+function walk(dir, out = []) {
+  for (const e of readdirSync(dir)) {
+    const p = join(dir, e);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+function renderHtml(file) {
+  let html = readFileSync(file, "utf8");
+  for (let i = 0; i < 3 && html.includes("<!-- @include "); i++) {
+    html = html.replace(/<!-- @include ([a-z0-9-]+) -->/g, (_, name) => readFileSync(join(SITE, "_partials", `${name}.html`), "utf8").trim());
+  }
+  const title = /<meta name="lu-title" content="([^"<>]+)">/.exec(html)?.[1] ?? "";
+  html = html.replaceAll("{{title}}", title);
+  const page = /<meta name="lu-page" content="([a-z0-9-]+)">/.exec(html)?.[1];
+  if (page) html = html.replace(`data-nav="${page}"`, `data-nav="${page}" aria-current="page"`);
+  const kind = /<meta name="lu-csp" content="([a-z]+)">/.exec(html)?.[1] ?? "default";
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${cspFor(kind)}">`;
+  if (!html.includes("<head>")) throw new Error(`${file}: no <head>`);
+  return html.replace("<head>", `<head>\n  ${meta}`);
+}
+
+export async function buildSite({ minify = true, out = "dist" } = {}) {
+  const OUT = out;
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  if (!existsSync(SITE)) return;
+
+  for (const file of walk(SITE)) {
+    const rel = relative(SITE, file);
+    if (rel.startsWith("_partials") || rel.startsWith("scripts") || rel.startsWith("styles") || rel === "tsconfig.json") continue;
+    const dest = join(OUT, rel);
+    mkdirSync(dirname(dest), { recursive: true });
+    if (file.endsWith(".html")) writeFileSync(dest, renderHtml(file));
+    else cpSync(file, dest);
+  }
+
+  const pages = existsSync(join(SITE, "scripts/pages")) ? readdirSync(join(SITE, "scripts/pages")).filter((f) => f.endsWith(".ts")) : [];
+  if (pages.length) {
+    await build({
+      entryPoints: pages.map((f) => join(SITE, "scripts/pages", f)),
+      outdir: join(OUT, "scripts"),
+      bundle: true,
+      format: "esm",
+      target: "es2022",
+      minify,
+      sourcemap: false,
+      legalComments: "none",
+      logLevel: "warning",
+    });
+  }
+
+  const sheets = existsSync(join(SITE, "styles")) ? readdirSync(join(SITE, "styles")).filter((f) => f.endsWith(".css") && !f.startsWith("_")) : [];
+  if (sheets.length) {
+    await build({
+      entryPoints: sheets.map((f) => join(SITE, "styles", f)),
+      outdir: join(OUT, "styles"),
+      bundle: true,
+      minify,
+      external: ["/fonts/*"],
+      logLevel: "warning",
+    });
+  }
+
+  mkdirSync(join(OUT, "fonts"), { recursive: true });
+  for (const [pkg, file] of [
+    ["plus-jakarta-sans", "plus-jakarta-sans-latin-wght-normal.woff2"],
+    ["plus-jakarta-sans", "plus-jakarta-sans-latin-ext-wght-normal.woff2"],
+    ["jetbrains-mono", "jetbrains-mono-latin-wght-normal.woff2"],
+  ]) {
+    cpSync(join("node_modules/@fontsource-variable", pkg, "files", file), join(OUT, "fonts", file));
+  }
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-csp" content="stripe">
+  <title>Checkout · Less Usage</title>
+  <script type="module" src="/scripts/checkout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="checkout-bar">
+    <a class="brand" href="/app/" aria-label="Less Usage console">
+      <!-- @include brand-mark -->
+      <span class="brand-word"><span>LESS</span><span>USAGE</span></span>
+    </a>
+    <div class="topbar-end">
+      <span class="test-mode" id="test-mode" hidden title="Payments use Stripe's test mode: no real money moves.">TEST MODE</span>
+      <a class="checkout-back" id="back" href="/app/billing.html">Back to the console</a>
+    </div>
+  </header>
+  <main class="checkout-main" id="main" tabindex="-1">
+    <div class="checkout">
+      <div>
+        <h1 id="co-title">Checkout</h1>
+        <p class="lede" id="co-lede"></p>
+      </div>
+      <div id="co-state"></div>
+      <section class="card card-pad" aria-labelledby="summary-title" id="summary-card">
+        <h2 id="summary-title" class="visually-hidden">Summary</h2>
+        <dl class="kv" id="summary"></dl>
+      </section>
+      <section class="policy" aria-labelledby="policy-title" id="policy">
+        <h2 id="policy-title">Before you pay: our refund policy</h2>
+        <!-- @include no-refunds -->
+        <label class="check ack">
+          <input type="checkbox" id="ack">
+          <span>I’ve read and understand that payments are final and can’t be refunded.</span>
+        </label>
+      </section>
+      <div id="co-error"></div>
+      <div class="actions" id="continue-row">
+        <button class="btn btn-primary btn-lg" type="button" id="continue" disabled>Continue to secure payment</button>
+        <span class="hint" id="continue-hint">Tick the box above first. The payment form appears here.</span>
+      </div>
+      <div id="stripe-checkout" hidden></div>
+      <p class="hint">Payments are handled by Stripe. Less Usage never sees your full card number.</p>
+      <p class="hint" id="test-card" hidden>Test mode: use card number 4242 4242 4242 4242 with any future date and any 3 digits. No real money moves.</p>
+    </div>
+  </main>
+</body>
+</html>

@@ -36,7 +36,7 @@ export class FakeGateway implements BillingGateway {
   async createTrialSubscription(customerId: string, userId: string, trialEnd: Date) {
     this.maybeFail("subscription");
     this.calls.push({ op: "createTrialSubscription", args: { customerId, userId, trialEnd } });
-    const snap: SubscriptionSnapshot = { id: id("sub"), customerId, status: "trialing", trialEnd, currentPeriodEnd: trialEnd, cancelAtPeriodEnd: false, userId, plan: "hosted" };
+    const snap: SubscriptionSnapshot = { id: id("sub"), customerId, status: "trialing", trialEnd, currentPeriodEnd: trialEnd, cancelAtPeriodEnd: false, hasPaymentMethod: false, userId, plan: "hosted" };
     this.subs.set(snap.id, snap);
     return snap;
   }
@@ -58,6 +58,7 @@ export class FakeGateway implements BillingGateway {
       trialEnd: null,
       currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000),
       cancelAtPeriodEnd: false,
+      hasPaymentMethod: true,
       userId: null,
       plan: "hosted" as const,
     };
@@ -89,6 +90,7 @@ export function subscriptionObject(p: {
   trialEnd?: Date | null;
   periodEnd?: Date;
   cancelAtPeriodEnd?: boolean;
+  paymentMethod?: string | null;
 }) {
   const s = (d: Date | null | undefined) => (d ? Math.floor(d.getTime() / 1000) : null);
   return {
@@ -98,6 +100,7 @@ export function subscriptionObject(p: {
     status: p.status,
     trial_end: s(p.trialEnd ?? null),
     cancel_at_period_end: p.cancelAtPeriodEnd ?? false,
+    default_payment_method: p.paymentMethod ?? null,
     metadata: p.userId ? { user_id: p.userId, plan: "hosted" } : {},
     items: { object: "list", data: [{ id: "si_1", object: "subscription_item", current_period_end: s(p.periodEnd ?? new Date(Date.now() + 30 * 86_400_000)) }] },
   };

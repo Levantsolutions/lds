@@ -13,6 +13,7 @@ import { createServer } from "node:http";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { buildSite } from "./build-site.mjs";
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 
@@ -21,7 +22,9 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 const PORT = Number(process.env.PORT ?? 8888);
 const FUNCTIONS_DIR = "netlify/functions";
 const OUT_DIR = ".dev/functions";
-const STATIC_DIR = resolve("site");
+// The site is built into dist/ (partials, page scripts, styles, fonts), then served from there.
+const STATIC_DIR = resolve("dist");
+await buildSite({ minify: false });
 
 const entries = readdirSync(FUNCTIONS_DIR).filter((f) => /\.m?[jt]s$/.test(f));
 await build({
@@ -103,7 +106,10 @@ const server = createServer(async (req, res) => {
     };
     const response = await route.handler(request, context);
     status = response.status;
-    res.writeHead(response.status, Object.fromEntries(response.headers));
+    const out = Object.fromEntries(response.headers);
+    const cookies = response.headers.getSetCookie();
+    if (cookies.length) out["set-cookie"] = cookies;
+    res.writeHead(response.status, out);
     if (response.body) Readable.fromWeb(response.body).pipe(res);
     else res.end();
   } catch {

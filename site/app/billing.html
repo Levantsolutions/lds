@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="billing">
+  <meta name="lu-title" content="Plan &amp; billing">
+  <title>Plan &amp; billing · Less Usage</title>
+  <script type="module" src="/scripts/billing.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Plan &amp; billing</h1>
+          <p>The hosted plan is $2 a month after a free 3-month trial. AI usage is paid separately, from prepaid credit.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div id="page-msg"></div>
+        <section class="card" aria-labelledby="plan-title">
+          <div class="card-head">
+            <div>
+              <h2 id="plan-title">Your plan</h2>
+              <p>Less Usage Hosted</p>
+            </div>
+            <span class="badge" id="plan-badge">—</span>
+          </div>
+          <div class="card-pad stack-sm">
+            <div class="plan-headline" id="plan-headline">Loading…</div>
+            <p id="plan-detail"></p>
+            <div class="actions" id="plan-actions"></div>
+          </div>
+        </section>
+
+        <div class="grid-2">
+          <section class="card card-pad stack-sm" aria-labelledby="pay-title">
+            <h2 id="pay-title">Card, invoices and receipts</h2>
+            <p>Stripe, our payment provider, keeps your card details, invoices and receipts. Less Usage never sees your full card number.</p>
+            <div><button class="btn btn-secondary" type="button" id="portal">Open Stripe’s billing page</button></div>
+          </section>
+          <section class="card card-pad stack-sm" aria-labelledby="policy-title">
+            <h2 id="policy-title">Refunds</h2>
+            <!-- @include no-refunds -->
+          </section>
+        </div>
+      </div>
+
+      <dialog class="dialog" id="cancel-dialog" aria-labelledby="cancel-title">
+        <div class="dialog-body">
+          <h2 id="cancel-title">Cancel your plan?</h2>
+          <p id="cancel-text"></p>
+          <div id="cancel-error"></div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="cancel-keep">Keep my plan</button>
+          <button class="btn btn-danger-solid" type="button" id="cancel-confirm">Cancel plan</button>
+        </div>
+      </dialog>
+<!-- @include console-end -->
+</body>
+</html>

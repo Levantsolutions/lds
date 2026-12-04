@@ -1,0 +1,139 @@
+/*
+ * Less Usage design tokens. From the LDS brand kit: star canvas, navy bands,
+ * emerald on light / mint on dark, amber reserved for the one primary action
+ * and the focus ring, Plus Jakarta Sans, 14 px / 10 px radii, a soft slate
+ * shadow. Deviations from the kit (documented in docs/PLAN.md §15): a
+ * monospace face for code and keys only, and contrast pairs fixed to WCAG 2.2
+ * AA (a mint focus ring on navy and dark grounds instead of amber).
+ *
+ * Chart series colors are validated for colour-blind separation and contrast
+ * in both themes (dataviz validator): measured = emerald, estimated = blue,
+ * and the estimated line is also dashed and labelled, never colour alone.
+ */
+
+@font-face {
+  font-family: "Plus Jakarta Sans Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("/fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+:root {
+  color-scheme: light;
+  --font: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Grounds */
+  --canvas: #f8f9fa;
+  --surface: #ffffff;
+  --surface-2: #f2f4f7;
+  --surface-hover: #f5f7fa;
+  --line: #e3e8ef;
+  --line-strong: #cbd3df;
+
+  /* Inks */
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #5f6b7d;
+  --ink-inverse: #f8f9fa;
+
+  /* Brand */
+  --navy: #1e3a8a;
+  --navy-deep: #172554;
+  --band-ink: #bfdbfe;
+  --accent: #065f46;
+  --accent-soft: #e8f7f0;
+  --mint: #6ee7b7;
+  --amber: #b45309;
+  --amber-hover: #92400e;
+  --focus: #b45309;
+
+  /* Status (never used as a chart series) */
+  --good: #047857;
+  --good-soft: #ecfdf5;
+  --warn: #92400e;
+  --warn-soft: #fff7ed;
+  --warn-line: #fcd9b6;
+  --bad: #b91c1c;
+  --bad-soft: #fef2f2;
+  --bad-line: #fecaca;
+  --info: #1d4ed8;
+  --info-soft: #eff4ff;
+  --info-line: #c9d8fb;
+
+  /* Chart */
+  --series-measured: #047857;
+  --series-estimated: #2563eb;
+  --grid: #e8ecf2;
+  --axis: #5f6b7d;
+
+  /* Shape */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 6px;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -14px rgb(15 23 42 / 0.18);
+  --shadow-pop: 0 2px 6px rgb(15 23 42 / 0.08), 0 24px 48px -20px rgb(15 23 42 / 0.35);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Sidebar (a navy band in both themes) */
+  --side-bg: #172554;
+  --side-ink: #c9d6f5;
+  --side-ink-strong: #f8f9fa;
+  --side-hover: rgb(255 255 255 / 0.06);
+  --side-active: rgb(255 255 255 / 0.1);
+  --side-line: rgb(255 255 255 / 0.08);
+  --side-focus: #6ee7b7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: #0a1020;
+    --surface: #111a2e;
+    --surface-2: #17223a;
+    --surface-hover: #16213a;
+    --line: #233150;
+    --line-strong: #31436a;
+    --ink: #e6ebf3;
+    --ink-2: #aab5c8;
+    --ink-3: #8f9bb1;
+    --accent: #6ee7b7;
+    --accent-soft: rgb(110 231 183 / 0.1);
+    --focus: #6ee7b7;
+    --good: #34d399;
+    --good-soft: rgb(52 211 153 / 0.1);
+    --warn: #fbbf24;
+    --warn-soft: rgb(251 191 36 / 0.08);
+    --warn-line: rgb(251 191 36 / 0.3);
+    --bad: #f87171;
+    --bad-soft: rgb(248 113 113 / 0.08);
+    --bad-line: rgb(248 113 113 / 0.3);
+    --info: #93b4ff;
+    --info-soft: rgb(147 180 255 / 0.08);
+    --info-line: rgb(147 180 255 / 0.3);
+    --series-measured: #10b981;
+    --series-estimated: #5b8def;
+    --grid: #1e2a45;
+    --axis: #8f9bb1;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -14px rgb(0 0 0 / 0.6);
+    --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 24px 48px -20px rgb(0 0 0 / 0.8);
+    --side-bg: #0b1430;
+  }
+}

@@ -127,7 +127,8 @@ export function createBillingRoutes(deps: BillingDeps) {
         return apiError(400, "acknowledgement_required", "Please tick the box to confirm you've read the no-refunds notice.");
       }
       const ackAt = new Date().toISOString();
-      const returnUrl = `${siteUrl}/app/billing.html?checkout={CHECKOUT_SESSION_ID}`;
+      const returnPage = body.purpose === "topup" ? "wallet" : "billing";
+      const returnUrl = `${siteUrl}/app/${returnPage}.html?checkout={CHECKOUT_SESSION_ID}`;
 
       let session: { id: string; clientSecret: string };
       if (body.purpose === "topup") {
@@ -222,17 +223,17 @@ export function createBillingRoutes(deps: BillingDeps) {
       // other event is not applied; the deleted event follows.
       let status = deleted ? "canceled" : snap.status;
       if (!deleted && (status === "canceled" || !STATUSES.has(status))) status = row?.status ?? "incomplete";
-      const params = [snap.id, status, snap.trialEnd, snap.currentPeriodEnd, deleted ? false : snap.cancelAtPeriodEnd, eventAt];
+      const params = [snap.id, status, snap.trialEnd, snap.currentPeriodEnd, deleted ? false : snap.cancelAtPeriodEnd, eventAt, snap.hasPaymentMethod];
       if (row) {
         await q.query(
           `UPDATE subscriptions SET stripe_subscription_id = $1, status = $2, trial_ends_at = $3, current_period_end = $4, cancel_at_period_end = $5,
-             stripe_event_at = GREATEST(COALESCE(stripe_event_at, $6), $6), updated_at = now() WHERE id = $7`,
+             stripe_event_at = GREATEST(COALESCE(stripe_event_at, $6), $6), has_payment_method = $7, updated_at = now() WHERE id = $8`,
           [...params, row.id],
         );
       } else {
         await q.query(
-          `INSERT INTO subscriptions (stripe_subscription_id, status, trial_ends_at, current_period_end, cancel_at_period_end, stripe_event_at, user_id, plan)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          `INSERT INTO subscriptions (stripe_subscription_id, status, trial_ends_at, current_period_end, cancel_at_period_end, stripe_event_at, has_payment_method, user_id, plan)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
           [...params, userId, plan],
         );
       }
@@ -272,8 +273,11 @@ export function createBillingRoutes(deps: BillingDeps) {
           const customer = typeof s.customer === "string" ? s.customer : s.customer?.id;
           const intent = typeof s.setup_intent === "string" ? s.setup_intent : s.setup_intent?.id;
           if (!customer || !intent) return "incomplete";
-          await gateway.useSetupPaymentMethod(intent, customer, s.metadata?.subscription_id || null);
+          const subId = s.metadata?.subscription_id || null;
+          await gateway.useSetupPaymentMethod(intent, customer, subId);
           const userId = await userFor(db, s.metadata?.user_id, customer);
+          // Stripe's own "updated" event says the same; this shows it in the console straight away.
+          if (userId && subId) await db.query("UPDATE subscriptions SET has_payment_method = true, updated_at = now() WHERE user_id = $1 AND stripe_subscription_id = $2", [userId, subId]);
           if (userId) await audit(db, userId, "billing.card_added", { no_refunds_ack_at: s.metadata?.no_refunds_ack_at ?? null });
           return "card_added";
         }

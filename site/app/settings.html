@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="settings">
+  <meta name="lu-title" content="Settings">
+  <title>Settings · Less Usage</title>
+  <script type="module" src="/scripts/settings.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Settings</h1>
+          <p>Your account and what Less Usage keeps about it.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <section class="card card-pad stack-sm" aria-labelledby="account-title">
+          <h2 id="account-title">Account</h2>
+          <dl class="kv">
+            <dt>Email</dt><dd id="s-email">—</dd>
+            <dt>Plan</dt><dd id="s-plan">—</dd>
+          </dl>
+          <p class="hint">You sign in with Google or your email through Auth0, our sign-in provider. Less Usage never sees or stores a password.</p>
+          <form method="post" action="/api/auth/logout"><button class="btn btn-secondary" type="submit">Sign out</button></form>
+        </section>
+
+        <section class="card card-pad stack-sm" aria-labelledby="data-title">
+          <h2 id="data-title">What we keep</h2>
+          <p>For each request: when it happened, which model answered, how many tokens went in and out, what it cost, and whether it finished. That’s what your Overview and Usage pages are made from.</p>
+          <p>What your coding tool sent and what came back is never written to a log, a file or a database, at any point.</p>
+        </section>
+      </div>
+<!-- @include console-end -->
+</body>
+</html>

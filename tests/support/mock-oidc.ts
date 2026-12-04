@@ -43,7 +43,7 @@ export interface MockOidc {
   close(): Promise<void>;
 }
 
-export async function startMockOidc(opts: { callbackUrl: string; endSession?: boolean }): Promise<MockOidc> {
+export async function startMockOidc(opts: { callbackUrl: string; endSession?: boolean; port?: number; host?: string }): Promise<MockOidc> {
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const other = await generateKeyPair("RS256");
   const jwk: JWK = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256", use: "sig" };
@@ -68,6 +68,27 @@ export async function startMockOidc(opts: { callbackUrl: string; endSession?: bo
       });
     }
     if (url.pathname === "/.well-known/jwks.json") return send(200, { keys: [jwk] });
+    // Local development only (scripts/dev-stack.mjs): a stand-in for Auth0's sign-in page.
+    if (url.pathname === "/authorize" && req.method === "GET") {
+      const hint = url.searchParams.get("login_hint") ?? "";
+      const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(`<!doctype html><title>Stand-in sign-in</title><body style="font:16px system-ui;max-width:420px;margin:12vh auto;padding:0 16px">
+<h1 style="font-size:20px">Local stand-in for Auth0</h1><p>Development only. Sign in as any address.</p>
+<form method="post" action="/authorize?${esc(url.searchParams.toString())}"><label>Email<br><input name="email" type="email" required value="${esc(hint)}" style="width:100%;padding:8px;margin:6px 0 12px"></label>
+<button type="submit" style="padding:8px 16px">Continue</button></form>`);
+      return;
+    }
+    if (url.pathname === "/authorize" && req.method === "POST") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const email = new URLSearchParams(raw).get("email") ?? "dev@example.test";
+      const sub = `auth0|dev-${createHash("sha256").update(email.toLowerCase()).digest("hex").slice(0, 16)}`;
+      const location = mock.authorize(url.toString(), { sub, email, email_verified: true });
+      res.writeHead(302, { location });
+      res.end();
+      return;
+    }
     if (url.pathname === "/oauth/token" && req.method === "POST") {
       mock.tokenRequests++;
       let raw = "";
@@ -113,9 +134,10 @@ export async function startMockOidc(opts: { callbackUrl: string; endSession?: bo
     }
     send(404, { error: "not_found" });
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const host = opts.host ?? "127.0.0.1";
+  await new Promise<void>((r) => server.listen(opts.port ?? 0, host, r));
   const port = (server.address() as { port: number }).port;
-  issuer = `http://127.0.0.1:${port}/`;
+  issuer = `http://${host}:${port}/`;
 
   const mock: MockOidc = {
     issuer,
@@ -126,7 +148,7 @@ export async function startMockOidc(opts: { callbackUrl: string; endSession?: bo
     tamper: null,
     authorize(authorizationUrl, user) {
       const u = new URL(authorizationUrl);
-      if (`${u.origin}${u.pathname}` !== `${issuer}authorize`) throw new Error(`unexpected authorize URL ${u.origin}${u.pathname}`);
+      if (`${u.protocol}//${u.host}${u.pathname}` !== `${issuer}authorize`) throw new Error(`unexpected authorize URL ${u.origin}${u.pathname}`);
       const q = u.searchParams;
       mock.lastAuthorize = q;
       if (q.get("response_type") !== "code" || q.get("code_challenge_method") !== "S256" || q.get("client_id") !== clientId) {

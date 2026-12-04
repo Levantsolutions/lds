@@ -54,6 +54,8 @@ export interface SubscriptionSnapshot {
   trialEnd: Date | null;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
+  /** A card is set to pay this subscription when the trial or period ends. */
+  hasPaymentMethod: boolean;
   userId: string | null;
   plan: Plan | null;
 }
@@ -90,6 +92,7 @@ export function snapshotOf(sub: Stripe.Subscription): SubscriptionSnapshot {
     // Since API 2025-03-31 the period lives on the subscription items.
     currentPeriodEnd: toDate(sub.items?.data?.[0]?.current_period_end),
     cancelAtPeriodEnd: sub.cancel_at_period_end,
+    hasPaymentMethod: Boolean(sub.default_payment_method),
     userId: sub.metadata?.user_id || null,
     plan: plan === "hosted" || plan === "self_host" ? plan : null,
   };

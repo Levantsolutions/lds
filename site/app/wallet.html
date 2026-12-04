@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="wallet">
+  <meta name="lu-title" content="Prepaid credit">
+  <title>Prepaid credit · Less Usage</title>
+  <script type="module" src="/scripts/wallet.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Prepaid credit</h1>
+          <p>Less Usage pays the AI provider for each request from your prepaid credit, at the provider’s price plus 25%. You only ever spend what you’ve added.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div id="page-msg"></div>
+        <div class="grid-2">
+          <section class="card card-pad stack-sm" aria-labelledby="balance-title">
+            <h2 id="balance-title">Balance</h2>
+            <div class="big-number" id="balance">—</div>
+            <p class="hint" id="held" hidden></p>
+            <p id="balance-note"></p>
+          </section>
+
+          <section class="card card-pad stack-sm" aria-labelledby="topup-title">
+            <h2 id="topup-title">Add credit</h2>
+            <form id="topup-form" class="stack-sm">
+              <fieldset class="amounts-field">
+                <legend class="label">Amount</legend>
+                <div class="amounts">
+                  <div class="amount"><input type="radio" name="amount" id="a5" value="500"><label for="a5">$5</label></div>
+                  <div class="amount"><input type="radio" name="amount" id="a10" value="1000" checked><label for="a10">$10</label></div>
+                  <div class="amount"><input type="radio" name="amount" id="a20" value="2000"><label for="a20">$20</label></div>
+                  <div class="amount"><input type="radio" name="amount" id="a50" value="5000"><label for="a50">$50</label></div>
+                  <div class="amount"><input type="radio" name="amount" id="acustom" value="custom"><label for="acustom">Other</label></div>
+                </div>
+              </fieldset>
+              <div class="field" id="custom-field" hidden>
+                <label for="custom-amount">Amount in dollars ($5 to $500)</label>
+                <input class="input money-input" id="custom-amount" inputmode="decimal" autocomplete="off" placeholder="25.00">
+              </div>
+              <div id="topup-error"></div>
+              <div><button class="btn btn-primary" type="submit">Continue to payment</button></div>
+              <p class="hint">Charged once, today. Credit doesn’t expire.</p>
+            </form>
+          </section>
+        </div>
+
+        <section class="card" aria-labelledby="history-title">
+          <div class="card-head">
+            <div>
+              <h2 id="history-title">History</h2>
+              <p>Credit added and spent, newest first. Usage is grouped by day.</p>
+            </div>
+          </div>
+          <div class="table-wrap" id="history"></div>
+        </section>
+      </div>
+<!-- @include console-end -->
+</body>
+</html>

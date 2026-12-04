@@ -147,7 +147,7 @@ describe("checkout", () => {
   });
 
   it("top-ups are between $5 and $500, in whole cents", async () => {
-    const { billing } = setup();
+    const { billing, gateway } = setup();
     const u = await signedIn();
     for (const amount_cents of [499, 50_001, 10.5, "1000", null]) {
       const res = await billing.checkout(u.post("/api/billing/checkout", { purpose: "topup", amount_cents, acknowledged: true }), meta);
@@ -156,6 +156,8 @@ describe("checkout", () => {
     for (const amount_cents of [500, 50_000]) {
       expect((await billing.checkout(u.post("/api/billing/checkout", { purpose: "topup", amount_cents, acknowledged: true }), meta)).status).toBe(200);
     }
+    // After paying, Stripe brings the person back to the page they came from.
+    expect(gateway.checkouts.map((c) => c.returnUrl)).toEqual(Array(2).fill("https://lessusage.test/app/wallet.html?checkout={CHECKOUT_SESSION_ID}"));
   });
 
   it("adding a card to a trial creates the Stripe side of the trial once, ending on the same date", async () => {
@@ -280,6 +282,17 @@ describe("webhook", () => {
     const session = { id: "cs_test_card", object: "checkout.session", mode: "setup", status: "complete", setup_intent: "seti_1", customer: u.customer, metadata: { user_id: u.userId, purpose: "card", subscription_id: u.sub } };
     expect((await billing.webhook(signedEvent("checkout.session.completed", session), meta)).status).toBe(200);
     expect(gateway.calls.find((c) => c.op === "useSetupPaymentMethod")!.args).toEqual({ setupIntentId: "seti_1", customerId: u.customer, subscriptionId: u.sub });
+    // The console stops asking for a card.
+    expect((await hosted(u.userId)).has_payment_method).toBe(true);
+  });
+
+  it("whether a card is on file follows Stripe's subscription", async () => {
+    const { billing } = setup();
+    const u = await linkedAccount("trialing");
+    expect((await hosted(u.userId)).has_payment_method).toBe(false);
+    const trialEnd = new Date(Date.now() + 60 * 86_400_000);
+    await billing.webhook(signedEvent("customer.subscription.updated", subscriptionObject({ id: u.sub, customer: u.customer, status: "trialing", trialEnd, paymentMethod: "pm_card_visa" })), meta);
+    expect((await hosted(u.userId)).has_payment_method).toBe(true);
   });
 
   it("subscription changes are mirrored: dates and the cancel flag", async () => {

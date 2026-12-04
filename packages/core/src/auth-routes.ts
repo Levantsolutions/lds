@@ -242,9 +242,10 @@ export function createAuthRoutes(deps: AuthDeps) {
       trial_ends_at: Date | null;
       current_period_end: Date | null;
       cancel_at_period_end: boolean | null;
+      has_payment_method: boolean | null;
       balance_micros: string | null;
     }>(
-      `SELECT s.status, s.trial_ends_at, s.current_period_end, s.cancel_at_period_end, w.balance_micros
+      `SELECT s.status, s.trial_ends_at, s.current_period_end, s.cancel_at_period_end, s.has_payment_method, w.balance_micros
          FROM users u
          LEFT JOIN subscriptions s ON s.user_id = u.id AND s.plan = 'hosted'
          LEFT JOIN wallets w ON w.user_id = u.id
@@ -261,6 +262,7 @@ export function createAuthRoutes(deps: AuthDeps) {
             trial_ends_at: r.trial_ends_at?.toISOString() ?? null,
             current_period_end: r.current_period_end?.toISOString() ?? null,
             cancel_at_period_end: r.cancel_at_period_end ?? false,
+            has_payment_method: r.has_payment_method ?? false,
           }
         : null,
       wallet: { balance_micros: Number(r?.balance_micros ?? 0) },

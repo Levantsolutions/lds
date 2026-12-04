@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="overview">
+  <meta name="lu-title" content="Overview">
+  <title>Overview · Less Usage</title>
+  <script type="module" src="/scripts/overview.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Overview</h1>
+          <p>What Less Usage saved your coding tool, worked out from the sizes of requests. Their content is never stored.</p>
+        </div>
+      </div>
+
+      <div id="getting-started" hidden></div>
+
+      <!-- @include range-filter -->
+
+      <div class="stack" id="dashboard">
+        <div id="load-error"></div>
+        <section class="tiles" aria-label="Summary">
+          <article class="card tile">
+            <div class="tile-head"><h2>Spend this period</h2></div>
+            <div class="tile-value" id="t-spend">—</div>
+            <div class="tile-sub" id="t-spend-sub">&nbsp;</div>
+          </article>
+          <article class="card tile">
+            <div class="tile-head"><h2>Tokens saved</h2><span class="badge badge-estimated" title="Worked out from the size of each read Less Usage handled, since the full read never happened.">Estimated</span></div>
+            <div class="tile-value" id="t-saved">—</div>
+            <div class="tile-sub" id="t-saved-sub">&nbsp;</div>
+          </article>
+          <article class="card tile">
+            <div class="tile-head"><h2>Dollars saved</h2><span class="badge badge-estimated">Estimated</span></div>
+            <div class="tile-value" id="t-dollars">—</div>
+            <div class="tile-sub" id="t-dollars-sub">&nbsp;</div>
+          </article>
+          <article class="card tile">
+            <div class="tile-head"><h2>Biggest single save</h2><span class="badge badge-estimated">Estimated</span></div>
+            <div class="tile-value" id="t-biggest">—</div>
+            <div class="tile-sub" id="t-biggest-sub">&nbsp;</div>
+          </article>
+        </section>
+
+        <figure class="card chart-card" id="chart-card">
+          <div class="card-head">
+            <div>
+              <h2>Tokens per day</h2>
+              <p>What your coding tool would have read, against what it actually received.</p>
+            </div>
+            <div class="actions">
+              <div id="legend"></div>
+              <button class="link-btn" type="button" id="table-toggle" aria-pressed="false">Show as table</button>
+            </div>
+          </div>
+          <div id="chart"></div>
+          <figcaption class="chart-caption"><strong>The dashed line is estimated.</strong> It is worked out from the size of each read Less Usage handled, because the full read by your coding tool never happened. The solid line is measured: what your coding tool actually received.</figcaption>
+        </figure>
+
+        <section class="card" aria-labelledby="recent-title">
+          <div class="card-head">
+            <div>
+              <h2 id="recent-title">Recent requests</h2>
+              <p>Sizes, model and cost only. Less Usage never stores what was asked or answered.</p>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="/app/usage.html">All usage</a>
+          </div>
+          <div class="table-wrap" id="recent"></div>
+        </section>
+      </div>
+<!-- @include console-end -->
+</body>
+</html>

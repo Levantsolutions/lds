@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="usage">
+  <meta name="lu-title" content="Usage">
+  <title>Usage · Less Usage</title>
+  <script type="module" src="/scripts/usage.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Usage</h1>
+          <p>Every request your coding tool handed to Less Usage: sizes, model, cost and result. What was asked and answered is never stored, so it can’t be shown here.</p>
+        </div>
+      </div>
+
+      <!-- @include range-filter -->
+
+      <div class="stack" id="dashboard">
+        <div id="load-error"></div>
+        <section class="card card-pad" aria-labelledby="totals-title">
+          <h2 id="totals-title" class="visually-hidden">Totals for this range</h2>
+          <dl class="totals">
+            <div><dt>Completed</dt><dd id="u-requests">—</dd></div>
+            <div><dt>Stepped aside</dt><dd id="u-aside">—</dd></div>
+            <div><dt>Tokens saved <span class="badge badge-estimated">Estimated</span></dt><dd id="u-saved">—</dd></div>
+            <div><dt>Prepaid usage spent</dt><dd id="u-spend">—</dd></div>
+          </dl>
+          <p class="hint" id="u-aside-note">“Stepped aside” means Less Usage didn’t finish a request, so your coding tool did that step itself, as it would without Less Usage. Those aren’t charged.</p>
+        </section>
+
+        <section class="card" aria-labelledby="list-title">
+          <div class="card-head">
+            <div>
+              <h2 id="list-title">Requests</h2>
+              <p id="list-note">Newest first.</p>
+            </div>
+          </div>
+          <div class="table-wrap" id="recent"></div>
+        </section>
+      </div>
+<!-- @include console-end -->
+</body>
+</html>

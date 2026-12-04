@@ -3,7 +3,7 @@
  * keys and the wallet ledger. Everything here is computed from stored
  * metadata (counts, sizes, costs, times); no content exists to read.
  *
- *   GET  /api/usage/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Area/City
+ *   GET  /api/usage/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Area/City&limit=25 (requests listed, up to 200)
  *   GET  /api/keys            POST /api/keys {name}      POST /api/keys/revoke {id}
  *   GET  /api/wallet
  */
@@ -18,6 +18,7 @@ import { readSession, type Session } from "./sessions";
 export const DEFAULT_AGENT_MODEL = "claude-opus-5-5";
 const MAX_DAYS = 366;
 const MAX_KEYS = 10;
+const MAX_LISTED = 200;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -82,6 +83,8 @@ export function createConsoleRoutes(deps: ConsoleDeps) {
       d.setUTCDate(d.getUTCDate() - 29);
       from = rows[0]?.start ?? d.toISOString().slice(0, 10);
     }
+    const limitParam = Number(url.searchParams.get("limit") ?? 25);
+    const limit = Number.isInteger(limitParam) ? Math.min(MAX_LISTED, Math.max(1, limitParam)) : 25;
     const days = daysBetween(from, to);
     if (days.length === 0 || days.length > MAX_DAYS) return apiError(400, "invalid_range", "Choose a date range of up to a year, with the start before the end.");
 
@@ -110,8 +113,8 @@ export function createConsoleRoutes(deps: ConsoleDeps) {
       ),
       db.query<{ ts: Date; mode: string; model: string | null; status: number; error_code: string | null; input_units: number; output_units: number; cost_micros: string; funding: string | null }>(
         `SELECT ts, mode, model, status, error_code, input_units, output_units, cost_micros, funding
-           FROM usage_events WHERE user_id = $1 AND ${inRange} ORDER BY ts DESC LIMIT 25`,
-        range,
+           FROM usage_events WHERE user_id = $1 AND ${inRange} ORDER BY ts DESC LIMIT $5`,
+        [...range, limit],
       ),
       db.query<{ fees: string }>(
         `SELECT COALESCE(SUM(amount_micros), 0) AS fees FROM invoices
