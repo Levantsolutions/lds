@@ -195,6 +195,7 @@ describe("provider failures become plain-English, retry-able errors", () => {
     [new ProviderError("unavailable"), 502, "provider_unavailable"],
     [new ProviderError("timeout"), 504, "timeout"],
     [new ProviderError("misconfigured", 401), 500, "internal"],
+    [new ProviderError("quota", 400), 500, "internal"],
     [new Error("boom"), 500, "internal"],
   ];
   for (const [err, status, code] of cases) {
@@ -211,6 +212,17 @@ describe("provider failures become plain-English, retry-able errors", () => {
       expect(logs[0].status).toBe(status);
     });
   }
+  it("our account's spending limit says 'on our side' (not 'files too large') and logs provider_quota", async () => {
+    const { send } = setup(
+      new MockAdapter(() => {
+        throw new ProviderError("quota", 400);
+      }),
+    );
+    const { json, logs } = await send(bulk);
+    expect(json.error.message).toMatch(/on our side/);
+    expect(json.error.message).not.toMatch(/too large/);
+    expect(logs[0].error_code).toBe("provider_quota");
+  });
   it("a slow model is cut off at the deadline with 504", async () => {
     const { send } = setup(new MockAdapter(() => "- late", { delayMs: 2_000 }), { LESSUSAGE_DEADLINE_MS: "200" });
     const t0 = Date.now();

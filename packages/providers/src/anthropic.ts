@@ -147,9 +147,20 @@ function partialUsage(message: Anthropic.Message | Anthropic.Beta.BetaMessage | 
   };
 }
 
+/**
+ * Anthropic reports a spending limit or an empty credit balance as an ordinary
+ * 400 ("You have reached your specified API usage limits…"). That is our
+ * account's problem, not the customer's files, so it gets its own kind. The
+ * message is only tested here; it is never logged or passed on.
+ */
+const ACCOUNT_LIMIT = /usage limit|spend(ing)? limit|credit balance|billing/i;
+
 function toProviderError(err: unknown, signal: AbortSignal): ProviderError {
   if (err instanceof ProviderError) return err;
   if (signal.aborted) return new ProviderError("timeout");
+  if (err instanceof Anthropic.APIError && (err.status === 400 || err.status === 402 || err.status === 403) && ACCOUNT_LIMIT.test(err.message)) {
+    return new ProviderError("quota", err.status);
+  }
   if (err instanceof Anthropic.APIUserAbortError) return new ProviderError("timeout");
   if (err instanceof Anthropic.APIConnectionTimeoutError) return new ProviderError("timeout");
   if (err instanceof Anthropic.APIConnectionError) return new ProviderError("unavailable");
