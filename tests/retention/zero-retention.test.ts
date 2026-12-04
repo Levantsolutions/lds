@@ -17,7 +17,9 @@
  *
  * The "real provider" suite sends a real request to Anthropic through the deployed
  * Netlify Function entry point. It runs whenever ANTHROPIC_API_KEY is set (CI and
- * the Phase 0 proof) and is skipped, with a visible notice, when it isn't.
+ * the Phase 0 proof) and is skipped, with a visible notice, when it isn't. In a
+ * Claude Code cloud session, where the runtime withholds that name, the key can
+ * be given as LESSUSAGE_ANTHROPIC_API_KEY instead.
  */
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -228,16 +230,18 @@ describe("zero retention: production handler, mock model", () => {
   });
 });
 
-const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
+const realKey = process.env.ANTHROPIC_API_KEY || process.env.LESSUSAGE_ANTHROPIC_API_KEY || "";
+const hasKey = realKey.length > 0;
 if (!hasKey) {
   // Visible in the test output so a skipped real-provider run is never mistaken for a pass.
-  process.stdout.write("\n[zero-retention] ANTHROPIC_API_KEY is not set: the real-provider leak test is SKIPPED.\n\n");
+  process.stdout.write("\n[zero-retention] No Anthropic key (ANTHROPIC_API_KEY or LESSUSAGE_ANTHROPIC_API_KEY): the real-provider leak test is SKIPPED.\n\n");
 }
 
 describe.skipIf(!hasKey)("zero retention: deployed Netlify Function entry, real Anthropic call", () => {
   it("a real bulk-read leaks nothing, even with ANTHROPIC_LOG=debug", async () => {
     const userKey = `lu_test_${randomBytes(20).toString("hex")}`;
     process.env.LESSUSAGE_PHASE0_KEY_SHA256 = sha256Hex(userKey);
+    process.env.ANTHROPIC_API_KEY ||= realKey; // the function reads the standard name
     vi.resetModules();
     const fn = await import("../../netlify/functions/delegate.mts");
 

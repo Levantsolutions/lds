@@ -17,6 +17,8 @@
 // Output: .dev/proof/results.json and .dev/proof/sessions/*.jsonl.
 //
 // Usage: ANTHROPIC_API_KEY=... node scripts/phase0-proof.mjs
+// In a Claude Code cloud session the runtime withholds a variable named
+// ANTHROPIC_API_KEY, so the key can also be given as LESSUSAGE_ANTHROPIC_API_KEY.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomInt } from "node:crypto";
@@ -40,8 +42,9 @@ const PARTS = (process.env.PROOF_PARTS || "sweep,codewrite,sessions,failopen").s
 const RESULTS_FILE = process.env.PROOF_RESULTS_FILE || "results.json";
 const CLAUDE_DIR = dirname(spawnSync("bash", ["-lc", "command -v claude"], { encoding: "utf8" }).stdout.trim() || "/opt/node22/bin/claude");
 
+process.env.ANTHROPIC_API_KEY ||= process.env.LESSUSAGE_ANTHROPIC_API_KEY ?? "";
 if (!process.env.ANTHROPIC_API_KEY) {
-  console.error("ANTHROPIC_API_KEY isn't set in this session, so the real proof can't run yet.");
+  console.error("Neither ANTHROPIC_API_KEY nor LESSUSAGE_ANTHROPIC_API_KEY is set in this session, so the real proof can't run yet.");
   process.exit(2);
 }
 
