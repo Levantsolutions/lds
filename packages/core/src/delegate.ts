@@ -26,13 +26,16 @@ import {
   buildCodeWriteUser,
   buildSelfCheckUser,
   describePart,
+  estimateFileTokens,
   extractFileContent,
   planBulkReadParts,
   relevantPartAnswer,
+  type BulkReadPart,
   type CodeWriteInput,
 } from "../../prompts/src/index";
 import { ProviderError, isPriced, priceCall, type DelegationResult, type PartialUsage, type ProviderAdapter } from "../../providers/src/index";
-import type { Authenticator } from "./auth";
+import type { Accounts, Reservation } from "./accounts";
+import type { AuthContext, Authenticator } from "./auth";
 import type { ModeConfig, RelayConfig } from "./config";
 import { RelayError } from "./errors";
 import { errorResponse, json, readBodyLimited } from "./http";
@@ -96,6 +99,12 @@ export interface DelegateDeps {
   authenticate: Authenticator;
   logger: Logger;
   config: RelayConfig;
+  /**
+   * Per-user accounts (Phase 1): plan gate, rate limit, trial allowance,
+   * prepaid credit with holds, and usage rows. Used for keys that belong to a
+   * user; without it (Phase 0, self-host) requests are not metered to anyone.
+   */
+  accounts?: Accounts;
   /** Milliseconds clock; injectable for tests. */
   now?: () => number;
 }
@@ -141,6 +150,10 @@ interface RunContext {
   deadlineAt: number;
   timing: Timing;
   ledger: Ledger;
+  /** The most this request may charge, in cents (the account hold). Undefined: no account, no limit. */
+  budgetCents?: number;
+  /** What code-write's optional regeneration (and its check) can cost at most. */
+  retryCents: number;
 }
 
 interface Outcome {
@@ -155,6 +168,14 @@ interface Outcome {
 }
 
 const estimateTokens = (text: string) => Math.ceil(text.length / 4);
+
+/** Cents (fractional) to micro-dollars, rounded up. */
+const toMicros = (cents: number) => Math.max(0, Math.ceil(cents * 10_000 - 1e-6));
+
+/** Headroom on estimated input tokens, so a hold is never smaller than the real input. */
+const INPUT_SAFETY = 1.1;
+/** Tags and labels around each part's lines or answer. */
+const PART_FRAME_TOKENS = 40;
 
 const CUT_SHORT_NOTE = "\n- (This answer was cut short at the length limit. Ask a narrower question for the rest.)";
 const NOTHING_FOUND = "- Not in the provided files: nothing in them bears on this question.";
@@ -235,10 +256,41 @@ export function createDelegateHandler(deps: DelegateDeps) {
     }
   }
 
-  async function runBulkRead(body: DelegateBody, ctx: RunContext): Promise<Outcome> {
+  /**
+   * The most a request can cost the customer: every call that may run, at its
+   * full input (estimated generously) and its full max_tokens output, at the
+   * price card that input size falls under, plus the platform margin. The
+   * account hold is taken for this before any call, so a request can't spend
+   * money the account doesn't have, even with other requests running at once.
+   */
+  function costCeiling(body: DelegateBody, parts: BulkReadPart[] | null): { requiredCents: number; retryCents: number } {
+    const est = (s: string | undefined) => estimateTokens(s ?? "");
+    const ceiling = (mode: ModeConfig, inputTokens: number) =>
+      priceCall(mode.model, { inputTokens: Math.ceil(inputTokens * INPUT_SAFETY), cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: mode.maxTokens }).chargedCents;
+    const paths = body.files.reduce((n, f) => n + est(f.path), 0);
+    const files = estimateFileTokens(body.files) + paths;
+    if (body.mode === "bulk-read") {
+      const q = est(body.question);
+      if (!parts || parts.length <= 1) return { requiredCents: ceiling(cfg.bulkRead, files + q + est(BULK_READ_SYSTEM)), retryCents: 0 };
+      let cents = 0;
+      let mergeInput = q + est(BULK_READ_MERGE_SYSTEM);
+      for (const p of parts) {
+        const partPaths = p.pieces.reduce((n, piece) => n + est(piece.path), 0);
+        cents += ceiling(cfg.bulkReadPart, p.estimatedTokens + partPaths + q + est(BULK_READ_PART_SYSTEM) + PART_FRAME_TOKENS);
+        mergeInput += cfg.bulkReadPart.maxTokens + est(describePart(p)) + PART_FRAME_TOKENS;
+      }
+      return { requiredCents: cents + ceiling(cfg.bulkRead, mergeInput), retryCents: 0 };
+    }
+    const context = files + est(body.spec) + est(body.target);
+    const generate = ceiling(cfg.codeWrite, context + est(CODE_WRITE_SYSTEM));
+    const check = ceiling(cfg.selfCheck, context + cfg.codeWrite.maxTokens + est(SELF_CHECK_SYSTEM));
+    const regenerate = ceiling(cfg.codeWrite, context + est(CODE_WRITE_SYSTEM) + cfg.selfCheck.maxTokens);
+    return { requiredCents: generate + check, retryCents: regenerate + check };
+  }
+
+  async function runBulkRead(body: DelegateBody, parts: BulkReadPart[], ctx: RunContext): Promise<Outcome> {
     const mode = cfg.bulkRead;
     const question = body.question ?? "";
-    const parts = planBulkReadParts(body.files, cfg.partTokens);
     if (parts.length > 1) return runSplitBulkRead(body, parts, ctx);
 
     const overhead = instructionTokens(mode.model, BULK_READ_SYSTEM);
@@ -262,7 +314,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
    * cancelled and the request fails, because an answer missing a part could
    * mislead the agent.
    */
-  async function runSplitBulkRead(body: DelegateBody, parts: ReturnType<typeof planBulkReadParts>, ctx: RunContext): Promise<Outcome> {
+  async function runSplitBulkRead(body: DelegateBody, parts: BulkReadPart[], ctx: RunContext): Promise<Outcome> {
     const mode = cfg.bulkRead;
     const partMode = cfg.bulkReadPart;
     const question = body.question ?? "";
@@ -346,7 +398,9 @@ export function createDelegateHandler(deps: DelegateDeps) {
     let check = await selfCheck(input, content, ctx);
     let attempts = 1;
 
-    if (!check.passed && ctx.deadlineAt - now() > cfg.regenerateMinRemainingMs) {
+    // One regeneration, when there is time for it and the account hold covers it.
+    const affordable = ctx.budgetCents === undefined || ctx.ledger.chargedCents(true) + ctx.retryCents <= ctx.budgetCents;
+    if (!check.passed && affordable && ctx.deadlineAt - now() > cfg.regenerateMinRemainingMs) {
       attempts = 2;
       const retry = await call(mode, CODE_WRITE_SYSTEM, buildCodeWriteUser({ ...input, previousIssues: check.issues }), ctx);
       if (!retry.truncated) {
@@ -372,11 +426,26 @@ export function createDelegateHandler(deps: DelegateDeps) {
     const timing: Timing = { providerMs: 0, inFlight: 0, since: 0 };
     const ledger = new Ledger();
     let succeeded = false;
+    let auth: AuthContext | null = null;
+    let body: DelegateBody | undefined;
+    let outcome: Outcome | undefined;
+    let reservation: Reservation | null = null;
     const log: LogFields = { request_id: meta.requestId, provider: deps.provider.id, prompt_version: PROMPT_VERSION };
+
+    /** What the customer pays, in cents: finished calls of a successful request, never more than the hold. */
+    const charged = (ok: boolean) => {
+      const cents = ledger.chargedCents(ok);
+      return reservation ? Math.min(toMicros(cents), reservation.amountMicros) / 10_000 : cents;
+    };
+
     try {
       if (req.method !== "POST") throw new RelayError("method_not_allowed");
 
-      const auth = await deps.authenticate(req);
+      auth = await deps.authenticate(req).catch((err: unknown) => {
+        if (err instanceof RelayError) throw err;
+        log.error_code = "auth_unavailable";
+        throw new RelayError("internal");
+      });
       if (!auth) throw new RelayError("unauthorized");
       log.key_id = auth.keyId;
       log.user_id = auth.userId;
@@ -389,17 +458,40 @@ export function createDelegateHandler(deps: DelegateDeps) {
       } catch {
         throw new RelayError("invalid_request", "The request body isn't valid JSON.");
       }
-      const body = validateBody(parsed);
+      body = validateBody(parsed);
       log.mode = body.mode;
       log.files_count = body.files.length;
+      const parts = body.mode === "bulk-read" ? planBulkReadParts(body.files, cfg.partTokens) : null;
+
+      // Plan, rate limit and money, before any model call.
+      let retryCents = 0;
+      if (deps.accounts && auth.userId) {
+        const ceiling = costCeiling(body, parts);
+        retryCents = ceiling.retryCents;
+        const userId = auth.userId;
+        reservation = await deps.accounts
+          .begin(userId, { minMicros: toMicros(ceiling.requiredCents), maxMicros: toMicros(ceiling.requiredCents + ceiling.retryCents) })
+          .catch((err: unknown) => {
+            if (err instanceof RelayError) throw err;
+            log.error_code = "accounts_unavailable";
+            throw new RelayError("internal");
+          });
+        log.funding = reservation.funding;
+      }
 
       // The deadline counts from the request's arrival, not from here.
       const deadlineAt = started + cfg.deadlineMs;
-      const ctx: RunContext = { signal: AbortSignal.timeout(Math.max(1, Math.round(deadlineAt - now()))), deadlineAt, timing, ledger };
-      const outcome = body.mode === "bulk-read" ? await runBulkRead(body, ctx) : await runCodeWrite(body, ctx);
+      const ctx: RunContext = {
+        signal: AbortSignal.timeout(Math.max(1, Math.round(deadlineAt - now()))),
+        deadlineAt,
+        timing,
+        ledger,
+        budgetCents: reservation ? reservation.amountMicros / 10_000 : undefined,
+        retryCents,
+      };
+      outcome = body.mode === "bulk-read" ? await runBulkRead(body, parts!, ctx) : await runCodeWrite(body, ctx);
       succeeded = true;
 
-      const chargedCents = ledger.chargedCents(true);
       Object.assign(log, {
         status: 200,
         model: outcome.model,
@@ -420,7 +512,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
           usage: {
             input_units: outcome.inputUnits,
             output_units: outcome.outputUnits,
-            cost_cents: Number(chargedCents.toFixed(4)),
+            cost_cents: Number(charged(true).toFixed(4)),
           },
           prompt_version: PROMPT_VERSION,
           request_id: meta.requestId,
@@ -438,11 +530,36 @@ export function createDelegateHandler(deps: DelegateDeps) {
       if (ledger.calls.length > 0) {
         log.attempts = ledger.calls.length;
         log.provider_cost_cents = ledger.providerCents();
-        log.cost_cents = ledger.chargedCents(succeeded);
+        log.cost_cents = charged(succeeded);
         if (ledger.estimated()) log.estimated_cost = true;
       }
       log.duration_ms = now() - started;
       log.provider_ms = timing.providerMs;
+      if (reservation && deps.accounts && body) {
+        try {
+          await deps.accounts.finish(reservation, {
+            apiKeyId: auth?.keyId ?? null,
+            mode: body.mode === "bulk-read" ? "bulk_read" : "code_write",
+            provider: deps.provider.id,
+            model: outcome?.model ?? (body.mode === "bulk-read" ? cfg.bulkRead.model : cfg.codeWrite.model),
+            status: Number(log.status ?? 500),
+            errorCode: typeof log.error_code === "string" ? log.error_code : null,
+            inputUnits: outcome?.inputUnits ?? 0,
+            outputUnits: outcome?.outputUnits ?? 0,
+            thinkingUnits: outcome?.thinkingUnits ?? 0,
+            chunks: outcome?.chunks ?? 1,
+            calls: ledger.calls.length,
+            providerCostMicros: toMicros(ledger.providerCents()),
+            costMicros: Math.round(charged(succeeded) * 10_000),
+            estimatedCost: ledger.estimated(),
+            durationMs: Number(log.duration_ms),
+            promptVersion: PROMPT_VERSION,
+          });
+        } catch {
+          // The hold expires on its own; the log line raises the alarm.
+          log.metering_failed = true;
+        }
+      }
       deps.logger.log("delegate", log);
     }
   };

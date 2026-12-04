@@ -30,9 +30,15 @@ interface PoolClientLike extends Queryable {
 export interface PoolLike extends Queryable {
   connect(): Promise<PoolClientLike>;
   end(): Promise<void>;
+  on?(event: "error", listener: (err: Error) => void): unknown;
 }
 
 export function poolDb(pool: PoolLike): Db {
+  // An idle connection closed by the server (Neon suspends idle compute) is
+  // reported as a pool "error" event. Unhandled, it would crash the process;
+  // the pool drops that connection and opens a new one when next needed. The
+  // error itself is not logged: its text is the server's, not ours.
+  pool.on?.("error", () => {});
   return {
     query: (text, params) => pool.query(text, params),
     async tx(fn) {

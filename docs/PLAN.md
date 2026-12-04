@@ -126,13 +126,27 @@ Pipeline, in order; every step touches metadata only:
 1. **Size guard** before parsing.
 2. **Authenticate.** Phase 0: one key from an env var. Phase 1: per-user keys — `lu_` + 32 random bytes,
    shown once, stored as HMAC-SHA256(server pepper, key) with an 8-character prefix for lookup and display.
+   *(Built: `lu_test_`/`lu_live_` + 40 base62 characters (≈238 bits). Lookup is by the HMAC itself, one
+   indexed equality match; the stored prefix is 12 characters, since `lu_test_` alone is 8 and would show
+   nothing to tell keys apart.)*
    Constant-time compare. Checks `revoked_at` and user status (suspended or blocked).
-3. **Rate limit** per key (token bucket in Postgres) and per IP.
+3. **Rate limit** per key (token bucket in Postgres) and per IP. *(Built per user rather than per key, so
+   extra keys don't buy extra requests: 30/minute, bursts of 10. Per IP is Netlify's own limit in the
+   function config.)*
 4. **Subscription gate** on every call: `subscriptions.status` must be live. Rejection returns 402 with machine
    code `subscription_inactive`. Key validity alone is never enough.
 5. **Wallet hold** (no surprise negative balance, even with parallel calls): reserve the worst-case cost
    (counted input tokens × input price + `max_tokens` × output price, with margin) via one conditional
    `UPDATE … WHERE balance >= hold`. Not enough balance returns 402 `insufficient_balance` with the top-up URL.
+   *(Built: the hold is taken in one transaction with the wallet row locked. Worst case means every call
+   that can run, at its full input (estimated 10% high) and its full `max_tokens` output, at the price card
+   that input falls under, plus the margin. When the full amount isn't free, a smaller hold covering the
+   calls that always run is taken and code-write's optional second attempt is skipped; the charge is never
+   more than the hold. When the money is only tied up by requests still running, the answer is 429 "busy,
+   try again in a minute" (a short pause on the client), not "you've run out" (a long one). Holds expire
+   after 2 minutes, so a killed function can't leave money stuck; no sweeper is needed. During the trial,
+   this month's $3 allowance and a $1 daily cap fund requests first, then prepaid credit. The daily cap is
+   $1, not lower, because one code-write's worst case (32K-token output limit) is $0.55 or more.)*
 6. **Provider call** through the adapter. `code-write` runs generation, then a cheap **self-check pass** (parses?
    matches the reference's conventions?). On failure it makes one regeneration with the issues listed, then
    returns the answer plus the check verdict.

@@ -36,6 +36,8 @@ const FIELDS = {
   self_check_passed: "bool",
   truncated: "bool",
   estimated_cost: "bool",
+  funding: "id",
+  metering_failed: "bool",
 } as const satisfies Record<string, Kind>;
 
 export type LogField = keyof typeof FIELDS;

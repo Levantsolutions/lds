@@ -28,24 +28,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BULK_READ_MERGE_SYSTEM, CODE_WRITE_SYSTEM } from "../../packages/prompts/src/index";
 import { MockAdapter, ProviderError } from "../../packages/providers/src/index";
 import { createDelegateHandler, createLogger, loadRelayConfig, phase0Authenticator, sha256Hex } from "../../packages/core/src/index";
+import { canary, variants } from "../helpers/canary";
 
 const KEY = `lu_test_${"c".repeat(40)}`;
-
-function canary(label: string): string {
-  return `LUCANARY${label}${randomBytes(12).toString("hex")}`;
-}
-
-/** Every encoding of `secret` that could plausibly reach a log. */
-function variants(secret: string): string[] {
-  const out = new Set<string>([secret, JSON.stringify(secret).slice(1, -1), encodeURIComponent(secret), Buffer.from(secret).toString("hex")]);
-  // base64 of a substring depends on its byte offset in the surrounding data; cover all three.
-  for (const pad of ["", "a", "ab"]) {
-    const b64 = Buffer.from(pad + secret).toString("base64");
-    const skip = pad.length === 0 ? 0 : 4; // drop the chunk mixed with the padding bytes
-    out.add(b64.slice(skip, b64.length - 4)); // and the tail chunk, which can mix with what follows
-  }
-  return [...out].filter((v) => v.length >= 16);
-}
 
 /** Records everything written anywhere, without letting it reach the terminal or disk. */
 function captureAllOutput() {
