@@ -1,0 +1,6 @@
+  session XL #1: with $0.0388618 + LU 2.416¢ [Glob Read Skill bulk-read] / without $0.036829600000000004 [Glob Read Grep Read]
+  session XL #2: with $0.026263599999999998 + LU 0.000¢ [Glob Grep Bash] / without $0.020913499999999998 [Glob Read Grep]
+  session XL #3: with $0.026272 + LU 2.481¢ [Glob Read Skill bulk-read] / without $0.0273339 [Glob Read Grep Read Read]
+  fail-open: session exit 0, manual exit 3, wrong key 3, unreachable 3, recovery 0
+
+Raw results: /home/user/lds/.dev/proof/results.json

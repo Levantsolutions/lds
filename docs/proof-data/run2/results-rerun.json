@@ -1,0 +1,813 @@
+{
+  "date": "2026-12-04T03:39:31.515Z",
+  "session_model": "claude-sonnet-5-5",
+  "prompt_version": null,
+  "sweep": [],
+  "sessions": [
+    {
+      "tier": "XL",
+      "repeat": 1,
+      "prompt": "Read src/messages.ts and answer: Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined? Keep the answer to a few short bullets.",
+      "with": {
+        "label": "XL-with-1",
+        "seconds": 18.4,
+        "exit": 0,
+        "cost_usd": 0.0388618,
+        "turns": 6,
+        "usage": {
+          "input": 10,
+          "cache_write": 8489,
+          "cache_read": 93593,
+          "output": 826
+        },
+        "final_text": "- **Extra parameters:** None. `MessageCreateParamsStreaming` (`src/messages.ts:9912-9924`) and `MessageCreateParamsNonStreaming` (`9898-9910`) both extend `MessageCreateParamsBase`. The only difference is `stream`, which is required `true` for streaming (line 9923) and optional `false` for non-streaming (line 9909).\n- **Overloads:** `Messages.create` (`125-133`) returns `APIPromise<BetaMessage>` for non-streaming and `APIPromise<Stream<BetaRawMessageStreamEvent>>` for streaming.\n- **Stream event types:** `BetaRawMessageStreamEvent` is the union, at `src/messages.ts:10569`. It is built from the `BetaRaw*Event` types at `10563-10568`: message start, delta and stop, plus content-block start, delta and stop.\n- **Caveat:** The search only located those lines, within the `Messages` namespace block at `10251-10766`. It did not show the event definitions themselves, so I haven't verified them. I'd read the file around those lines to check.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01AipLdBFmrqSMFAuKBbsmo2",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01AipLdBFmrqSMFAuKBbsmo2",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_015R6SbhEHQoGXtBWemHPHLr",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_015R6SbhEHQoGXtBWemHPHLr",
+            "is_error": true,
+            "text": "PreToolUse:Read hook error: Less Usage: messages.ts is a very large file (10,790 lines, about 172,156 tokens), too large to read whole. To find one exact name or string, Grep is cheapest. For a question that needs much of the file (how something works across it, or a complete list of something), ask bulk-read: a smaller model reads the whole file and returns only the answer, with exact line numbers:\nbulk-read --question \"<your question about the file>\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'\nTo change the file, Read only the lines you need, with offset and limit (up to 350 lines at a time)."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01FJnFNrj2atKef3y14TTX2y",
+            "name": "Skill",
+            "input": {
+              "skill": "lessusage:bulk-reader",
+              "args": "--question \"Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined? Give line numbers.\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01FJnFNrj2atKef3y14TTX2y",
+            "is_error": false,
+            "text": "Launching skill: lessusage:bulk-reader"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_014iZNoc5SFazst9qXB8He4J",
+            "name": "Bash",
+            "input": {
+              "command": "bulk-read --question \"Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined? Give line numbers.\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'",
+              "description": "Ask bulk-read about messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_014iZNoc5SFazst9qXB8He4J",
+            "is_error": false,
+            "text": "- `MessageCreateParamsStreaming` — src/messages.ts:9912-9924 — extends `MessageCreateParamsBase` and only overrides `stream`, typed as `stream: true` (line 9923); it adds no parameters beyond the base.\n- `MessageCreateParamsNonStreaming` — src/messages.ts:9898-9910 — extends `MessageCreateParamsBase` with `stream?: false` (line 9909); it adds no extra parameters.\n- Net difference: the only field that differs is `stream`, required `true` for streaming versus optional `false` for non-streaming. No parameter is accepted by the streaming create that the non-streaming one lacks.\n- `MessageCreateParams` — src/messages.ts:9483 — the union `MessageCreateParamsNonStreaming | MessageCreateParamsStreaming`.\n- `Messages.create` overloads — src/messages.ts:125-133 — non-streaming overload takes `MessageCreateParamsNonStreaming` and returns `APIPromise<BetaMessage>` (line 125); streaming overload takes `MessageCreateParamsStreaming` and returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (lines 126-129); base overload takes `MessageCreateParamsBase` (lines 130-133).\n- `BetaRawMessageStreamEvent` — src/messages.ts:10569 — exported stream event union; related event types are `BetaRawMessageStartEvent` (10567), `BetaRawMessageDeltaEvent` (10566), `BetaRawMessageStopEvent` (10568), `BetaRawContentBlockStartEvent` (10564), `BetaRawContentBlockDeltaEvent` (10563), and `BetaRawContentBlockStopEvent` (10565). These are re-exported in the `Messages` namespace block at src/messages.ts:10251-10766; their definitions are not in the shown lines.\nLess Usage: read 1 file (10,790 lines) for you. About 178,385 tokens stayed out of your context (estimated). Cost: $0.0242."
+          }
+        ],
+        "stderr_tail": "",
+        "relay_log": [
+          {
+            "ts": "2026-12-04T03:39:48.101Z",
+            "event": "delegate",
+            "request_id": "4bef55a1-de8d-4ef5-9ef7-28eb9c50d7b8",
+            "provider": "anthropic",
+            "prompt_version": "2026-12-04.1",
+            "key_id": "phase0",
+            "user_id": null,
+            "bytes_in": 338780,
+            "mode": "bulk-read",
+            "files_count": 1,
+            "status": 200,
+            "model": "claude-haiku-5-5",
+            "input_units": 179046,
+            "output_units": 661,
+            "thinking_units": 488,
+            "truncated": false,
+            "chunks": 3,
+            "attempts": 4,
+            "provider_cost_cents": 1.93281,
+            "cost_cents": 2.416013,
+            "duration_ms": 6688,
+            "provider_ms": 6671
+          }
+        ],
+        "lessusage_charged_cents": 2.416013,
+        "lessusage_provider_cents": 1.93281,
+        "lessusage_calls": 1,
+        "tools": {
+          "sequence": [
+            "Glob",
+            "Read",
+            "Skill",
+            "bulk-read"
+          ],
+          "used_bulk_read": true,
+          "bulk_read": 1,
+          "grep": 0,
+          "read": 1
+        }
+      },
+      "without": {
+        "label": "XL-without-1",
+        "seconds": 11.1,
+        "exit": 0,
+        "cost_usd": 0.036829600000000004,
+        "turns": 5,
+        "usage": {
+          "input": 10,
+          "cache_write": 7961,
+          "cache_read": 92971,
+          "output": 761
+        },
+        "final_text": "- **Parameters:** The streaming call accepts no extra parameters. Both `MessageCreateParamsStreaming` and `MessageCreateParamsNonStreaming` extend `MessageCreateParamsBase` (`src/messages.ts:9898` and `:9912`). They differ only in `stream`:\n  - Streaming requires `stream: true`.\n  - Non-streaming has `stream?: false`, so it is optional and can only be false.\n- **Return type:** The `stream` value selects the overload. Streaming returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (`:126-129`). Non-streaming returns `APIPromise<BetaMessage>` (`:125`).\n- **Stream event types:** `BetaRawMessageStreamEvent` is defined in the same file at `src/messages.ts:6516`. It is re-exported in the namespace block at about line 10569.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01MCcgb1xAAC94A9YkPzQs7F",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01MCcgb1xAAC94A9YkPzQs7F",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01BuQyANwZCvqkgmi9HQ9oZf",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01BuQyANwZCvqkgmi9HQ9oZf",
+            "is_error": true,
+            "text": "File content (319.4KB) exceeds maximum allowed size (256KB). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file. To read it anyway, up to what still fits in your context, call Read again with allow_large: true — only if you genuinely need all of it or the user asked for the whole file."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_017gJDyk55jiwTo4a1mv6pc4",
+            "name": "Grep",
+            "input": {
+              "pattern": "MessageCreateParamsStreaming|MessageCreateParamsNonStreaming|create\\(|RawMessageStreamEvent|stream\\??:",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "head_limit": 60
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_017gJDyk55jiwTo4a1mv6pc4",
+            "is_error": false,
+            "text": "118:   * const betaMessage = await client.beta.messages.create({\n125:  create(params: MessageCreateParamsNonStreaming, options?: RequestOptions): APIPromise<BetaMessage>;\n126:  create(\n127:    params: MessageCreateParamsStreaming,\n129:  ): APIPromise<Stream<BetaRawMessageStreamEvent>>;\n130:  create(\n133:  ): APIPromise<Stream<BetaRawMessageStreamEvent> | BetaMessage>;\n134:  create(\n137:  ): APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>> {\n172:      stream: modifiedParams.stream ?? false,\n195:      : promise) as APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>>;\n214:  parse<Params extends MessageCreateParamsNonStreaming>(\n226:    return this.create(params, options).then((message) =>\n308:    body: BetaToolRunnerParams & { stream?: false },\n312:    body: BetaToolRunnerParams & { stream: true },\n342:   * messages. Takes the params of `create()` except `thread`, with `messages` optional, and sends nothing.\n6516:export type BetaRawMessageStreamEvent =\n9483:export type MessageCreateParams = MessageCreateParamsNonStreaming | MessageCreateParamsStreaming;\n9750:  stream?: boolean;\n9894:  export type MessageCreateParamsNonStreaming = BetaMessagesAPI.MessageCreateParamsNonStreaming;\n9895:  export type MessageCreateParamsStreaming = BetaMessagesAPI.MessageCreateParamsStreaming;\n9898:export interface MessageCreateParamsNonStreaming extends MessageCreateParamsBase {\n9909:  stream?: false;\n9912:export interface MessageCreateParamsStreaming extends MessageCreateParamsBase {\n9923:  stream: true;\n10569:    type BetaRawMessageStreamEvent as BetaRawMessageStreamEvent,\n10763:    type MessageCreateParamsNonStreaming as MessageCreateParamsNonStreaming,\n10764:    type MessageCreateParamsStreaming as MessageCreateParamsStreaming,"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01C91WVEXmyf2ZXkKvFqTNFc",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 9896,
+              "limit": 30
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01C91WVEXmyf2ZXkKvFqTNFc",
+            "is_error": false,
+            "text": "9896\t}\n9897\t\n9898\texport interface MessageCreateParamsNonStreaming extends MessageCreateParamsBase {\n9899\t  /**\n9900\t   * Body param: Whether to incrementally stream the response using server-sent\n9901\t   * events. When `true`, SDKs return a raw event stream.\n9902\t   *\n9903\t   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9904\t   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9905\t   * the final message. See\n9906\t   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9907\t   * for an example in each language.\n9908\t   */\n9909\t  stream?: false;\n9910\t}\n9911\t\n9912\texport interface MessageCreateParamsStreaming extends MessageCreateParamsBase {\n9913\t  /**\n9914\t   * Body param: Whether to incrementally stream the response using server-sent\n9915\t   * events. When `true`, SDKs return a raw event stream.\n9916\t   *\n9917\t   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9918\t   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9919\t   * the final message. See\n9920\t   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9921\t   * for an example in each language.\n9922\t   */\n9923\t  stream: true;\n9924\t}\n9925\t"
+          }
+        ],
+        "stderr_tail": "",
+        "tools": {
+          "sequence": [
+            "Glob",
+            "Read",
+            "Grep",
+            "Read"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 1,
+          "read": 2
+        }
+      }
+    },
+    {
+      "tier": "XL",
+      "repeat": 2,
+      "prompt": "Read src/messages.ts and answer: Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined? Keep the answer to a few short bullets.",
+      "with": {
+        "label": "XL-with-2",
+        "seconds": 7.5,
+        "exit": 0,
+        "cost_usd": 0.026263599999999998,
+        "turns": 4,
+        "usage": {
+          "input": 6,
+          "cache_write": 6180,
+          "cache_read": 55316,
+          "output": 527
+        },
+        "final_text": "- **No extra parameters.** Both variants extend the same `MessageCreateParamsBase`. The only difference is the `stream` flag. The streaming one requires `stream: true` (`src/messages.ts:9912-9923`). The non-streaming one has `stream?: false` (`src/messages.ts:9898-9909`).\n- **Return type changes with `stream`.** The streaming overload returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`. The non-streaming one returns `APIPromise<BetaMessage>` (`src/messages.ts:125-129`).\n- **Stream event types.** `BetaRawMessageStreamEvent` is defined in this file as a union type at `src/messages.ts:6516`. It's re-exported at line 10569. `Stream` is imported from `core/streaming` (line 5), and `BetaMessageStream` from `lib/BetaMessageStream` (line 21).",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_013J81i5LGNiv4vTjqt32jBW",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_013J81i5LGNiv4vTjqt32jBW",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01BmQjBHSuq3iH9w3Dd9HVnb",
+            "name": "Grep",
+            "input": {
+              "pattern": "stream|Stream",
+              "path": "src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01BmQjBHSuq3iH9w3Dd9HVnb",
+            "is_error": false,
+            "text": "5:import { Stream } from '../../../core/streaming';\n21:import { BetaMessageStream } from '../../../lib/BetaMessageStream';\n125:  create(params: MessageCreateParamsNonStreaming, options?: RequestOptions): APIPromise<BetaMessage>;\n127:    params: MessageCreateParamsStreaming,\n129:  ): APIPromise<Stream<BetaRawMessageStreamEvent>>;\n133:  ): APIPromise<Stream<BetaRawMessageStreamEvent> | BetaMessage>;\n137:  ): APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>> {\n162:    if (!body.stream && timeout == null) {\n163:      const maxNonstreamingTokens = MODEL_NONSTREAMING_TOKENS[body.model] ?? undefined;\n164:      timeout = this._client.calculateNonstreamingTimeout(body.max_tokens, maxNonstreamingTokens);\n172:      stream: modifiedParams.stream ?? false,\n185:    const promise = this._client.post<BetaMessage | Stream<unknown>>('/v1/messages', {\n195:      : promise) as APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>>;\n214:  parse<Params extends MessageCreateParamsNonStreaming>(\n232:   * Create a Message stream\n234:  stream<Params extends BetaMessageStreamParams>(\n237:  ): BetaMessageStream<ExtractParsedContentFromBetaParams<Params>> {\n238:    return BetaMessageStream.createMessage(this, body, options, { client: this._client });\n308:    body: BetaToolRunnerParams & { stream?: false },\n312:    body: BetaToolRunnerParams & { stream: true },\n572:export type BetaMessageStreamParams = MessageCreateParamsBase;\n3467:  'eager_input_streaming',\n5229: * The block is treated like a server-tool content block for streaming: it arrives\n6120:   * - `\"refusal\"`: when streaming classifiers intervene to handle potential policy\n6124:   * In non-streaming mode this value is always non-null. In streaming mode, it is\n6180:   * `usage.input_tokens`; blocks left in place count as sent. When streaming, the\n6182:   * only when a server-side model fallback happened mid-stream, in which case it\n6476:   * `usage.input_tokens`; blocks left in place count as sent. When streaming, the\n6478:   * only when a server-side model fallback happened mid-stream, in which case it\n6516:export type BetaRawMessageStreamEvent =\n6781:   * Enable eager input streaming for this tool. When true, tool input parameters\n6782:   * will be streamed incrementally as they are generated, and types will be inferred\n6783:   * on-the-fly rather than buffering the full JSON output. When false, streaming is\n6784:   * disabled for this tool even if the fine-grained-tool-streaming beta is active.\n6787:  eager_input_streaming?: boolean | null;\n7601:   * Enable eager input streaming for this tool. When true, tool input parameters\n7602:   * will be streamed incrementally as they are generated, and types will be inferred\n7603:   * on-the-fly rather than buffering the full JSON output. When false, streaming is\n7604:   * disabled for this tool even if the fine-grained-tool-streaming beta is active.\n7607:  eager_input_streaming?: boolean | null;\n9483:export type MessageCreateParams = MessageCreateParamsNonStreaming | MessageCreateParamsStreaming;\n9649:   * block — and paired server-tool blocks streamed before the refusal; the\n9741:   * Body param: Whether to incrementally stream the response using server-sent\n9742:   * events. When `true`, SDKs return a raw event stream.\n9744:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9745:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9747:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9750:  stream?: boolean;\n9894:  export type MessageCreateParamsNonStreaming = BetaMessagesAPI.MessageCreateParamsNonStreaming;\n9895:  export type MessageCreateParamsStreaming = BetaMessagesAPI.MessageCreateParamsStreaming;\n9898:export interface MessageCreateParamsNonStreaming extends MessageCreateParamsBase {\n9900:   * Body param: Whether to incrementally stream the response using server-sent\n9901:   * events. When `true`, SDKs return a raw event stream.\n9903:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9904:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9906:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9909:  stream?: false;\n9912:export interface MessageCreateParamsStreaming extends MessageCreateParamsBase {\n9914:   * Body param: Whether to incrementally stream the response using server-sent\n9915:   * events. When `true`, SDKs return a raw event stream.\n9917:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9918:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9920:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9923:  stream: true;\n10569:    type BetaRawMessageStreamEvent as BetaRawMessageStreamEvent,\n10763:    type MessageCreateParamsNonStreaming as MessageCreateParamsNonStreaming,\n10764:    type MessageCreateParamsStreaming as MessageCreateParamsStreaming,"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_017gChU3JDXXf6iuXf8BKhU8",
+            "name": "Bash",
+            "input": {
+              "command": "wc -l src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_017gChU3JDXXf6iuXf8BKhU8",
+            "is_error": false,
+            "text": "10790 src/messages.ts"
+          }
+        ],
+        "stderr_tail": "",
+        "relay_log": [],
+        "lessusage_charged_cents": 0,
+        "lessusage_provider_cents": 0,
+        "lessusage_calls": 0,
+        "tools": {
+          "sequence": [
+            "Glob",
+            "Grep",
+            "Bash"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 1,
+          "read": 0
+        }
+      },
+      "without": {
+        "label": "XL-without-2",
+        "seconds": 9.2,
+        "exit": 0,
+        "cost_usd": 0.020913499999999998,
+        "turns": 4,
+        "usage": {
+          "input": 8,
+          "cache_write": 2624,
+          "cache_read": 78075,
+          "output": 653
+        },
+        "final_text": "- **Parameters:** Both variants extend `MessageCreateParamsBase`, so the only difference is `stream`. The streaming one requires `stream: true` (`src/messages.ts:9912-9923`). The non-streaming one has `stream?: false`, which is optional (`src/messages.ts:9898-9909`). The streaming overload returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (`:127-129`). The non-streaming overload returns `APIPromise<BetaMessage>` (`:125`).\n- **Timeout:** When `stream` is falsy and no timeout is set, `create` computes a non-streaming timeout from `max_tokens` (`:162-164`).\n- **Event types:** `BetaRawMessageStreamEvent` is defined in `src/messages.ts:6516` and re-exported at `:10569`. The `Stream` class is imported from `core/streaming` (`:5`). `BetaMessageStream`, the helper behind `messages.stream()`, is imported from `lib/BetaMessageStream` (`:21`).",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_014s7YNhyvJMHjtb7HBzhk4C",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_014s7YNhyvJMHjtb7HBzhk4C",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01WcoTWSJ4NWTDsgj3DYAQmQ",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01WcoTWSJ4NWTDsgj3DYAQmQ",
+            "is_error": true,
+            "text": "File content (319.4KB) exceeds maximum allowed size (256KB). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file. To read it anyway, up to what still fits in your context, call Read again with allow_large: true — only if you genuinely need all of it or the user asked for the whole file."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01MiRWnW1dkTfukPAacdkPZv",
+            "name": "Grep",
+            "input": {
+              "pattern": "stream|Stream",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "head_limit": 80
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01MiRWnW1dkTfukPAacdkPZv",
+            "is_error": false,
+            "text": "5:import { Stream } from '../../../core/streaming';\n21:import { BetaMessageStream } from '../../../lib/BetaMessageStream';\n125:  create(params: MessageCreateParamsNonStreaming, options?: RequestOptions): APIPromise<BetaMessage>;\n127:    params: MessageCreateParamsStreaming,\n129:  ): APIPromise<Stream<BetaRawMessageStreamEvent>>;\n133:  ): APIPromise<Stream<BetaRawMessageStreamEvent> | BetaMessage>;\n137:  ): APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>> {\n162:    if (!body.stream && timeout == null) {\n163:      const maxNonstreamingTokens = MODEL_NONSTREAMING_TOKENS[body.model] ?? undefined;\n164:      timeout = this._client.calculateNonstreamingTimeout(body.max_tokens, maxNonstreamingTokens);\n172:      stream: modifiedParams.stream ?? false,\n185:    const promise = this._client.post<BetaMessage | Stream<unknown>>('/v1/messages', {\n195:      : promise) as APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>>;\n214:  parse<Params extends MessageCreateParamsNonStreaming>(\n232:   * Create a Message stream\n234:  stream<Params extends BetaMessageStreamParams>(\n237:  ): BetaMessageStream<ExtractParsedContentFromBetaParams<Params>> {\n238:    return BetaMessageStream.createMessage(this, body, options, { client: this._client });\n308:    body: BetaToolRunnerParams & { stream?: false },\n312:    body: BetaToolRunnerParams & { stream: true },\n572:export type BetaMessageStreamParams = MessageCreateParamsBase;\n3467:  'eager_input_streaming',\n5229: * The block is treated like a server-tool content block for streaming: it arrives\n6120:   * - `\"refusal\"`: when streaming classifiers intervene to handle potential policy\n6124:   * In non-streaming mode this value is always non-null. In streaming mode, it is\n6180:   * `usage.input_tokens`; blocks left in place count as sent. When streaming, the\n6182:   * only when a server-side model fallback happened mid-stream, in which case it\n6476:   * `usage.input_tokens`; blocks left in place count as sent. When streaming, the\n6478:   * only when a server-side model fallback happened mid-stream, in which case it\n6516:export type BetaRawMessageStreamEvent =\n6781:   * Enable eager input streaming for this tool. When true, tool input parameters\n6782:   * will be streamed incrementally as they are generated, and types will be inferred\n6783:   * on-the-fly rather than buffering the full JSON output. When false, streaming is\n6784:   * disabled for this tool even if the fine-grained-tool-streaming beta is active.\n6787:  eager_input_streaming?: boolean | null;\n7601:   * Enable eager input streaming for this tool. When true, tool input parameters\n7602:   * will be streamed incrementally as they are generated, and types will be inferred\n7603:   * on-the-fly rather than buffering the full JSON output. When false, streaming is\n7604:   * disabled for this tool even if the fine-grained-tool-streaming beta is active.\n7607:  eager_input_streaming?: boolean | null;\n9483:export type MessageCreateParams = MessageCreateParamsNonStreaming | MessageCreateParamsStreaming;\n9649:   * block — and paired server-tool blocks streamed before the refusal; the\n9741:   * Body param: Whether to incrementally stream the response using server-sent\n9742:   * events. When `true`, SDKs return a raw event stream.\n9744:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9745:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9747:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9750:  stream?: boolean;\n9894:  export type MessageCreateParamsNonStreaming = BetaMessagesAPI.MessageCreateParamsNonStreaming;\n9895:  export type MessageCreateParamsStreaming = BetaMessagesAPI.MessageCreateParamsStreaming;\n9898:export interface MessageCreateParamsNonStreaming extends MessageCreateParamsBase {\n9900:   * Body param: Whether to incrementally stream the response using server-sent\n9901:   * events. When `true`, SDKs return a raw event stream.\n9903:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9904:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9906:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9909:  stream?: false;\n9912:export interface MessageCreateParamsStreaming extends MessageCreateParamsBase {\n9914:   * Body param: Whether to incrementally stream the response using server-sent\n9915:   * events. When `true`, SDKs return a raw event stream.\n9917:   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9918:   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9920:   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9923:  stream: true;\n10569:    type BetaRawMessageStreamEvent as BetaRawMessageStreamEvent,\n10763:    type MessageCreateParamsNonStreaming as MessageCreateParamsNonStreaming,\n10764:    type MessageCreateParamsStreaming as MessageCreateParamsStreaming,"
+          }
+        ],
+        "stderr_tail": "",
+        "tools": {
+          "sequence": [
+            "Glob",
+            "Read",
+            "Grep"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 1,
+          "read": 1
+        }
+      }
+    },
+    {
+      "tier": "XL",
+      "repeat": 3,
+      "prompt": "Read src/messages.ts and answer: Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined? Keep the answer to a few short bullets.",
+      "with": {
+        "label": "XL-with-3",
+        "seconds": 17.7,
+        "exit": 0,
+        "cost_usd": 0.026272,
+        "turns": 6,
+        "usage": {
+          "input": 10,
+          "cache_write": 3093,
+          "cache_read": 100395,
+          "output": 848
+        },
+        "final_text": "- **Extra parameters:** None. `MessageCreateParamsStreaming` (`src/messages.ts:9912-9924`) extends `MessageCreateParamsBase` and only sets `stream: true`. The non-streaming variant (`9898-9910`) sets `stream?: false`. Every other parameter is in the shared base (`9485-9891`).\n- **Return types:** The `create` overloads (`125-137`) differ here. Non-streaming returns `APIPromise<BetaMessage>`. Streaming returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`.\n- **Stream event types:** `BetaRawMessageStreamEvent` is defined at `6516-6522`. It is a union of the message start, delta and stop events and the content block start, delta and stop events. Those are defined at `6382-6514`. The delta union is `BetaRawContentBlockDelta` at `6382-6388`.\n- **Related:** `Messages.stream` (`234-238`) returns a `BetaMessageStream`, imported from `lib/BetaMessageStream`. Its params type is `BetaMessageStreamParams = MessageCreateParamsBase` (`572`).\n\nI got this from a bulk-read summary instead of reading the 10,790-line file myself. The line numbers haven't been spot-checked.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01XLkMsJboJn5ULaUUfkMjay",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01XLkMsJboJn5ULaUUfkMjay",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01TxBMnXY7FQj1Dmm7YQtAgQ",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01TxBMnXY7FQj1Dmm7YQtAgQ",
+            "is_error": true,
+            "text": "PreToolUse:Read hook error: Less Usage: messages.ts is a very large file (10,790 lines, about 172,156 tokens), too large to read whole. To find one exact name or string, Grep is cheapest. For a question that needs much of the file (how something works across it, or a complete list of something), ask bulk-read: a smaller model reads the whole file and returns only the answer, with exact line numbers:\nbulk-read --question \"<your question about the file>\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'\nTo change the file, Read only the lines you need, with offset and limit (up to 350 lines at a time)."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01BtU46tB8X9H7mrcZS7PMiC",
+            "name": "Skill",
+            "input": {
+              "skill": "lessusage:bulk-reader",
+              "args": "--question \"Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined?\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01BtU46tB8X9H7mrcZS7PMiC",
+            "is_error": false,
+            "text": "Launching skill: lessusage:bulk-reader"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01SuJXmeGbhHVrfVZrCktEme",
+            "name": "Bash",
+            "input": {
+              "command": "bulk-read --question \"Which parameters does the streaming create call accept that the non-streaming one does not, and where are the stream event types defined?\" --paths '/home/user/lds/.dev/proof/work/XL/src/messages.ts'"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01SuJXmeGbhHVrfVZrCktEme",
+            "is_error": false,
+            "text": "- `MessageCreateParamsStreaming` — src/messages.ts:9912-9924 — extends `MessageCreateParamsBase` and only overrides `stream` as `stream: true`; it adds no parameters beyond the base set. The non-streaming variant (src/messages.ts:9898-9910) differs only by `stream?: false`.\n- `MessageCreateParamsBase` — src/messages.ts:9485-9891 — holds all request parameters shared by both create variants (e.g., `max_tokens`, `messages`, `model`, `tools`, `thinking`, `stream`).\n- `MessageCreateParams` — src/messages.ts:9483 — union type `MessageCreateParamsNonStreaming | MessageCreateParamsStreaming`.\n- `Messages.create` overloads — src/messages.ts:125-137 — non-streaming overload takes `MessageCreateParamsNonStreaming` and returns `APIPromise<BetaMessage>`; streaming overload takes `MessageCreateParamsStreaming` and returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`.\n- `BetaRawMessageStreamEvent` — src/messages.ts:6516-6522 — union of `BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStopEvent`.\n- `BetaRawMessageStartEvent` — src/messages.ts:6506-6510 — `message: BetaMessage`, `type: 'message_start'`.\n- `BetaRawMessageDeltaEvent` — src/messages.ts:6430-6482 — fields `context_management`, `delta`, `type: 'message_delta'`, `usage`, `input_transformations`.\n- `BetaRawMessageStopEvent` — src/messages.ts:6512-6514 — `type: 'message_stop'`.\n- `BetaRawContentBlockStartEvent` — src/messages.ts:6398-6422 — `content_block`, `index`, `type: 'content_block_start'`.\n- `BetaRawContentBlockDeltaEvent` — src/messages.ts:6390-6396 — `delta: BetaRawContentBlockDelta`, `index`, `type: 'content_block_delta'`.\n- `BetaRawContentBlockStopEvent` — src/messages.ts:6424-6428 — `index`, `type: 'content_block_stop'`.\n- `BetaRawContentBlockDelta` — src/messages.ts:6382-6388 — union of `BetaTextDelta`, `BetaInputJSONDelta`, `BetaCitationsDelta`, `BetaThinkingDelta`, `BetaSignatureDelta`, `BetaCompactionContentBlockDelta`.\n- `BetaMessageStreamParams` — src/messages.ts:572 — `export type BetaMessageStreamParams = MessageCreateParamsBase;`\n- `Messages.stream` — src/messages.ts:234-238 — returns `BetaMessageStream.createMessage(...)`, with `BetaMessageStream` imported from `../../../lib/BetaMessageStream` (src/messages.ts:21).\n- Stream event type exports — src/messages.ts:10562-10569 — the stream event types are re-exported here; their definitions are not in this file (inferred: defined in a separate module).\n- Not in the provided files: the stream-specific parameter fields beyond `stream: true`. The streaming variant adds no extra parameters in the shown code, so the only difference is the `stream` literal type.\nLess Usage: read 1 file (10,790 lines) for you. About 177,760 tokens stayed out of your context (estimated). Cost: $0.0248."
+          }
+        ],
+        "stderr_tail": "",
+        "relay_log": [
+          {
+            "ts": "2026-12-04T03:40:34.121Z",
+            "event": "delegate",
+            "request_id": "143807f9-c427-49f0-9d78-f2d824962d24",
+            "provider": "anthropic",
+            "prompt_version": "2026-12-04.1",
+            "key_id": "phase0",
+            "user_id": null,
+            "bytes_in": 338761,
+            "mode": "bulk-read",
+            "files_count": 1,
+            "status": 200,
+            "model": "claude-haiku-5-5",
+            "input_units": 179025,
+            "output_units": 1265,
+            "thinking_units": 0,
+            "truncated": false,
+            "chunks": 3,
+            "attempts": 4,
+            "provider_cost_cents": 1.98472,
+            "cost_cents": 2.4809,
+            "duration_ms": 6610,
+            "provider_ms": 6601
+          }
+        ],
+        "lessusage_charged_cents": 2.4809,
+        "lessusage_provider_cents": 1.98472,
+        "lessusage_calls": 1,
+        "tools": {
+          "sequence": [
+            "Glob",
+            "Read",
+            "Skill",
+            "bulk-read"
+          ],
+          "used_bulk_read": true,
+          "bulk_read": 1,
+          "grep": 0,
+          "read": 1
+        }
+      },
+      "without": {
+        "label": "XL-without-3",
+        "seconds": 11.7,
+        "exit": 0,
+        "cost_usd": 0.0273339,
+        "turns": 6,
+        "usage": {
+          "input": 10,
+          "cache_write": 2997,
+          "cache_read": 99614,
+          "output": 986
+        },
+        "final_text": "- **Parameters:** The streaming call accepts no extra parameters. `MessageCreateParamsStreaming` and `MessageCreateParamsNonStreaming` both extend `MessageCreateParamsBase` (`src/messages.ts:9898` and `:9912`). The only difference is the type of `stream`:\n  - Streaming: `stream: true` is required.\n  - Non-streaming: `stream?: false` is optional.\n- **Return type:** The `create` overloads (`src/messages.ts:125-133`) return `APIPromise<Stream<BetaRawMessageStreamEvent>>` for streaming params and `APIPromise<BetaMessage>` for non-streaming.\n- **Stream event types:** `BetaRawMessageStreamEvent` is defined at `src/messages.ts:6516`. It is a union of these six event types:\n  - `BetaRawMessageStartEvent`\n  - `BetaRawMessageDeltaEvent`\n  - `BetaRawMessageStopEvent`\n  - `BetaRawContentBlockStartEvent`\n  - `BetaRawContentBlockDeltaEvent`\n  - `BetaRawContentBlockStopEvent`\n\n  These are all in the same file.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01UfcnATnx43JnL1yzqmujZS",
+            "name": "Glob",
+            "input": {
+              "pattern": "**/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01UfcnATnx43JnL1yzqmujZS",
+            "is_error": false,
+            "text": "src/messages.ts"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01Wj5KScmsL9Vda8Expu5htp",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01Wj5KScmsL9Vda8Expu5htp",
+            "is_error": true,
+            "text": "File content (319.4KB) exceeds maximum allowed size (256KB). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file. To read it anyway, up to what still fits in your context, call Read again with allow_large: true — only if you genuinely need all of it or the user asked for the whole file."
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01E5ZAzfuZuYUE17iYuHjM5f",
+            "name": "Grep",
+            "input": {
+              "pattern": "create\\(|MessageCreateParams(Streaming|NonStreaming|Base)|stream\\??:|RawMessageStreamEvent|^import|^export \\{",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "head_limit": 80
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01E5ZAzfuZuYUE17iYuHjM5f",
+            "is_error": false,
+            "text": "1:import { Anthropic } from '../../../client';\n2:import * as BatchesAPI from './batches';\n3:import { APIPromise } from '../../../core/api-promise';\n4:import { APIResource } from '../../../core/resource';\n5:import { Stream } from '../../../core/streaming';\n6:import { MODEL_NONSTREAMING_TOKENS } from '../../../internal/constants';\n7:import { DEPRECATED_MODELS, MODELS_TO_WARN_WITH_THINKING_ENABLED } from '../../../internal/data';\n8:import { buildHeaders } from '../../../internal/headers';\n9:import { RequestOptions } from '../../../internal/request-options';\n10:import { startApiCallSpan } from '../../../internal/tracing';\n11:import {\n16:import {\n21:import { BetaMessageStream } from '../../../lib/BetaMessageStream';\n22:import {\n27:import {\n32:import { ThreadState } from '../../../lib/internal/threads/ThreadState';\n33:import { splitToolRunnerParams } from '../../../lib/internal/threads/tool-runner-params';\n34:import { loggerFor } from '../../../internal/utils/log';\n35:import {\n40:import { ToolError } from '../../../lib/tools/ToolError';\n41:import * as BetaMessagesAPI from './messages';\n42:import * as MessagesAPI from '../../messages/messages';\n43:import * as BetaAPI from '../beta';\n44:import {\n118:   * const betaMessage = await client.beta.messages.create({\n125:  create(params: MessageCreateParamsNonStreaming, options?: RequestOptions): APIPromise<BetaMessage>;\n126:  create(\n127:    params: MessageCreateParamsStreaming,\n129:  ): APIPromise<Stream<BetaRawMessageStreamEvent>>;\n130:  create(\n131:    params: MessageCreateParamsBase,\n133:  ): APIPromise<Stream<BetaRawMessageStreamEvent> | BetaMessage>;\n134:  create(\n137:  ): APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>> {\n172:      stream: modifiedParams.stream ?? false,\n195:      : promise) as APIPromise<BetaMessage> | APIPromise<Stream<BetaRawMessageStreamEvent>>;\n214:  parse<Params extends MessageCreateParamsNonStreaming>(\n226:    return this.create(params, options).then((message) =>\n308:    body: BetaToolRunnerParams & { stream?: false },\n312:    body: BetaToolRunnerParams & { stream: true },\n342:   * messages. Takes the params of `create()` except `thread`, with `messages` optional, and sends nothing.\n572:export type BetaMessageStreamParams = MessageCreateParamsBase;\n6516:export type BetaRawMessageStreamEvent =\n9483:export type MessageCreateParams = MessageCreateParamsNonStreaming | MessageCreateParamsStreaming;\n9485:export interface MessageCreateParamsBase {\n9750:  stream?: boolean;\n9894:  export type MessageCreateParamsNonStreaming = BetaMessagesAPI.MessageCreateParamsNonStreaming;\n9895:  export type MessageCreateParamsStreaming = BetaMessagesAPI.MessageCreateParamsStreaming;\n9898:export interface MessageCreateParamsNonStreaming extends MessageCreateParamsBase {\n9909:  stream?: false;\n9912:export interface MessageCreateParamsStreaming extends MessageCreateParamsBase {\n9923:  stream: true;\n10235:export { BetaToolRunner, type BetaToolRunnerParams } from '../../../lib/tools/BetaToolRunner';\n10236:export {\n10244:export { ToolError } from '../../../lib/tools/ToolError';\n10569:    type BetaRawMessageStreamEvent as BetaRawMessageStreamEvent,\n10763:    type MessageCreateParamsNonStreaming as MessageCreateParamsNonStreaming,\n10764:    type MessageCreateParamsStreaming as MessageCreateParamsStreaming,"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01HVg9HyHqCzpDEYwvPeSiEa",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 9896,
+              "limit": 30
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01HVg9HyHqCzpDEYwvPeSiEa",
+            "is_error": false,
+            "text": "9896\t}\n9897\t\n9898\texport interface MessageCreateParamsNonStreaming extends MessageCreateParamsBase {\n9899\t  /**\n9900\t   * Body param: Whether to incrementally stream the response using server-sent\n9901\t   * events. When `true`, SDKs return a raw event stream.\n9902\t   *\n9903\t   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9904\t   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9905\t   * the final message. See\n9906\t   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9907\t   * for an example in each language.\n9908\t   */\n9909\t  stream?: false;\n9910\t}\n9911\t\n9912\texport interface MessageCreateParamsStreaming extends MessageCreateParamsBase {\n9913\t  /**\n9914\t   * Body param: Whether to incrementally stream the response using server-sent\n9915\t   * events. When `true`, SDKs return a raw event stream.\n9916\t   *\n9917\t   * In the TypeScript, Python and Ruby SDKs, the recommended way to stream is\n9918\t   * `messages.stream()`. It sets `stream` for you and accumulates the events into\n9919\t   * the final message. See\n9920\t   * [Streaming with SDKs](https://platform.claude.com/docs/en/build-with-claude/streaming#streaming-with-sdks)\n9921\t   * for an example in each language.\n9922\t   */\n9923\t  stream: true;\n9924\t}\n9925\t"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01VxQ3scs6Ygfq5mxZTym2yd",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 6510,
+              "limit": 14
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01VxQ3scs6Ygfq5mxZTym2yd",
+            "is_error": false,
+            "text": "6510\t}\n6511\t\n6512\texport interface BetaRawMessageStopEvent {\n6513\t  type: 'message_stop';\n6514\t}\n6515\t\n6516\texport type BetaRawMessageStreamEvent =\n6517\t  | BetaRawMessageStartEvent\n6518\t  | BetaRawMessageDeltaEvent\n6519\t  | BetaRawMessageStopEvent\n6520\t  | BetaRawContentBlockStartEvent\n6521\t  | BetaRawContentBlockDeltaEvent\n6522\t  | BetaRawContentBlockStopEvent;\n6523\t"
+          }
+        ],
+        "stderr_tail": "",
+        "tools": {
+          "sequence": [
+            "Glob",
+            "Read",
+            "Grep",
+            "Read",
+            "Read"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 1,
+          "read": 3
+        }
+      }
+    }
+  ],
+  "failopen": {
+    "session_attempts": [
+      {
+        "attempt": 1,
+        "cost_usd": 0.0674435,
+        "used_bulk_read": true
+      }
+    ],
+    "session": {
+      "label": "failopen-session-1",
+      "seconds": 17.9,
+      "exit": 0,
+      "cost_usd": 0.0674435,
+      "turns": 5,
+      "usage": {
+        "input": 10,
+        "cache_write": 17840,
+        "cache_read": 103135,
+        "output": 1251
+      },
+      "final_text": "**When it stops** (`src/worker.ts`)\n- `run()` polls in a `for await` loop (`:271`). It ends only when the external signal aborts, or when the poller ends.\n- Each item stops when the session runner's iterator finishes (`:563`) or when `stopSignal` aborts. The lease controls that signal via `lease.holdDuring` (`:435`). It aborts when the caller's signal fires, when the API signals shutdown, or when the lease is lost. The runner also has an optional `maxIdleMs`.\n- Two cases skip the item without running any tools. One is a work item that isn't for a session (`:441`). The other is a session that has already terminated (`:453`).\n\n**Errors**\n- **Item fails inside `run()`:** it is caught and logged as `work item failed` (`:277-279`), and the loop keeps polling. `handleItem()` has no such catch, so errors propagate to the caller.\n- **Error while stopping or after losing the lease:** if `stopSignal` is aborted, the error is logged as `work item interrupted` and swallowed (`:483-484`). Otherwise it is rethrown.\n- **Session read fails:** `#readSession` retries with jittered exponential backoff (1s up to 8s, `:495-504`). It throws immediately on a fatal 4xx or when the signal aborts.\n- **Skill setup fails:** it logs a warning and continues, because custom tools can still run (`:472-475`).\n- **Memory stores can't be mounted:** if the item has no sessions token and the session has memory stores, it throws `SessionMemoryError` (`:515`). With `memorySyncIntervalMs: null` it runs without memory. A failed memory download also throws.\n- **Config problems:** missing ids or credentials, and the deprecated `unrestrictedPaths` option, throw `AnthropicError` straight away (`:219`, `:342-357`).\n- **Cleanup in `finally`:** skills are always cleaned up. Memory gets a final sync only after a clean end, and a flush always runs. Both are bounded by `MEMORY_FLUSH_TIMEOUT_MS`, and a warning is logged if either is cut off (`:485-487`, `:569-600`).\n\nI didn't read `Lease`, `SessionToolRunner` or `WorkPoller`. The lease-loss and heartbeat details, and any retry logic inside the poller or runner, are in those files.",
+      "steps": [
+        {
+          "kind": "tool_use",
+          "id": "toolu_015SahgMgSH6hACAuZgWs3Hb",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/worker.ts"
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_015SahgMgSH6hACAuZgWs3Hb",
+          "is_error": true,
+          "text": "PreToolUse:Read hook error: Less Usage: worker.ts is a large file (628 lines, about 14,483 tokens). Use bulk-read to answer your question about it: a smaller model reads the file and returns only the answer, with exact line numbers, for a small fraction of these tokens. Use it rather than Grep plus partial reads for anything beyond finding one exact name: how something works, where something happens, or a list of things.\nbulk-read --question \"<your question about the file>\" --paths '/home/user/lds/.dev/proof/work/failopen/src/worker.ts'\nTo change the file afterwards, Read only the lines the answer points to, with offset and limit (up to 350 lines at a time)."
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_0196bFbk9dLrZjYN1ibYXkcc",
+          "name": "Bash",
+          "input": {
+            "command": "bulk-read --question \"How does the worker decide when to stop (loop/termination conditions, signals, limits, idle), and what does it do on each kind of error (retry, backoff, fail, log, abort, etc.)? Give line numbers.\" --paths '/home/user/lds/.dev/proof/work/failopen/src/worker.ts'"
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_0196bFbk9dLrZjYN1ibYXkcc",
+          "is_error": true,
+          "text": "Exit code 3\nLess Usage couldn't help this time: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps. Read the files normally instead."
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_015ZDqwH8AxFpnaqkqhDkWfd",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/worker.ts",
+            "limit": 350
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_015ZDqwH8AxFpnaqkqhDkWfd",
+          "is_error": false,
+          "text": "1\timport { AnthropicError } from '../../core/error';\n2\timport type { Anthropic } from '../../client';\n3\timport type { BetaSelfHostedWork } from '../../resources/beta/environments/work';\n4\timport { loggerFor, type Logger } from '../../internal/utils/log';\n5\timport { readEnv } from '../../internal/utils/env';\n6\timport { sleep } from '../../internal/utils/sleep';\n7\timport { backoff, isFatal4xx, jitter } from '../../internal/utils/backoff';\n8\timport { linkAbort, withDeadline } from '../../internal/utils/abort';\n9\timport { buildHeaders } from '../../internal/headers';\n10\timport { guardTracing } from '../../internal/tracing';\n11\timport type { BetaRunnableTool } from '../tools/BetaRunnableTool';\n12\timport type { BetaToolRunnerRequestOptions } from '../tools/BetaToolRunner';\n13\timport { SessionToolRunner } from '../tools/SessionToolRunner';\n14\timport { WorkPoller } from './poller';\n15\timport { copyClientForHelper } from '../helper-client';\n16\timport { checkJSON } from '../internal/check-json';\n17\timport { Lease } from '../internal/environments/lease';\n18\timport { sessionsTokenFromSecret } from '../internal/environments/sessions-token';\n19\timport { WORK_REQUEST_TIMEOUT_MS } from '../internal/environments/stop';\n20\timport { checkMaxConcurrentCalls } from '../internal/max-concurrent-calls';\n21\timport { withEnvironmentWorkSpan } from '../internal/tracing';\n22\timport type { AgentToolContext, MemoryDeleteMode, SessionMemoryStores } from '../../tools/agent-toolset/node';\n23\timport { checkMemorySyncInterval } from '../../tools/agent-toolset/sync-interval';\n24\timport type { BetaManagedAgentsSession } from '../../resources/beta/sessions/sessions';\n25\t\n26\texport { sessionsTokenFromSecret };\n27\t\n28\t/**\n29\t * Either a fixed tool array or a factory invoked once per claimed session with\n30\t * that session's {@link AgentToolContext} — use the factory form to bind\n31\t * `betaAgentToolset20260401` (or any tool that needs the workdir / session\n32\t * id) to the right session.\n33\t */\n34\texport type EnvironmentWorkerTools =\n35\t  | Array<BetaRunnableTool>\n36\t  | ((ctx: AgentToolContext) => Array<BetaRunnableTool>);\n37\t\n38\texport interface EnvironmentWorkerOptions {\n39\t  client: Anthropic;\n40\t  /**\n41\t   * The self-hosted environment to poll for work. Required by\n42\t   * {@link EnvironmentWorker.run}; not used by {@link EnvironmentWorker.handleItem}.\n43\t   */\n44\t  environmentId?: string;\n45\t  /**\n46\t   * The environment key authorizes polling, and the calls for an item whose\n47\t   * secret has no sessions token. Required by\n48\t   * {@link EnvironmentWorker.run}; {@link EnvironmentWorker.handleItem} falls\n49\t   * back to `ANTHROPIC_ENVIRONMENT_KEY` and needs a key only when the work\n50\t   * item's `secret` yields no sessions token.\n51\t   */\n52\t  environmentKey?: string;\n53\t  /**\n54\t   * Tools to expose to each claimed session. Defaults to\n55\t   * `betaAgentToolset20260401(ctx)` (the standard `agent_toolset_20260401` set\n56\t   * bound to the per-session {@link AgentToolContext}).\n57\t   *\n58\t   * A `run` that blocks the event loop synchronously also stalls the lease\n59\t   * heartbeat, and the worker can lose the lease; keep tools non-blocking (see\n60\t   * {@link BetaRunnableTool.run}).\n61\t   */\n62\t  tools?: EnvironmentWorkerTools;\n63\t  /** Base directory for the per-session {@link AgentToolContext}. Defaults to `process.cwd()`. */\n64\t  workdir?: string;\n65\t  /**\n66\t   * @deprecated No longer accepted: the file tools are always confined to\n67\t   * `workdir` plus `allowedRoots`, which is neither behavior this flag used to\n68\t   * select, so passing either value throws. Remove it; list extra directories\n69\t   * in {@link AgentToolContext.allowedRoots}. The property is removed in a\n70\t   * future release.\n71\t   */\n72\t  unrestrictedPaths?: boolean;\n73\t  /** Forwarded to the per-session {@link AgentToolContext} (`maxFileBytes`). */\n74\t  maxFileBytes?: number | null;\n75\t  /** Forwarded to {@link SessionToolRunner} (`maxIdleMs`). */\n76\t  maxIdleMs?: number;\n77\t  /**\n78\t   * Forwarded to {@link SessionToolRunner} (`maxConcurrentCalls`).\n79\t   *\n80\t   * @default 1\n81\t   */\n82\t  maxConcurrentCalls?: number | null;\n83\t  /**\n84\t   * How often (milliseconds) to sync the session's attached memory stores back\n85\t   * while it runs — checked after each dispatched tool call, plus one final\n86\t   * sync when the session ends cleanly. Defaults to\n87\t   * `DEFAULT_MEMORY_SYNC_INTERVAL_MS` (15s); the constructor throws for\n88\t   * values below `MIN_MEMORY_SYNC_INTERVAL_MS` (5s). The worker also uploads\n89\t   * when the session goes idle. Every teardown also runs\n90\t   * a push-only flush of changed files; that flush and the final sync are\n91\t   * each bounded by `MEMORY_FLUSH_TIMEOUT_MS`, and a warning is logged when\n92\t   * either bound cuts work off. `null` disables memory download and sync\n93\t   * entirely. Memory stores are only touched for work items whose `secret`\n94\t   * carries a `sessions_token`; while sync is enabled, an item without one\n95\t   * fails when its session has not terminated and has memory stores attached,\n96\t   * because those stores cannot be mounted without the token. With `null`\n97\t   * the same item runs, without memory, and nothing is logged — turning sync\n98\t   * off is the operator's explicit choice.\n99\t   */\n100\t  memorySyncIntervalMs?: number | null;\n101\t  /**\n102\t   * Whether local file deletions may delete on the server — see\n103\t   * {@link MemoryDeleteMode}. Uploads and pulls are unaffected.\n104\t   * Defaults to `\"enabled\"`.\n105\t   */\n106\t  memorySyncDeletions?: MemoryDeleteMode;\n107\t  /** Forwarded to the {@link WorkPoller}. */\n108\t  workerId?: string;\n109\t  /** External abort signal; aborting it ends the run. */\n110\t  signal?: AbortSignal;\n111\t  /**\n112\t   * Extra per-request options merged into the read of the session, the\n113\t   * work poll/ack/heartbeat/stop calls and the per-session\n114\t   * SessionToolRunner's calls. Mirrors what\n115\t   * `client.beta.messages.toolRunner` accepts: custom `headers` (e.\n…[12427 more characters]"
+        },
+        {
+          "kind": "tool_use",
+          "id": "toolu_01CmjEKN5Fk6sQz6uTpRkG86",
+          "name": "Read",
+          "input": {
+            "file_path": "/home/user/lds/.dev/proof/work/failopen/src/worker.ts",
+            "offset": 350,
+            "limit": 280
+          }
+        },
+        {
+          "kind": "tool_result",
+          "id": "toolu_01CmjEKN5Fk6sQz6uTpRkG86",
+          "is_error": false,
+          "text": "350\t    if (!sessionId) {\n351\t      throw new AnthropicError('handleItem: sessionId is required — pass it or set ANTHROPIC_SESSION_ID');\n352\t    }\n353\t    if (!environmentKey && !workSecret) {\n354\t      throw new AnthropicError(\n355\t        'handleItem: environmentKey is required when there is no work secret — pass it, construct the worker with it, or set ANTHROPIC_ENVIRONMENT_KEY',\n356\t      );\n357\t    }\n358\t\n359\t    const work: ClaimedWork = {\n360\t      id: workId,\n361\t      environment_id: environmentId,\n362\t      secret: workSecret,\n363\t      data: { type: 'session', id: sessionId },\n364\t    };\n365\t    const itemRun = new WorkItemRun({\n366\t      worker: this,\n367\t      maxConcurrentCalls: this.#maxConcurrentCalls,\n368\t      work,\n369\t      environmentKey,\n370\t      signal: opts?.signal ?? this.#signal,\n371\t    });\n372\t    await itemRun.handle();\n373\t  }\n374\t}\n375\t\n376\tinterface WorkItemRunOptions {\n377\t  worker: EnvironmentWorker;\n378\t  maxConcurrentCalls: number | null | undefined;\n379\t  work: ClaimedWork;\n380\t  environmentKey: string | undefined;\n381\t  signal: AbortSignal | undefined;\n382\t}\n383\t\n384\tconst READ_BACKOFF_START_MS = 1_000;\n385\tconst READ_BACKOFF_CAP_MS = 8_000;\n386\t\n387\ttype AgentToolset = typeof import('../../tools/agent-toolset/node');\n388\t\n389\tclass WorkItemRun {\n390\t  readonly lease: Lease;\n391\t  readonly #options: WorkItemRunOptions;\n392\t  readonly #sessionId: string | undefined;\n393\t  readonly #hasSessionsToken: boolean;\n394\t  /** Scoped to the item's credential. */\n395\t  readonly #client: Anthropic;\n396\t  readonly #logger: Logger;\n397\t  readonly #logFields: Record<string, unknown>;\n398\t\n399\t  constructor(options: WorkItemRunOptions) {\n400\t    const { worker, work, environmentKey } = options;\n401\t    const sessionsToken = sessionsTokenFromSecret(work.secret);\n402\t    const itemCredential = sessionsToken ?? environmentKey;\n403\t    if (itemCredential === undefined) {\n404\t      throw new AnthropicError(\n405\t        'the work secret carries no sessions token and no environment key is set — provide a work ' +\n406\t          'secret whose payload carries a sessions token, or provide the environment key',\n407\t      );\n408\t    }\n409\t    this.#logger = loggerFor(worker.client);\n410\t    if (work.secret && sessionsToken === null) {\n411\t      this.#logger.warn(\n412\t        'work item carried a secret payload but no sessions token could be extracted; ' +\n413\t          'falling back to the environment key',\n414\t        { work_id: work.id },\n415\t      );\n416\t    }\n417\t\n418\t    this.#options = options;\n419\t    // The queue can have items of types that the generated type does not model.\n420\t    this.#sessionId = work.data.type === 'session' ? work.data.id : undefined;\n421\t    this.#hasSessionsToken = sessionsToken !== null;\n422\t    const scoped = copyClientForHelper(worker.client, {\n423\t      authToken: itemCredential,\n424\t      helper: 'environments-worker',\n425\t    });\n426\t    // Skill and memory requests take no request options.\n427\t    this.#client = scoped.withOptions({\n428\t      defaultHeaders: buildHeaders([scoped._options.defaultHeaders, worker.requestOptions?.headers]),\n429\t    });\n430\t    this.#logFields = { session_id: this.#sessionId, work_id: work.id };\n431\t    this.lease = new Lease(this.#client, work, worker.requestOptions);\n432\t  }\n433\t\n434\t  async handle(): Promise<void> {\n435\t    await this.lease.holdDuring((stopSignal) => this.#serveSession(stopSignal), this.#options.signal);\n436\t  }\n437\t\n438\t  async #serveSession(stopSignal: AbortSignal): Promise<void> {\n439\t    const { worker } = this.#options;\n440\t    const sessionId = this.#sessionId;\n441\t    if (sessionId === undefined) {\n442\t      this.#logger.info('skipping a work item that is not for a session', this.#logFields);\n443\t      return;\n444\t    }\n445\t\n446\t    // Imported here to keep Node builtins out of the static imports of the SDK core.\n447\t    const toolset = await import('../../tools/agent-toolset/node');\n448\t    let cleanupSkills: () => Promise<void> = async () => {};\n449\t    let memory: SessionMemoryStores | undefined;\n450\t    let cleanEnd = false;\n451\t    try {\n452\t      const session = await this.#readSession(sessionId, stopSignal);\n453\t      if (session.status === 'terminated') {\n454\t        this.#logger.info('skipping the work item of a terminated session', this.#logFields);\n455\t        return;\n456\t      }\n457\t\n458\t      const ctx: AgentToolContext = {\n459\t        workdir: worker.workdir,\n460\t        client: this.#client,\n461\t        session,\n462\t        ...(worker.maxFileBytes !== undefined ? { maxFileBytes: worker.maxFileBytes } : {}),\n463\t      };\n464\t      memory = this.#memoryStoresFor(session, toolset);\n465\t      if (memory) {\n466\t        await memory.download(session, stopSignal);\n467\t        ctx.allowedRoots = memory.roots;\n468\t        ctx.readOnlyRoots = memory.readOnlyRoots;\n469\t      }\n470\t      try {\n471\t        cleanupSkills = await toolset.setupSkills(ctx, stopSignal);\n472\t      } catch (e) {\n473\t        // In a bundle for browsers the toolset is a stub, and custom tools still run.\n474\t        this.#logger.warn('skill setup failed', { ...this.#logFields, error: String(e) });\n475\t      }\n476\t      if (stopSignal.aborted) return;\n477\t\n478\t      const tools = worker.tools ?? toolset.betaAgentToolset20260401;\n479\t      const itemTools = typeof tools === 'function' ? tools(ctx) : tools;\n480\t      await this.#runTools(sessionId, itemTools, memory, toolset, stopSignal);\n481\t      cleanEnd = !stopSignal.aborted;\n482\t    } catch (e) {\n483\t      if (!stopSignal.aborted) throw e;\n484\t      this.#logger.info('work item interrupted', { ...this.#logFields, error: String(e) });\n485\t    } finally {\n486\t      await cleanupSkills();\n487\t      if (memory) await this.#saveAndRemoveMemory(memory, cleanEnd, toolset);\n488\t    }\n489\t  }\n490\t\n491\t  async #readSession(sessionId: string, signal: AbortSignal): Promise<BetaManagedAgentsSession> {\n492\t    // A failed read would stop the item, so retry while the lea\n…[5481 more characters]"
+        }
+      ],
+      "stderr_tail": "",
+      "relay_log": [
+        {
+          "ts": "2026-12-04T03:40:56.729Z",
+          "event": "delegate",
+          "request_id": "f1552110-da72-41d2-8147-94a5018a4e15",
+          "provider": "anthropic",
+          "prompt_version": "2026-12-04.1",
+          "key_id": "phase0",
+          "user_id": null,
+          "bytes_in": 28432,
+          "mode": "bulk-read",
+          "files_count": 1,
+          "status": 504,
+          "error_code": "timeout",
+          "attempts": 1,
+          "provider_cost_cents": 0.15964,
+          "cost_cents": 0,
+          "estimated_cost": true,
+          "duration_ms": 3008,
+          "provider_ms": 3001
+        }
+      ],
+      "status_after": "Paused for a few minutes, so files are read normally.\nReason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\nRun `lessusage resume` to end the pause now."
+    },
+    "session_relay_log": [
+      {
+        "ts": "2026-12-04T03:40:56.729Z",
+        "event": "delegate",
+        "request_id": "f1552110-da72-41d2-8147-94a5018a4e15",
+        "provider": "anthropic",
+        "prompt_version": "2026-12-04.1",
+        "key_id": "phase0",
+        "user_id": null,
+        "bytes_in": 28432,
+        "mode": "bulk-read",
+        "files_count": 1,
+        "status": 504,
+        "error_code": "timeout",
+        "attempts": 1,
+        "provider_cost_cents": 0.15964,
+        "cost_cents": 0,
+        "estimated_cost": true,
+        "duration_ms": 3008,
+        "provider_ms": 3001
+      }
+    ],
+    "status_after_session": "Paused for a few minutes, so files are read normally.\nReason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\nRun `lessusage resume` to end the pause now.",
+    "manual_timeout": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps. Read the files normally instead.\n",
+      "seconds": 3.07
+    },
+    "manual_timeout_relay_log": [
+      {
+        "ts": "2026-12-04T03:41:11.504Z",
+        "event": "delegate",
+        "request_id": "08546913-b24c-4498-bbf4-e0a6547125a8",
+        "provider": "anthropic",
+        "prompt_version": "2026-12-04.1",
+        "key_id": "phase0",
+        "user_id": null,
+        "bytes_in": 140554,
+        "mode": "bulk-read",
+        "files_count": 1,
+        "status": 504,
+        "error_code": "timeout",
+        "attempts": 1,
+        "provider_cost_cents": 0.74819,
+        "cost_cents": 0,
+        "estimated_cost": true,
+        "duration_ms": 3003,
+        "provider_ms": 2997
+      }
+    ],
+    "status_after_manual": "Paused for a few minutes, so files are read normally.\nReason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\nRun `lessusage resume` to end the pause now.",
+    "hook_while_paused": "{\"systemMessage\":\"Less Usage is stepping aside for a few minutes, so files are being read normally. Reason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.\"}",
+    "hook_while_paused_again": "",
+    "wrong_key": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: Your Less Usage key wasn't recognised. (Your key is the private code that connects your coding tool to your Less Usage account.) You can create a new one in your Less Usage account. Until then, your coding tool works as usual, without the savings. Read the files normally instead.\n",
+      "seconds": 0.06
+    },
+    "unreachable": {
+      "code": 3,
+      "stdout": "",
+      "stderr": "Less Usage couldn't help this time: Couldn't connect to the Less Usage service. Check this computer's internet connection. Read the files normally instead.\n",
+      "seconds": 0.05
+    },
+    "status_after_unreachable": "Paused for a few minutes, so files are read normally.\nReason: Couldn't connect to the Less Usage service. Check this computer's internet connection.\nRun `lessusage resume` to end the pause now.",
+    "recovery": {
+      "code": 0,
+      "stdout": "- Not in the provided files: `client.ts` contains no `export default` statement. Its classes are named exports: `BaseAnthropic` (src/client.ts:951) and `Anthropic` (src/client.ts:2319).\n",
+      "stderr": "Less Usage: read 1 file (3,130 lines) for you. About 72,149 tokens stayed out of your context (estimated). Cost: $0.0093.\n",
+      "seconds": 1.74
+    },
+    "status_after_recovery": "Active: files over 350 lines are read through Less Usage (http://127.0.0.1:33283).",
+    "hook_after_recovery": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Less Usage: schemas.ts is a large file (5,226 lines, about 93,222 tokens). Use bulk-read to answer your question about it: a smaller model reads the file and returns only the answer, with exact line numbers, for a small fraction of these tokens. Use it rather than Grep plus partial reads for anything beyond finding one exact name: how something works, where something happens, or a list of things.\\nbulk-read --question \\\"<your question about the file>\\\" --paths '/home/user/lds/node_modules/zod/src/v4/core/schemas.ts'\\nTo change the file afterwards, Read only the lines the answer points to, with offset and limit (up to 350 lines at a time).\"}}"
+  },
+  "codeWrite": null,
+  "spend": {
+    "sessions_usd": 0.1764744
+  },
+  "install": "\n1/3  Copying Less Usage to /home/user/lds/.dev/proof/home/.lessusage\n     Done.\n\n2/3  Adding the commands to /home/user/lds/.dev/proof/home/.local/bin\n     bulk-read, code-write and lessusage are installed.\n\n3/3  Connecting to Claude Code\n     The Less Usage plugin is installed. It takes effect in new Claude Code sessions.\n\nLast step: run `lessusage setup` and paste your access key from your Less Usage dashboard.\n\nAll set. Run `lessusage doctor` at any time to check everything is working.\n",
+  "doctor": "Less Usage 0.1.0: checking this computer\n\n  [ok]   bash 5.2.21(1)-release\n  [ok]   curl 8.5.0\n  [ok]   jq-1.7\n  [ok]   Access key found in /home/user/lds/.dev/proof/home/.config/lessusage/config\n  [ok]   Less Usage service reachable at http://127.0.0.1:33283\n  [info] Files over 350 lines are sent through Less Usage.\n\nEverything looks good.\n",
+  "plugin_list": "Installed plugins:\n\n  ❯ lessusage@lessusage\n    Version: 0.1.0\n    Read from: /home/user/lds/.dev/proof/home/.lessusage/marketplace/plugin\n    Scope: user\n    Status: ✔ enabled\n\nBuilt-in plugins:\n\n  ❯ cc-plugin-agents-md@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-plugin-authoring@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-privacy@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-telemetry@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-verbs@builtin\n    Status: ✔ enabled\n\n",
+  "relay_log": [
+    "Less Usage dev server on http://localhost:33283",
+    "  /v1/delegate -> delegate",
+    "  /v1/health -> health",
+    "GET /v1/health 200 5ms",
+    "{\"ts\":\"2026-12-04T03:39:48.101Z\",\"event\":\"delegate\",\"request_id\":\"4bef55a1-de8d-4ef5-9ef7-28eb9c50d7b8\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-04.1\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":338780,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"input_units\":179046,\"output_units\":661,\"thinking_units\":488,\"truncated\":false,\"chunks\":3,\"attempts\":4,\"provider_cost_cents\":1.93281,\"cost_cents\":2.416013,\"duration_ms\":6688,\"provider_ms\":6671}",
+    "POST /v1/delegate 200 6691ms",
+    "{\"ts\":\"2026-12-04T03:40:34.121Z\",\"event\":\"delegate\",\"request_id\":\"143807f9-c427-49f0-9d78-f2d824962d24\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-04.1\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":338761,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"input_units\":179025,\"output_units\":1265,\"thinking_units\":0,\"truncated\":false,\"chunks\":3,\"attempts\":4,\"provider_cost_cents\":1.98472,\"cost_cents\":2.4809,\"duration_ms\":6610,\"provider_ms\":6601}",
+    "POST /v1/delegate 200 6611ms",
+    "{\"ts\":\"2026-12-04T03:41:11.972Z\",\"event\":\"delegate\",\"request_id\":\"775e5c09-56b7-4bb5-9737-cfb65fb56a65\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-04.1\",\"status\":401,\"error_code\":\"unauthorized\",\"duration_ms\":0,\"provider_ms\":0}",
+    "POST /v1/delegate 401 1ms",
+    "{\"ts\":\"2026-12-04T03:41:13.777Z\",\"event\":\"delegate\",\"request_id\":\"42ada974-a9ef-4c71-8e18-55edaff27566\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-04.1\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":140454,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":200,\"model\":\"claude-haiku-5-5\",\"input_units\":72224,\"output_units\":75,\"thinking_units\":201,\"truncated\":false,\"attempts\":1,\"provider_cost_cents\":0.74157,\"cost_cents\":0.926963,\"duration_ms\":1666,\"provider_ms\":1660}",
+    "POST /v1/delegate 200 1667ms"
+  ],
+  "slow_relay_log": [
+    "Less Usage dev server on http://localhost:41881",
+    "  /v1/delegate -> delegate",
+    "  /v1/health -> health",
+    "{\"ts\":\"2026-12-04T03:40:56.729Z\",\"event\":\"delegate\",\"request_id\":\"f1552110-da72-41d2-8147-94a5018a4e15\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-04.1\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":28432,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":504,\"error_code\":\"timeout\",\"attempts\":1,\"provider_cost_cents\":0.15964,\"cost_cents\":0,\"estimated_cost\":true,\"duration_ms\":3008,\"provider_ms\":3001}",
+    "POST /v1/delegate 504 3013ms",
+    "{\"ts\":\"2026-12-04T03:41:11.504Z\",\"event\":\"delegate\",\"request_id\":\"08546913-b24c-4498-bbf4-e0a6547125a8\",\"provider\":\"anthropic\",\"prompt_version\":\"2026-12-04.1\",\"key_id\":\"phase0\",\"user_id\":null,\"bytes_in\":140554,\"mode\":\"bulk-read\",\"files_count\":1,\"status\":504,\"error_code\":\"timeout\",\"attempts\":1,\"provider_cost_cents\":0.74819,\"cost_cents\":0,\"estimated_cost\":true,\"duration_ms\":3003,\"provider_ms\":2997}",
+    "POST /v1/delegate 504 3004ms"
+  ]
+}
