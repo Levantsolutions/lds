@@ -2,8 +2,11 @@
 #
 # Claude Code PreToolUse hook for Read. Blocks a whole-file read of a large text
 # file and tells the agent to use bulk-read instead. Targeted reads (a limit at or
-# under the threshold), images, PDFs and notebooks are never blocked. Any problem
-# in this script lets the read through.
+# under the threshold), images, PDFs and notebooks are never blocked. A whole-file
+# read of a file over 256 KB is let through too: Claude Code refuses it itself and
+# points the agent at searching, which is cheapest for a narrow question; a large
+# portion of such a file is still blocked. Any problem in this script lets the
+# read through.
 #
 # Copyright (c) 2026 Levant Digital Solutions Inc. (placeholder operating name). All rights reserved.
 
@@ -14,11 +17,11 @@ LU_HOME="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || exi
 . "$LU_HOME/lib/hook.sh" 2>/dev/null || exit 0
 
 main() {
-  local input file limit cwd abs
+  local input file limit offset cwd abs
   command -v jq >/dev/null 2>&1 || return 0
   input="$(cat)"
-  IFS="$LU_SEP" read -r file limit cwd <<EOF
-$(printf '%s' "$input" | jq -r --arg s "$LU_SEP" '[(.tool_input.file_path // ""), (.tool_input.limit // "" | tostring), (.cwd // "")] | join($s)' 2>/dev/null)
+  IFS="$LU_SEP" read -r file limit offset cwd <<EOF
+$(printf '%s' "$input" | jq -r --arg s "$LU_SEP" '[(.tool_input.file_path // ""), (.tool_input.limit // "" | tostring), (.tool_input.offset // "" | tostring), (.cwd // "")] | join($s)' 2>/dev/null)
 EOF
   [ -n "$file" ] || return 0
 
@@ -27,6 +30,9 @@ EOF
 
   abs="$(lu_abs_path "$file" "${cwd:-$PWD}")"
   lu_hook_large_file "$abs" || return 0
+  # Claude Code won't open a file this size whole; its own refusal sends the agent
+  # to Grep or to portions, and a large portion is blocked below.
+  if [ -z "$limit" ] && [ -z "$offset" ] && [ "$LU_HOOK_BYTES" -gt "$LU_WHOLE_READ_LIMIT_BYTES" ]; then return 0; fi
   if ! lu_hook_may_block "$abs"; then
     [ -n "$LU_HOOK_NOTICE" ] && lu_hook_notice "$LU_HOOK_NOTICE"
     return 0

@@ -5,6 +5,8 @@
 //   docs/proof-data/run2/  second run (copied from .dev/proof after phase0-proof.mjs)
 //   docs/proof-data/verify/ split-read accuracy check after the second run
 //                           (PROOF_PARTS=sweep PROOF_SWEEP_TIERS=XL,XL,XL,XL,L,XXL)
+//   docs/proof-data/check256/ Claude sessions on the 10,790-line file after the 256 KB change
+//                           (PROOF_PARTS=sessions PROOF_SESSION_TIERS=XL PROOF_REPEATS=3)
 // Findings that need judgment are in docs/proof-data/run2/findings.md, written
 // after reading the results, and included as they are.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -125,6 +127,17 @@ for (const v of verifyRuns) spend.push({ label: `Split-read check, ${v.short}`, 
 const DIAGNOSIS_USD = 0.0368;
 if (verifyRuns.length) spend.push({ label: "Split-read check, six direct calls to find the cause", sessions: 0, relay: DIAGNOSIS_USD });
 
+// Claude sessions on the 10,790-line file after the hook stopped blocking whole-file reads over 256 KB.
+const CHECK256 = "docs/proof-data/check256/results.json";
+const c256 = existsSync(CHECK256) ? JSON.parse(readFileSync(CHECK256, "utf8")) : null;
+if (c256) {
+  for (const x of c256.sessions) {
+    if (x.with) x.with.tools ??= toolSummary(x.with.steps);
+    if (x.without) x.without.tools ??= toolSummary(x.without.steps);
+  }
+  spend.push({ label: "256 KB change: Claude sessions on the 10,790-line file", sessions: c256.spend?.sessions_usd ?? 0, relay: relayProviderUsd(c256.relay_log) });
+}
+
 const findingsFile = join(RUN2, "findings.md");
 const findings = existsSync(findingsFile) ? readFileSync(findingsFile, "utf8").trim() : null;
 
@@ -220,6 +233,11 @@ const verifyMedium = verifyRuns.find((v) => /medium/.test(v.file));
 if (verifyMedium) {
   const xlReads = verifyMedium.r.sweep.filter((x) => x.tier === "XL");
   p(`| 10,790-line file: Less Usage's answer gives line 6516, after the accuracy fix (section 7) | – | **${score(xlReads.map((x) => x.answer))}** (split into parts) |`);
+}
+if (c256) {
+  const c = tierStats(c256, "XL");
+  p(`| 10,790-line file: session total with vs without, after the 256 KB change (section 8) | – | **${usd(c.with)} vs ${usd(c.without)} (${ratio(c.with, c.without)})**; ${runsNote(c)} |`);
+  p(`| 10,790-line file: Claude's final answer gives line 6516, after both changes (section 8), with / without | – | **${score(finals(c.withRuns))}** / ${score(finals(c.withoutRuns))} |`);
 }
 p(`| 3,130-line file: Claude used bulk-read after the block | ${m1.bulkRead} of ${m1.withRuns.length} | **${m2.bulkRead} of ${m2.withRuns.length}** |`);
 p(`| 5,226-line file: Claude used bulk-read | ${l1.bulkRead} of ${l1.withRuns.length} | **${l2.bulkRead} of ${l2.withRuns.length}** (Claude never tried to Read the file, so nothing was blocked) |`);
@@ -453,8 +471,36 @@ if (verifyRuns.length) {
   }
 }
 
-// 8. Findings, written after reading the results above.
-p(`## 8. What this shows`, "");
+// 8. Claude sessions after the 256 KB change.
+if (c256) {
+  const c = tierStats(c256, "XL");
+  p(`## 8. Files over 256 KB: Claude Code's own refusal instead of a block`, "");
+  p(
+    `The change: for a file over 256 KB, the hook no longer blocks a whole-file Read. Claude Code refuses to open such a file whole and tells Claude to search or read portions; a read of more than 350 lines is still blocked with the bulk-read advice. Then the same task as section 1, on the 10,790-line file (${n(Math.round(sweep(r, "XL").bytes / 1024))} KB), with Less Usage and without, ${c.runs.length} times each (${c256.date}).`,
+    "",
+  );
+  p(`| Run | With Less Usage: tools Claude used | bulk-read | Session total | Answer gives line 6516 | Without: tools Claude used | Session total | Answer gives line 6516 |`);
+  p(`|---:|---|:---:|---:|:---:|---|---:|:---:|`);
+  for (const x of c.runs) {
+    const w = x.with;
+    const wo = x.without;
+    p(`| ${x.repeat} | ${toolsLine(w.tools)} | ${w.tools.used_bulk_read ? "yes" : "no"} | ${usd(totalWith(w))} | ${right(w.final_text) ? "yes" : "**no**"} | ${toolsLine(wo.tools)} | ${usd(totalWithout(wo))} | ${right(wo.final_text) ? "yes" : "**no**"} |`);
+  }
+  p(`| **Average** | | ${c.bulkRead} of ${c.withRuns.length} | **${usd(c.with)}** | ${score(finals(c.withRuns))} | | **${usd(c.without)}** | ${score(finals(c.withoutRuns))} |`, "");
+  p(`With Less Usage the session cost **${ratio(c.with, c.without)}** the cost without (second run, with the block: ${ratio(xl2.with, xlBase.value)}; first run: ${ratio(xl1.with, xl1.without)}). "Session total" with Less Usage includes Less Usage's own charge.`, "");
+  const blocks = c.withRuns.flatMap((w) => w.steps.filter((x) => x.kind === "tool_result" && /Less Usage:/.test(x.text ?? "")));
+  const refusal = c.withRuns.flatMap((w) => w.steps.filter((x) => x.kind === "tool_result" && x.is_error && !/Less Usage:/.test(x.text ?? "") && /256|exceeds|too large/i.test(x.text ?? "")))[0];
+  p(`Less Usage blocks seen in these sessions: ${blocks.length}.`, "");
+  if (refusal) p(`What Claude Code itself said when Claude asked for the whole file:`, "", fence(refusal.text.trim()), "");
+  for (const x of c.runs) {
+    p(`<details><summary>Final answers, run ${x.repeat}</summary>`, "");
+    p(`With Less Usage:`, "", fence(x.with.final_text ?? "(none)"), "", `Without:`, "", fence(x.without.final_text ?? "(none)"), "");
+    p(`</details>`, "");
+  }
+}
+
+// 9. Findings, written after reading the results above.
+p(`## 9. What this shows`, "");
 p(findings ?? "_Findings not written yet: add docs/proof-data/run2/findings.md after reading the results._", "");
 
 p(`## Spend`, "");

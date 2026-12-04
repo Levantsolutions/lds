@@ -56,12 +56,11 @@ stop_mock_relay() {
 }
 
 # Hook inputs, shaped like Claude Code's PreToolUse payloads.
-read_input() { # FILE_PATH [LIMIT]
-  if [ -n "${2:-}" ]; then
-    jq -cn --arg p "$1" --arg c "$PWD" --argjson l "$2" '{hook_event_name: "PreToolUse", tool_name: "Read", tool_input: {file_path: $p, limit: $l}, cwd: $c}'
-  else
-    jq -cn --arg p "$1" --arg c "$PWD" '{hook_event_name: "PreToolUse", tool_name: "Read", tool_input: {file_path: $p}, cwd: $c}'
-  fi
+read_input() { # FILE_PATH [LIMIT] [OFFSET] (an empty LIMIT or OFFSET is left out)
+  jq -cn --arg p "$1" --arg c "$PWD" --arg l "${2:-}" --arg o "${3:-}" \
+    '{hook_event_name: "PreToolUse", tool_name: "Read", tool_input: ({file_path: $p}
+      + (if $l == "" then {} else {limit: ($l | tonumber)} end)
+      + (if $o == "" then {} else {offset: ($o | tonumber)} end)), cwd: $c}'
 }
 
 bash_input() { # COMMAND

@@ -43,14 +43,34 @@ bash_hook() { bash_input "$1" | "$HOOKS/check-bash-read"; }
   [[ $reason == *"about $expected tokens"* ]]
 }
 
-@test "Read: a file too large for Claude Code to open whole (over 256 KB) gets Grep-or-bulk-read advice" {
+@test "Read: over 256 KB, a whole-file read is left to Claude Code, which refuses it itself" {
   head -c 300000 /dev/zero | tr '\0' 'x' | fold -w 100 >"$WORK/src/huge.ts"
   run read_hook "$WORK/src/huge.ts"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "Read: over 256 KB, a large portion is blocked with Grep-or-bulk-read advice; a small one is allowed" {
+  head -c 300000 /dev/zero | tr '\0' 'x' | fold -w 100 >"$WORK/src/huge.ts"
+  # limit 2000; limit 2000 from line 100; and offset alone (Claude Code then reads 2,000 lines).
+  for case in "2000|" "2000|100" "|100"; do
+    run read_hook "$WORK/src/huge.ts" "${case%|*}" "${case#*|}"
+    [ "$(printf '%s' "$output" | decision)" = deny ]
+    reason="$(printf '%s' "$output" | jq -r .hookSpecificOutput.permissionDecisionReason)"
+    [[ $reason == *"very large file"* ]]
+    [[ $reason == *"Grep is cheapest"* ]]
+    [[ $reason == *"bulk-read --question"* ]]
+  done
+  run read_hook "$WORK/src/huge.ts" 300 1000
+  [ -z "$output" ]
+}
+
+@test "Read: at or under 256 KB, a whole-file read is still blocked" {
+  head -c 250000 /dev/zero | tr '\0' 'x' | fold -w 100 >"$WORK/src/under.ts"
+  run read_hook "$WORK/src/under.ts"
   [ "$(printf '%s' "$output" | decision)" = deny ]
   reason="$(printf '%s' "$output" | jq -r .hookSpecificOutput.permissionDecisionReason)"
-  [[ $reason == *"very large file"* ]]
-  [[ $reason == *"Grep is cheapest"* ]]
-  [[ $reason == *"bulk-read --question"* ]]
+  [[ $reason == *"Use bulk-read to answer your question"* ]]
 }
 
 @test "Read: the block never says allow (the user's permission rules still apply)" {
