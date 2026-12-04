@@ -16,6 +16,8 @@ What changed between the runs: large reads are split into parts under Haiku 5.5'
 | 10,790-line file: Less Usage's answer gives line 6516, where the stream event types are defined | 2 of 2 (one read) | **1 of 4** (split into parts) |
 | 10,790-line file: Claude's final answer gives line 6516, with Less Usage / without | 1 of 1 / 1 of 1 | **2 of 4** / 3 of 3 |
 | 10,790-line file: Less Usage's answer gives line 6516, after the accuracy fix (section 7) | – | **4 of 4** (split into parts) |
+| 10,790-line file: session total with vs without, after the 256 KB change (section 8) | – | **$0.0536 vs $0.0327 (1.64×)**; average of 3 runs with, 3 runs without |
+| 10,790-line file: Claude's final answer gives line 6516, after both changes (section 8), with / without | – | **3 of 3** / 3 of 3 |
 | 3,130-line file: Claude used bulk-read after the block | 0 of 1 | **3 of 3** |
 | 5,226-line file: Claude used bulk-read | 0 of 1 | **0 of 3** (Claude never tried to Read the file, so nothing was blocked) |
 | 3,130-line file: session total with vs without | $0.0421 vs $0.0917 | $0.0379 vs $0.0885 (average of 3 runs with, 3 runs without) |
@@ -817,15 +819,115 @@ Related: the HTTP server itself is created in `_createServer` via `resolveHttpSe
 
 </details>
 
+## 8. Files over 256 KB: Claude Code's own refusal instead of a block
+
+The change: for a file over 256 KB, the hook no longer blocks a whole-file Read. Claude Code refuses to open such a file whole and tells Claude to search or read portions; a read of more than 350 lines is still blocked with the bulk-read advice. Then the same task as section 1, on the 10,790-line file (319 KB), with Less Usage and without, 3 times each (2026-12-04T09:36:36.639Z).
+
+| Run | With Less Usage: tools Claude used | bulk-read | Session total | Answer gives line 6516 | Without: tools Claude used | Session total | Answer gives line 6516 |
+|---:|---|:---:|---:|:---:|---|---:|:---:|
+| 1 | Read → Grep → Read | no | $0.0349 | yes | Glob → Read → Grep → Read → Read | $0.0389 | yes |
+| 2 | Glob → Read → Skill → bulk-read | yes | $0.0618 | yes | Glob → Read → Grep → Read → Read | $0.0273 | yes |
+| 3 | Glob → Read → Skill → bulk-read | yes | $0.0642 | yes | Glob → Read → Grep | $0.0317 | yes |
+| **Average** | | 2 of 3 | **$0.0536** | 3 of 3 | | **$0.0327** | 3 of 3 |
+
+With Less Usage the session cost **1.64×** the cost without (second run, with the block: 1.76×; first run: 4.60×). "Session total" with Less Usage includes Less Usage's own charge.
+
+Less Usage blocks seen in these sessions: 0.
+
+What Claude Code itself said when Claude asked for the whole file:
+
+```
+File content (319.4KB) exceeds maximum allowed size (256KB). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file. To read it anyway, up to what still fits in your context, call Read again with allow_large: true — only if you genuinely need all of it or the user asked for the whole file.
+```
+
+<details><summary>Final answers, run 1</summary>
+
+With Less Usage:
+
+```
+- **Parameters:** The streaming call accepts no parameters that the non-streaming one lacks. Both extend the same `MessageCreateParamsBase`. The only difference is `stream`. `MessageCreateParamsStreaming` (`src/messages.ts:9912`) requires `stream: true`. `MessageCreateParamsNonStreaming` (`src/messages.ts:9898`) has `stream?: false`. That flag also changes the return type. The streaming overload (line 126) returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`. The non-streaming overload (line 125) returns `APIPromise<BetaMessage>`.
+- **Stream event types:** `BetaRawMessageStreamEvent` is defined in this file at `src/messages.ts:6516`. It is re-exported at line 10569.
+
+I didn't read the file in full, because it is 319 KB. I used grep and read only the relevant lines.
+```
+
+Without:
+
+```
+- **Parameters:** Streaming accepts no extra parameters. Both overloads share `MessageCreateParamsBase`. The only difference is `stream`: it's required as `true` in `MessageCreateParamsStreaming` (`src/messages.ts:9923`). In `MessageCreateParamsNonStreaming` it's optional and typed `false` (`src/messages.ts:9909`).
+- **Return type:** With `stream: true`, `create` returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (`src/messages.ts:126-129`). Without it, `create` returns `APIPromise<BetaMessage>` (`src/messages.ts:125`).
+- **Stream event types:** `BetaRawMessageStreamEvent` is defined in the same file at `src/messages.ts:6516`. It's a union of these six events:
+  - message start
+  - message delta
+  - message stop
+  - content block start
+  - content block delta
+  - content block stop
+```
+
+</details>
+
+<details><summary>Final answers, run 2</summary>
+
+With Less Usage:
+
+```
+- **Extra parameters:** none. `MessageCreateParamsStreaming` (`src/messages.ts:9912-9924`) and `MessageCreateParamsNonStreaming` (`src/messages.ts:9898-9910`) both extend `MessageCreateParamsBase` (9485-9891) and add nothing. The only difference is `stream: true` (line 9923) versus `stream?: false` (line 9909).
+- **Return type:** the streaming overload of `create` returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (`src/messages.ts:126-129`). The non-streaming overload returns `APIPromise<BetaMessage>` (line 125). `Stream` is imported from `core/streaming` (line 5).
+- **Stream event types:** they are defined in `src/messages.ts`. `BetaRawMessageStreamEvent` (6516-6522) is a union of six event types, `BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent` and `BetaRawContentBlockStopEvent`. These are defined at lines 6382-6516, and the union is re-exported at line 10569.
+
+I did not find a non-beta `RawMessageStreamEvent` in the file. The summarizer also couldn't confirm that `BetaRawMessageStreamEvent` is defined in this file rather than imported, so line 6516 is worth a quick check.
+```
+
+Without:
+
+```
+- **Parameters:** None beyond `stream`. Both `MessageCreateParamsNonStreaming` (`src/messages.ts:9898`) and `MessageCreateParamsStreaming` (`:9912`) extend the same `MessageCreateParamsBase`. The only difference is `stream`. It is optional and `false` in the non-streaming type (`stream?: false`). It is required and `true` in the streaming type (`stream: true`).
+- **Return type:** The `stream` flag selects the overload. Streaming returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (`:126-129`). Non-streaming returns `APIPromise<BetaMessage>` (`:125`).
+- **Stream event types:** `BetaRawMessageStreamEvent` is a union type defined in this file at `src/messages.ts:6516`. It combines `BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent` and others. I read only the first three members of the union.
+- **Related helper:** `BetaMessageStreamParams` (`:572`) is just `MessageCreateParamsBase`. It is used by the `stream()` helper at `:234`.
+```
+
+</details>
+
+<details><summary>Final answers, run 3</summary>
+
+With Less Usage:
+
+```
+- **No extra parameters.** The streaming call accepts nothing the non-streaming one doesn't. Both `MessageCreateParamsStreaming` (`src/messages.ts:9912-9924`) and `MessageCreateParamsNonStreaming` (`9898-9910`) extend `MessageCreateParamsBase` (`9485-9891`), which holds every request parameter.
+- **The only difference is `stream`.** It is `stream: true` (line 9923) on the streaming type and `stream?: false` (line 9909) on the non-streaming type.
+- **Return types differ.** The `create` overloads (`125-133`) return `APIPromise<Stream<BetaRawMessageStreamEvent>>` when streaming and `APIPromise<BetaMessage>` otherwise.
+- **Stream event types** are defined in the same file:
+  - `BetaRawMessageStreamEvent` is the union of the six event types, at `6516-6522`.
+  - The six events are `BetaRawMessageStartEvent` (`6506`), `BetaRawMessageDeltaEvent` (`6430`), `BetaRawMessageStopEvent` (`6512`), `BetaRawContentBlockStartEvent` (`6398`), `BetaRawContentBlockDeltaEvent` (`6390`) and `BetaRawContentBlockStopEvent` (`6424`).
+  - The union is re-exported at line `10569`.
+
+I didn't read the file myself. These line numbers come from a summarizer (`bulk-read`) because the file is too large to open whole.
+```
+
+Without:
+
+```
+- **Parameters:** Both variants extend `MessageCreateParamsBase`, so the streaming call accepts no extra parameters. They differ only in the `stream` discriminator. `MessageCreateParamsStreaming` requires `stream: true` (`src/messages.ts:9912-9923`). `MessageCreateParamsNonStreaming` has `stream?: false` (`src/messages.ts:9898-9909`).
+- **Return type:** The `stream` value selects the return type. `true` returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`. `false` or omitted returns `APIPromise<BetaMessage>` (overloads at `src/messages.ts:125-133`).
+- **Non-streaming timeout:** Only non-streaming calls get the computed timeout, based on `max_tokens` and `MODEL_NONSTREAMING_TOKENS` (`src/messages.ts:162-164`).
+- **Stream event types:** `BetaRawMessageStreamEvent` is defined at `src/messages.ts:6516` and re-exported at line 10569. The `Stream` class is imported from `core/streaming` (line 5). `BetaMessageStream`, used by `.stream()`, comes from `lib/BetaMessageStream` (line 21).
+```
+
+</details>
+
 ## 9. What this shows
 
 1. **Large reads now cost what they should, and finish well inside the time limit.** Split into parts under Haiku 5.5's 100,000-token price step, Less Usage's charge for the 10,790-line file fell from $0.115 to $0.024, and for the 38,907-line file from $0.472 to $0.098. The 38,907-line file now answers in 8.8 s (was 27.5 s). Every size answered within the 25 s deadline, the slowest in 11.1 s.
 2. **3,130-line file: Claude called bulk-read in 3 of 3 runs** after the block (0 of 1 before the rewording). With Less Usage the session cost 57% less on average ($0.038 against $0.089).
 3. **5,226-line file: Less Usage was never involved.** In all six runs, with and without Less Usage, Claude's first move was to search the file (Grep), never to read it, so the hook had nothing to block, and the two cost about the same ($0.046 against $0.048). This is a limit of the approach, not of the wording: the hook can only step in when the agent tries to read a large file. When the agent searches instead, nothing is lost and nothing is saved, and none of it shows on a Less Usage dashboard.
-4. **10,790-line file: not reversed.** With Less Usage the session cost 1.76× the cost without: $0.050 on average over 4 runs, against $0.028 over 3 runs (was 4.6×).
-   - **What Claude did:** despite the new advice that searching is cheapest for one name, Claude chose bulk-read in 3 of the 4 runs. In the one run where it searched instead, the session cost $0.026.
-   - **Why it can't be reversed as built:** Claude Code refuses to open a file over 256 KB whole, so without Less Usage Claude answers this narrow question by searching. Reading 179,000 tokens costs about $0.02 even at the cheapest rate, plus the agent's own turns, so on a narrow question it can't beat a search.
-   - **Proposed change (not made):** for files over 256 KB, let the whole-file Read through; Claude Code refuses it itself and tells Claude to search or read in portions. Keep blocking large portion reads (over 350 lines) with the bulk-read message. A narrow question would then cost the same as without Less Usage, and a question that needs the whole file would still go to bulk-read.
+4. **10,790-line file: still not reversed, after the 256 KB change (section 8).** With Less Usage the session cost 1.64× the cost without: $0.054 against $0.033, 3 runs each. It was 1.76× in the second run and 4.6× in the first.
+   - **The change worked as designed:** Less Usage blocked nothing. In all 6 sessions, with and without, Claude Code refused the whole-file Read itself ("exceeds maximum allowed size (256KB)… search for specific content instead").
+   - **One of the three sessions with Less Usage cost the same as without:** Claude then searched and read 30 lines, for $0.035.
+   - **In the other two, Claude chose the bulk-reader skill on its own,** with no block involved, and those sessions cost $0.062 and $0.064, against $0.027–$0.039 without. The skill's description, which is what Claude reads when choosing a skill, says to use it instead of grepping and reading in pieces for any large file it needs to understand, and that Grep is better "only for finding one exact name or string". This question names two things, so Claude took bulk-read.
+   - **Why that costs more here:** a search answers this narrow question in a few turns. A bulk-read of 179,000 tokens costs Less Usage's $0.025 charge, plus Claude's own cost of loading the skill and running the command.
+   - **The proof has only a narrow question on this file.** On a question that needs much of the file (a complete list, or how something works across it), searching takes many more turns. That is where bulk-read should save, and it hasn't been measured on this file.
 5. **Accuracy: splitting made the 10,790-line answer wrong in the second run. It is now fixed, and the fix is checked (section 7).**
    - **In the second run:** split reads gave the right line for where the stream event types are defined (6516) in only 1 of 4 reads. The first run's single read got it right 2 of 2 times. Claude's final answer was right in 2 of 4 runs with Less Usage (one of them from searching, not bulk-read), and 3 of 3 without.
    - **The new part instructions alone did not fix it:** 0 of 4.
@@ -843,20 +945,21 @@ Related: the HTTP server itself is created in `_createServer` via `resolveHttpSe
      - **One wrong line:** 26799 where the file says 25799.
      - **Four helper locations under internal names:** they are given under the bundle's internal source-file names (`src/node/server/middlewares/proxy.ts:21271`) instead of `node.js`, although the line numbers are right.
      - **A stray `<answer>` wrapper:** the combining step added it. The relay now strips it; that is covered by a test, but no real read has shown it since.
-   - **Not yet checked:** Claude's own final answer on this file after the fix. This check went through the relay by hand, without Claude sessions.
+   - **Confirmed in real Claude sessions (section 8):** Claude's final answer gave line 6516 in 3 of 3 sessions with Less Usage, including both that used bulk-read, and 3 of 3 without.
 6. **Fail-open is proven with a real call cut off at the deadline,** after the limit was raised. In a real Claude Code session and by hand, the relay gave up at its forced 3 s limit:
    - **Metering worked:** the customer was charged $0, and our own cost of the cut-off call was recorded (an estimated $0.0016 and $0.0075).
    - **The client stepped aside:** one plain line, and a short pause instead of a loop.
    - **Claude carried on:** it read the file normally and answered.
 
    A wrong key and an unreachable service were handled the same way, and the next successful request ended the pause by itself.
-7. **Zero retention held with a real key.** The automated leak test, which sends a real request to Anthropic and scans every log and file write for the content, ran and passed. The other 74 automated tests and all 61 client tests passed too. After the accuracy fix, the full check passed again with the real key: 80 of 80 automated tests (the leak test included), all 61 client tests, the shell lint, and the build with its secret scan.
+7. **Zero retention held with a real key.** The automated leak test, which sends a real request to Anthropic and scans every log and file write for the content, ran and passed. The other 74 automated tests and all 61 client tests passed too. After the accuracy fix and the 256 KB change, the full check passed again with the real key: 80 of 80 automated tests (the leak test included), all 64 client tests, the shell lint, and the build with its secret scan.
 8. **The Anthropic key reached its spending limit partway through the second run.** That stopped most of the 10,790-line sessions and the fail-open section until the limit was raised. Sections 3 and 5 mark the runs it stopped, and they were run again afterwards.
 
    The limit also exposed a wrong message: users were told the files "may be too large". That is fixed: a spending limit on our account now says the problem is on our side, and is logged as `provider_quota` so it can alert us.
-9. **What remains open before Phase 0 is fully proven:**
-   - **The 10,790-line file still costs more with Less Usage (1.76×).** The proposed change for files over 256 KB (item 4) needs your approval. A run of about $0.30 would then check it, with Claude sessions on that file, which would also check Claude's final answers after the accuracy fix.
-   - **Spend so far is about $2.73 of the ~$5 benchmark budget.**
+9. **What remains open before Phase 0 is fully proven:** whether Less Usage saves money on the largest files at all. Options, for your decision:
+   - **(a) Narrow the skill's description for files over 256 KB.** For a question about one or two named things in such a file, search first. This would bring narrow questions to about the same cost as without Less Usage. Checking it costs about $0.15.
+   - **(b) Measure a broad question on the same file,** with and without Less Usage, 3 runs each, to see whether bulk-read saves where it should. About $0.30.
+   - **Spend so far is about $2.98 of the ~$5 benchmark budget.**
 
 ## Spend
 
@@ -869,6 +972,7 @@ Charged to the Anthropic key: the Claude Code sessions, plus the relay's own mod
 | Split-read check, parts at low effort | $0.00 | $0.17 | $0.17 |
 | Split-read check, parts at medium effort | $0.00 | $0.18 | $0.18 |
 | Split-read check, six direct calls to find the cause | $0.00 | $0.04 | $0.04 |
+| 256 KB change: Claude sessions on the 10,790-line file | $0.21 | $0.04 | $0.25 |
 | First run | | | about $1.18 |
-| **All proof runs** | | | **about $2.73** (within the ~$5 benchmark budget) |
+| **All proof runs** | | | **about $2.98** (within the ~$5 benchmark budget) |
 

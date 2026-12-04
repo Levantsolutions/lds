@@ -65,6 +65,14 @@ bash_hook() { bash_input "$1" | "$HOOKS/check-bash-read"; }
   [ -z "$output" ]
 }
 
+@test "Read: over 256 KB, overriding Claude Code's refusal (allow_large) is still blocked" {
+  head -c 300000 /dev/zero | tr '\0' 'x' | fold -w 100 >"$WORK/src/huge.ts"
+  run bash -c "jq -cn --arg p '$WORK/src/huge.ts' '{hook_event_name: \"PreToolUse\", tool_name: \"Read\", tool_input: {file_path: \$p, allow_large: true}}' | '$HOOKS/check-file-size'"
+  [ "$(printf '%s' "$output" | decision)" = deny ]
+  reason="$(printf '%s' "$output" | jq -r .hookSpecificOutput.permissionDecisionReason)"
+  [[ $reason == *"bulk-read --question"* ]]
+}
+
 @test "Read: at or under 256 KB, a whole-file read is still blocked" {
   head -c 250000 /dev/zero | tr '\0' 'x' | fold -w 100 >"$WORK/src/under.ts"
   run read_hook "$WORK/src/under.ts"

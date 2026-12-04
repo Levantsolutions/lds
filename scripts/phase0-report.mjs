@@ -488,7 +488,8 @@ if (c256) {
   }
   p(`| **Average** | | ${c.bulkRead} of ${c.withRuns.length} | **${usd(c.with)}** | ${score(finals(c.withRuns))} | | **${usd(c.without)}** | ${score(finals(c.withoutRuns))} |`, "");
   p(`With Less Usage the session cost **${ratio(c.with, c.without)}** the cost without (second run, with the block: ${ratio(xl2.with, xlBase.value)}; first run: ${ratio(xl1.with, xl1.without)}). "Session total" with Less Usage includes Less Usage's own charge.`, "");
-  const blocks = c.withRuns.flatMap((w) => w.steps.filter((x) => x.kind === "tool_result" && /Less Usage:/.test(x.text ?? "")));
+  // A block is a refused tool call carrying the hook's message (bulk-read's own footer also says "Less Usage:").
+  const blocks = c.withRuns.flatMap((w) => w.steps.filter((x) => x.kind === "tool_result" && x.is_error && /Less Usage:/.test(x.text ?? "")));
   const refusal = c.withRuns.flatMap((w) => w.steps.filter((x) => x.kind === "tool_result" && x.is_error && !/Less Usage:/.test(x.text ?? "") && /256|exceeds|too large/i.test(x.text ?? "")))[0];
   p(`Less Usage blocks seen in these sessions: ${blocks.length}.`, "");
   if (refusal) p(`What Claude Code itself said when Claude asked for the whole file:`, "", fence(refusal.text.trim()), "");
