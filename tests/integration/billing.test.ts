@@ -258,9 +258,13 @@ describe("webhook", () => {
       metadata: { user_id: u.userId, purpose: "topup", no_refunds_ack_at: "2026-12-04T10:00:00.000Z" },
     };
     const evt = signedEvent("checkout.session.completed", session, { id: "evt_topup_1" });
-    expect((await billing.webhook(evt, meta)).status).toBe(200);
-    // Stripe redelivers the same event; and a second event for the same session (async succeeded).
-    expect((await billing.webhook(signedEvent("checkout.session.completed", session, { id: "evt_topup_1" }), meta)).status).toBe(200);
+    const first = await billing.webhook(evt, meta);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ received: true, outcome: "credited" });
+    // Stripe redelivers the same event (or it's resent from the Dashboard); and a second event
+    // for the same session (async succeeded). Each is applied again and credits nothing more.
+    const again = await billing.webhook(signedEvent("checkout.session.completed", session, { id: "evt_topup_1" }), meta);
+    expect(await again.json()).toEqual({ received: true, outcome: "already_credited" });
     expect((await billing.webhook(signedEvent("checkout.session.async_payment_succeeded", session), meta)).status).toBe(200);
     expect(await walletOf(t.db, u.userId)).toEqual({ balance: 15_000_000, ledger: 15_000_000, openHolds: 0 });
     const { rows } = await t.db.query<{ details: any }>("SELECT details FROM audit_log WHERE target_user_id = $1 AND action = 'wallet.topup'", [u.userId]);
@@ -272,7 +276,8 @@ describe("webhook", () => {
     const { billing } = setup();
     const u = await linkedAccount();
     const session = { id: "cs_test_unpaid", object: "checkout.session", mode: "payment", payment_status: "unpaid", amount_total: 1500, currency: "usd", customer: u.customer, metadata: { user_id: u.userId, purpose: "topup" } };
-    await billing.webhook(signedEvent("checkout.session.completed", session), meta);
+    const res = await billing.webhook(signedEvent("checkout.session.completed", session), meta);
+    expect(await res.json()).toEqual({ received: true, outcome: "not_paid" });
     expect((await walletOf(t.db, u.userId)).balance).toBe(0);
   });
 
@@ -372,7 +377,7 @@ describe("webhook", () => {
     const first = await billing.webhook(evt(), meta);
     const second = await billing.webhook(evt(), meta);
     expect(first.status).toBe(200);
-    expect(await second.json()).toEqual({ received: true, duplicate: true });
+    expect(await second.json()).toEqual({ received: true, duplicate: true, outcome: "duplicate" });
     const { rows } = await t.db.query("SELECT 1 FROM audit_log WHERE target_user_id = $1 AND action = 'plan.ended'", [u.userId]);
     expect(rows).toHaveLength(1);
   });

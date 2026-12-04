@@ -261,6 +261,10 @@ export function createBillingRoutes(deps: BillingDeps) {
     });
   }
 
+  function isTopup(event: Stripe.Event): boolean {
+    return (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") && event.data.object.metadata?.purpose === "topup";
+  }
+
   async function applyEvent(event: Stripe.Event): Promise<string> {
     const at = new Date(event.created * 1000);
     switch (event.type) {
@@ -335,19 +339,23 @@ export function createBillingRoutes(deps: BillingDeps) {
         return apiError(400, "live_event_refused", "Less Usage is in Stripe test mode.");
       }
       const inserted = await db.query("INSERT INTO stripe_events (id, type) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING RETURNING id", [event.id, event.type]);
-      if (inserted.rows.length === 0) {
+      if (inserted.rows.length === 0 && !isTopup(event)) {
+        // A top-up is always applied again: it can only be credited once (by its Checkout
+        // session), so a resent event fixes a credit that didn't land and can't double it.
         const { rows } = await db.query<{ processed_at: Date | null }>("SELECT processed_at FROM stripe_events WHERE id = $1", [event.id]);
         if (rows[0]?.processed_at) {
           log.status = 200;
           log.error_code = "duplicate";
-          return json(200, { received: true, duplicate: true });
+          return json(200, { received: true, duplicate: true, outcome: "duplicate" });
         }
       }
       const outcome = await applyEvent(event);
       await db.query("UPDATE stripe_events SET processed_at = now() WHERE id = $1", [event.id]);
       log.status = 200;
       log.error_code = outcome === "mirrored" || outcome === "ended" || outcome === "credited" ? null : outcome;
-      return json(200, { received: true });
+      // The outcome code (never any event content) shows in Stripe's delivery log, so a
+      // payment that wasn't applied can be traced from the Stripe Dashboard.
+      return json(200, { received: true, outcome });
     } catch {
       // Stripe retries a failed delivery; every step above is safe to repeat.
       log.status = 500;
