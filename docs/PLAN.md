@@ -291,6 +291,19 @@ are refused; existing accounts still sign in.)*
   coupons. Trial-ending reminder emails are turned on in Stripe's settings, which satisfies the FAQ's "you'll
   get an email before the trial ends".
 
+*(Built, Phase 1, offline-tested; a live test-mode run waits for a Stripe test key. Stripe SDK 23.2.0, API
+`2026-11-18.endive`: Embedded Checkout is `ui_mode: "embedded_page"`, the period end lives on subscription
+items, and card-only is `allowed_payment_method_types`. The trial starts in our database at sign-up and its
+Stripe side (customer + cardless subscription ending on the same date, `missing_payment_method: cancel`) is
+created right after, best effort, and again on first billing action if that failed. "Add a card" is Checkout
+in setup mode; the webhook makes that card the default for customer and subscription. Top-ups are $5–$500,
+credited through the ledger once per Checkout session. Events are applied once (`stripe_events`) and in order
+(`subscriptions.stripe_event_at`, migration 0003): a late older event can't undo a newer one, an ended plan
+stays ended, and the end of an old subscription can't end a newer one. `consent_collection` is behind
+`STRIPE_TERMS_CONSENT=1`, because Stripe rejects it until a Terms URL is set in its Checkout settings.
+`npm run stripe:setup` creates plans and the portal; the webhook endpoint is added in the Dashboard so its
+signing secret goes straight into Netlify's environment.)*
+
 ---
 
 ## 8. Dashboard data flow (item 11)

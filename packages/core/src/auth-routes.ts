@@ -93,6 +93,12 @@ export interface AuthDeps {
   logger: Logger;
   /** For the sign-up IP blocklist (the access-key pepper). */
   pepper?: Buffer;
+  /**
+   * Runs once for a new account (creating its Stripe side of the trial). Best
+   * effort, bounded in time: if it fails, it is retried when the person first
+   * opens billing, and sign-in carries on.
+   */
+  onSignedUp?: (userId: string) => Promise<unknown>;
 }
 
 export interface AuthMeta {
@@ -182,6 +188,11 @@ export function createAuthRoutes(deps: AuthDeps) {
       const result = await signIn(db, claims, { trialDays: config.trialDays, ipHash });
       if (!result.ok) return fail(result.reason);
       log.user_id = result.userId;
+      if (result.created && deps.onSignedUp) {
+        const done = deps.onSignedUp(result.userId).then(() => true, () => false);
+        const inTime = await Promise.race([done, new Promise<false>((r) => setTimeout(() => r(false), 5_000).unref?.())]);
+        if (!inTime) log.error_code = "billing_setup_deferred";
+      }
 
       const token = await createSession(db, result.userId, { mfa: claims.mfa });
       return redirect(safeReturnTo(state.r), 302, [clear, hostCookie(SESSION_COOKIE, token, SESSION_ABSOLUTE_SECONDS)]);

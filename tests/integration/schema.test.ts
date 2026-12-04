@@ -30,7 +30,7 @@ const REVIEWED: Record<string, string[]> = {
   self_host_licenses: ["id", "user_id", "signed_license", "issued_at", "expires_at"],
   sessions: ["token_hash", "user_id", "mfa", "created_at", "last_seen_at", "expires_at", "revoked_at"],
   stripe_events: ["id", "type", "received_at", "processed_at"],
-  subscriptions: ["id", "user_id", "plan", "status", "stripe_subscription_id", "trial_ends_at", "current_period_end", "cancel_at_period_end", "created_at", "updated_at"],
+  subscriptions: ["id", "user_id", "plan", "status", "stripe_subscription_id", "trial_ends_at", "current_period_end", "cancel_at_period_end", "created_at", "updated_at", "stripe_event_at"],
   usage_events: [
     "id", "user_id", "api_key_id", "ts", "mode", "provider", "model", "status", "error_code", "funding",
     "input_units", "output_units", "thinking_units", "chunks", "calls", "provider_cost_micros", "cost_micros",

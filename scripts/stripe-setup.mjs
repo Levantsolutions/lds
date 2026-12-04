@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Sets up Stripe for Less Usage, in TEST MODE ONLY. Safe to run again: it finds
+// what already exists (by lookup key / metadata) and only creates what's missing.
+//
+//   STRIPE_SECRET_KEY=sk_test_... [LESSUSAGE_SITE_URL=https://...] npm run stripe:setup
+//
+// Creates:
+//   - "Less Usage Hosted"    $2/month   (lookup key lessusage_hosted_monthly)
+//   - "Less Usage Self-Host" $3/month   (lookup key lessusage_selfhost_monthly)
+//   - the Customer Portal configuration: invoices, payment methods, and
+//     cancellation at the end of the period only (never immediately).
+// Prepaid credit top-ups need no setup: each Checkout session carries its amount.
+//
+// Not done here, on purpose (do these in the Stripe Dashboard, test mode):
+//   - the webhook endpoint <site>/api/stripe/webhook; its signing secret goes
+//     straight into Netlify's environment as STRIPE_WEBHOOK_SECRET, never into chat
+//     or this repository;
+//   - Settings → Billing → Subscriptions and emails: turn on trial-ending reminders.
+// Prints ids and settings only, never a key.
+import Stripe from "stripe";
+
+const key = process.env.STRIPE_SECRET_KEY ?? "";
+if (/^(sk|rk)_live_/.test(key)) {
+  console.error("Refusing a live Stripe key. Less Usage runs Stripe in test mode until the owner approves live keys.");
+  process.exit(1);
+}
+if (!/^(sk|rk)_test_/.test(key)) {
+  console.error("Set STRIPE_SECRET_KEY to a Stripe test key (sk_test_...).");
+  process.exit(1);
+}
+const site = (process.env.LESSUSAGE_SITE_URL ?? "").replace(/\/+$/, "");
+const stripe = new Stripe(key, { maxNetworkRetries: 2 });
+
+const PLANS = [
+  { lookup: "lessusage_hosted_monthly", name: "Less Usage Hosted", cents: 200, description: "Token savings for your coding agent, hosted. Usage is billed from prepaid credit." },
+  { lookup: "lessusage_selfhost_monthly", name: "Less Usage Self-Host", cents: 300, description: "Run Less Usage with your own model provider key." },
+];
+
+async function ensurePrice(plan) {
+  const { data } = await stripe.prices.list({ lookup_keys: [plan.lookup], limit: 1, expand: ["data.product"] });
+  const existing = data[0];
+  if (existing && existing.active && existing.unit_amount === plan.cents && existing.currency === "usd" && existing.recurring?.interval === "month") {
+    console.log(`  ok       ${plan.name}: ${existing.id} ($${(plan.cents / 100).toFixed(2)}/month)`);
+    return existing.id;
+  }
+  const productId = typeof existing?.product === "object" ? existing.product.id : undefined;
+  const product = productId
+    ? await stripe.products.retrieve(productId)
+    : await stripe.products.create({ name: plan.name, description: plan.description, metadata: { lessusage: plan.lookup } });
+  const price = await stripe.prices.create({
+    product: product.id,
+    currency: "usd",
+    unit_amount: plan.cents,
+    recurring: { interval: "month" },
+    lookup_key: plan.lookup,
+    transfer_lookup_key: true, // moves the key from an older, different price
+  });
+  console.log(`  created  ${plan.name}: ${price.id} ($${(plan.cents / 100).toFixed(2)}/month)`);
+  return price.id;
+}
+
+async function ensurePortal() {
+  const settings = {
+    business_profile: { headline: "Less Usage: your plan, card and invoices" },
+    features: {
+      invoice_history: { enabled: true },
+      payment_method_update: { enabled: true },
+      customer_update: { enabled: true, allowed_updates: ["email", "address"] },
+      subscription_cancel: { enabled: true, mode: "at_period_end", proration_behavior: "none" },
+      subscription_update: { enabled: false },
+    },
+    ...(site ? { default_return_url: `${site}/app/billing.html` } : {}),
+    metadata: { lessusage: "1" },
+  };
+  const { data } = await stripe.billingPortal.configurations.list({ limit: 100 });
+  const ours = data.find((c) => c.metadata?.lessusage === "1");
+  if (ours) {
+    await stripe.billingPortal.configurations.update(ours.id, settings);
+    console.log(`  updated  Customer Portal: ${ours.id}${ours.is_default ? " (default)" : ""}`);
+    return;
+  }
+  const created = await stripe.billingPortal.configurations.create(settings);
+  console.log(`  created  Customer Portal: ${created.id}${created.is_default ? " (default)" : ""}`);
+}
+
+try {
+  console.log("Stripe setup (test mode):");
+  for (const plan of PLANS) await ensurePrice(plan);
+  await ensurePortal();
+  console.log("Done. Remaining Dashboard steps (test mode): add the webhook endpoint and turn on trial-ending reminder emails; see the top of this script.");
+} catch (err) {
+  // Stripe's error message names the parameter at fault, not a secret.
+  console.error(`Stripe setup failed: ${err?.message ?? err}`);
+  process.exitCode = 1;
+}

@@ -2,37 +2,63 @@
  * Shared wiring for the website's API functions (sign-in, account, billing).
  * Built once per function instance, on first use. Every handler runs inside
  * `serve`, so no error ever reaches the platform's own logging (which would
- * print its message and stack): the person gets a plain-English 500 and the
- * log gets one metadata line.
+ * print its message and stack): the person gets a plain-English answer and
+ * the log gets one metadata line.
+ *
+ * Refuses to start with a live Stripe key anywhere in the environment.
  */
 import type { Context } from "@netlify/functions";
 import {
+  apiError,
   createAuthRoutes,
+  createBillingRoutes,
   createLogger,
   createOidcClient,
+  createStripeGateway,
   json,
   loadAuthConfig,
-  redirect,
   loadPepper,
+  redirect,
+  refuseLiveStripeKeys,
   sharedDb,
   type Db,
 } from "../../packages/core/src/index";
 
 export const logger = createLogger();
 
+type Billing = ReturnType<typeof createBillingRoutes>;
+
 export interface App {
   db: Db;
   auth: ReturnType<typeof createAuthRoutes>;
+  /** Null until Stripe test keys are configured. */
+  billing: Billing | null;
 }
 
 let app: Promise<App> | null = null;
 
 async function build(): Promise<App> {
+  refuseLiveStripeKeys();
   const config = loadAuthConfig();
   const db = await sharedDb();
   const pepper = loadPepper();
+  let billing: Billing | null = null;
+  if (process.env.STRIPE_SECRET_KEY) {
+    billing = createBillingRoutes({
+      db,
+      gateway: createStripeGateway({
+        secretKey: process.env.STRIPE_SECRET_KEY,
+        webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+        termsConsent: process.env.STRIPE_TERMS_CONSENT === "1",
+      }),
+      siteUrl: config.siteUrl,
+      logger,
+      publishableKey: process.env.STRIPE_PUBLISHABLE_KEY ?? "",
+    });
+  }
   const oidc = createOidcClient(config.oidc);
-  return { db, auth: createAuthRoutes({ db, oidc, config, logger, pepper }) };
+  const onSignedUp = billing ? (userId: string) => billing.ensureStripeTrial(userId) : undefined;
+  return { db, billing, auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }) };
 }
 
 export interface Meta {
@@ -66,4 +92,11 @@ export function serve(handler: (app: App, req: Request, meta: Meta) => Promise<R
       return fail();
     }
   };
+}
+
+/** For billing endpoints: a plain answer while Stripe isn't set up. */
+export function withBilling(fn: (billing: Billing, req: Request, meta: Meta) => Promise<Response>) {
+  return serve(async (app, req, meta) =>
+    app.billing ? fn(app.billing, req, meta) : apiError(503, "billing_not_set_up", "Payments aren't switched on yet, so nothing was charged."),
+  );
 }

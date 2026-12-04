@@ -19,6 +19,7 @@ import {
   loadPepper,
   loadRelayConfig,
   phase0Authenticator,
+  refuseLiveStripeKeys,
   sharedDb,
 } from "../../packages/core/src/index";
 import { AnthropicAdapter } from "../../packages/providers/src/index";
@@ -29,6 +30,7 @@ const logger = createLogger();
 let handler: Promise<Handler> | null = null;
 
 async function build(): Promise<Handler> {
+  refuseLiveStripeKeys();
   const base = {
     provider: new AnthropicAdapter({ apiKey: process.env.ANTHROPIC_API_KEY }),
     logger,
