@@ -29,7 +29,10 @@ if (!/^(sk|rk)_test_/.test(key)) {
   process.exit(1);
 }
 const site = (process.env.LESSUSAGE_SITE_URL ?? "").replace(/\/+$/, "");
-const stripe = new Stripe(key, { maxNetworkRetries: 2 });
+// Behind an HTTPS proxy (some development machines), Node's own HTTP client doesn't use it;
+// fetch does when NODE_USE_ENV_PROXY=1, so use Stripe's fetch client there.
+const viaProxy = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
+const stripe = new Stripe(key, { maxNetworkRetries: 2, ...(viaProxy ? { httpClient: Stripe.createFetchHttpClient() } : {}) });
 
 const PLANS = [
   { lookup: "lessusage_hosted_monthly", name: "Less Usage Hosted", cents: 200, description: "Token savings for your coding agent, hosted. Usage is billed from prepaid credit." },

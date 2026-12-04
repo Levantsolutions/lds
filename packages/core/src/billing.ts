@@ -121,6 +121,14 @@ export function createStripeGateway(cfg: StripeGatewayConfig): BillingGateway {
     return id;
   }
 
+  let portalConfig: string | null = null;
+  async function portalConfigId(): Promise<string | null> {
+    if (portalConfig) return portalConfig;
+    const { data } = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
+    portalConfig = data.find((c) => c.metadata?.lessusage === "1")?.id ?? null;
+    return portalConfig;
+  }
+
   return {
     async createCustomer(userId, email) {
       const c = await stripe.customers.create({ email, metadata: { user_id: userId } }, { idempotencyKey: `customer:${userId}` });
@@ -195,7 +203,10 @@ export function createStripeGateway(cfg: StripeGatewayConfig): BillingGateway {
     },
 
     async createPortalSession(customerId, returnUrl) {
-      const s = await stripe.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl });
+      // Our own portal settings (made by stripe:setup), never the account's default: a Stripe
+      // account can be shared with other products, whose default may differ.
+      const configuration = await portalConfigId();
+      const s = await stripe.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl, ...(configuration ? { configuration } : {}) });
       return s.url;
     },
 
