@@ -42,7 +42,7 @@ const FIELDS = {
 
 export type LogField = keyof typeof FIELDS;
 export type LogFields = Partial<Record<LogField, string | number | boolean | null | undefined>>;
-export type LogEvent = "delegate" | "health" | "config_error";
+export type LogEvent = "delegate" | "health" | "config_error" | "auth";
 
 /** Identifier shape: 1–80 chars of letters, digits, dot, underscore, colon, hyphen. */
 const ID_SHAPE = /^[A-Za-z0-9._:-]{1,80}$/;

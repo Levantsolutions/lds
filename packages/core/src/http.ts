@@ -17,6 +17,13 @@ export function json(status: number, body: unknown, headers: Record<string, stri
   });
 }
 
+/** A redirect carrying the same security headers, plus any cookies to set. */
+export function redirect(location: string, status: 302 | 303 = 302, cookies: string[] = []): Response {
+  const headers = new Headers({ ...SECURITY_HEADERS, location });
+  for (const c of cookies) headers.append("set-cookie", c);
+  return new Response(null, { status, headers });
+}
+
 export function errorResponse(err: RelayError, requestId: string, headers: Record<string, string> = {}): Response {
   return json(
     err.status,

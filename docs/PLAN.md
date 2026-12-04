@@ -238,6 +238,17 @@ no extra table. Cost columns are `NUMERIC` with sub-cent precision; a Haiku read
 8. **Admins.** Same login, plus an `admin_users` role checked server-side on every admin endpoint. MFA is
    required for admins (enforced by an Auth0 Action and checked through the `amr` claim) — see Q10.
 
+*(Built, Phase 1. Every refusal lands on `/?auth=<reason>` (cancelled, expired, failed, unavailable,
+verify_email, suspended, blocked) for the home page to explain in plain words. The 10-minute sign-in
+cookie is encrypted (AES-256-GCM, `LESSUSAGE_SESSION_SECRET`) and holds state, nonce, PKCE verifier and the
+return path; a callback from another browser, a replayed code, a forged state, or an ID token with the wrong
+nonce, audience, issuer, signature, expiry or `alg` is refused before any session exists, each with a test
+against a stand-in Auth0. Email verification is required for every identity, not only password ones.
+Linking uses a small `user_identities` table (migration 0002). New accounts get the wallet, default model
+settings and a local 90-day trial row; the Stripe customer and trial subscription are added with billing.
+Sessions: 30 days absolute, 7 days idle, revocable per user. New accounts from a blocklisted IP (keyed hash)
+are refused; existing accounts still sign in.)*
+
 ---
 
 ## 7. Billing flow — Stripe, **TEST MODE ONLY**

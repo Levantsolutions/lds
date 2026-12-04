@@ -36,6 +36,7 @@ const REVIEWED: Record<string, string[]> = {
     "input_units", "output_units", "thinking_units", "chunks", "calls", "provider_cost_micros", "cost_micros",
     "estimated_cost", "duration_ms", "prompt_version",
   ],
+  user_identities: ["auth0_sub", "user_id", "created_at"],
   users: ["id", "auth0_sub", "email", "email_verified", "status", "stripe_customer_id", "created_at", "updated_at"],
   wallet_holds: ["id", "user_id", "funding", "amount_micros", "created_at", "expires_at", "settled_at"],
   wallets: ["user_id", "balance_micros", "updated_at"],
