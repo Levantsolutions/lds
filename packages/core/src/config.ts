@@ -9,6 +9,12 @@ export interface ModeConfig {
 
 export interface RelayConfig {
   bulkRead: ModeConfig;
+  /**
+   * Each part of a split read. Medium effort: at low effort, a part reader
+   * given a two-part question whose first half is not in its lines answered
+   * "nothing relevant" even when the second half was (4 of 4 real reads).
+   */
+  bulkReadPart: ModeConfig;
   codeWrite: ModeConfig;
   selfCheck: ModeConfig;
   /**
@@ -48,6 +54,11 @@ export function loadRelayConfig(env: Record<string, string | undefined> = proces
     bulkRead: {
       model: env.LESSUSAGE_MODEL_BULK_READ || "claude-haiku-5-5",
       effort: effort(env.LESSUSAGE_EFFORT_BULK_READ, "low"),
+      maxTokens: int(env.LESSUSAGE_MAX_TOKENS_BULK_READ, 16_000),
+    },
+    bulkReadPart: {
+      model: env.LESSUSAGE_MODEL_BULK_READ || "claude-haiku-5-5",
+      effort: effort(env.LESSUSAGE_EFFORT_BULK_READ_PART, "medium"),
       maxTokens: int(env.LESSUSAGE_MAX_TOKENS_BULK_READ, 16_000),
     },
     codeWrite: {

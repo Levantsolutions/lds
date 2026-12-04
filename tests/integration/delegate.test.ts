@@ -264,7 +264,11 @@ describe("bulk-read of files too large for one part", () => {
     const parts = mock.calls.filter((c) => c.systemChars === BULK_READ_PART_SYSTEM.length).length;
     expect(parts).toBeGreaterThanOrEqual(3);
     expect(mock.calls.filter((c) => c.systemChars === BULK_READ_MERGE_SYSTEM.length)).toHaveLength(1);
-    expect(mock.calls.every((c) => c.model === "claude-haiku-5-5" && c.effort === "low")).toBe(true);
+    // Parts at medium effort (at low, a part reader skipped half of a two-part question); the merge stays at low.
+    const isPart = (c: { systemChars: number }) => c.systemChars === BULK_READ_PART_SYSTEM.length;
+    expect(mock.calls.every((c) => c.model === "claude-haiku-5-5")).toBe(true);
+    expect(mock.calls.filter(isPart).every((c) => c.effort === "medium")).toBe(true);
+    expect(mock.calls.filter((c) => !isPart(c)).map((c) => c.effort)).toEqual(["low"]);
     expect(json.answer).toBe("- `f150` — src/big.ts:597-599 — returns x + 150 (merged)");
     expect(logs[0]).toMatchObject({ status: 200, chunks: parts, attempts: parts + 1 });
     expect(logs[0].cost_cents).toBeCloseTo(logs[0].provider_cost_cents * 1.25, 6);

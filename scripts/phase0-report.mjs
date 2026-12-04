@@ -3,6 +3,8 @@
 // second run (after the fixes) with the first. Every number comes from:
 //   docs/proof-data/run1/  first run (results.json, results-failopen.json)
 //   docs/proof-data/run2/  second run (copied from .dev/proof after phase0-proof.mjs)
+//   docs/proof-data/verify/ split-read accuracy check after the second run
+//                           (PROOF_PARTS=sweep PROOF_SWEEP_TIERS=XL,XL,XL,XL,L,XXL)
 // Findings that need judgment are in docs/proof-data/run2/findings.md, written
 // after reading the results, and included as they are.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,6 +12,16 @@ import { join } from "node:path";
 
 const RUN1 = "docs/proof-data/run1";
 const RUN2 = existsSync("docs/proof-data/run2/results.json") ? "docs/proof-data/run2" : ".dev/proof";
+
+/** A session that really ran: Claude Code exited normally and didn't stop on an API error. */
+function didRun(x) {
+  return Boolean(x) && x.exit === 0 && !/^API Error/.test(x.final_text ?? "");
+}
+
+/** What the relay's own model calls cost at provider prices, from its metadata log lines. */
+function relayProviderUsd(...logs) {
+  return logs.flatMap((l) => delegateLines(l)).reduce((a, l) => a + (l.provider_cost_cents ?? 0), 0) / 100;
+}
 
 /** Which tools Claude used, in order. */
 function toolSummary(steps) {
@@ -68,6 +80,51 @@ function load(dir) {
 
 const r1 = load(RUN1);
 const r = load(RUN2);
+
+// What the second run cost, before anything is merged in.
+const failopenSessionsUsd = (run) => (run.failopen?.session_attempts ?? []).reduce((a, x) => a + (x.cost_usd ?? 0), 0);
+const spend = [{ label: "Second run", sessions: (r.spend?.sessions_usd ?? 0) + failopenSessionsUsd(r), relay: relayProviderUsd(r.relay_log, r.slow_relay_log) }];
+
+// A partial re-run after the spending limit was raised (PROOF_PARTS=sessions,failopen):
+// its sessions replace the second run's sessions that never ran, and its fail-open
+// section replaces one the limit stopped. Kept separately: what the limit stopped.
+const rerunFile = join(RUN2, "results-rerun.json");
+const rerun = existsSync(rerunFile) ? JSON.parse(readFileSync(rerunFile, "utf8")) : null;
+const limitStopped = { failopen: null, relay_log: r.relay_log, slow_relay_log: r.slow_relay_log };
+if (rerun) {
+  spend.push({ label: "Re-run after the limit was raised", sessions: (rerun.spend?.sessions_usd ?? 0) + failopenSessionsUsd(rerun), relay: relayProviderUsd(rerun.relay_log, rerun.slow_relay_log) });
+  const tiers = new Set(rerun.sessions.map((s) => s.tier));
+  const kept = r.sessions.filter((s) => !tiers.has(s.tier) || didRun(s.with) || didRun(s.without));
+  for (const tier of tiers) {
+    let k = Math.max(0, ...kept.filter((s) => s.tier === tier).map((s) => s.repeat));
+    for (const s of rerun.sessions.filter((x) => x.tier === tier)) {
+      Object.assign(s, { repeat: ++k, rerun: true, lines: s.lines ?? r.sweep.find((x) => x.tier === tier)?.lines });
+      s.with.tools ??= toolSummary(s.with.steps);
+      s.without.tools ??= toolSummary(s.without.steps);
+      kept.push(s);
+    }
+  }
+  r.sessions = kept;
+  if (rerun.failopen?.session && didRun(rerun.failopen.session) && r.failopen?.session && !didRun(r.failopen.session)) {
+    limitStopped.failopen = r.failopen;
+    r.failopen = rerun.failopen;
+    r.failopen_date = rerun.date;
+  }
+}
+// Split-read accuracy check: the same reads with parts at low effort, then at medium.
+const VERIFY = "docs/proof-data/verify";
+const verifyRuns = [
+  { file: "results-low-effort.json", label: "Parts at low effort (new part instructions only)", short: "parts at low effort" },
+  { file: "results-medium-effort.json", label: "Parts at medium effort (same instructions)", short: "parts at medium effort" },
+]
+  .filter((v) => existsSync(join(VERIFY, v.file)))
+  .map((v) => ({ ...v, r: JSON.parse(readFileSync(join(VERIFY, v.file), "utf8")) }));
+for (const v of verifyRuns) spend.push({ label: `Split-read check, ${v.short}`, sessions: 0, relay: relayProviderUsd(v.r.relay_log) });
+// Six direct calls to the part reader of the 10,790-line file's second part, to find the cause
+// (about 58,000 input tokens each; cost from the usage the API reported).
+const DIAGNOSIS_USD = 0.0368;
+if (verifyRuns.length) spend.push({ label: "Split-read check, six direct calls to find the cause", sessions: 0, relay: DIAGNOSIS_USD });
+
 const findingsFile = join(RUN2, "findings.md");
 const findings = existsSync(findingsFile) ? readFileSync(findingsFile, "utf8").trim() : null;
 
@@ -84,7 +141,7 @@ const p = (...lines) => out.push(...lines);
 const sweep = (run, tier) => run.sweep.find((x) => x.tier === tier);
 const runsFor = (run, tier) => run.sessions.filter((x) => x.tier === tier && x.with && x.without);
 /** A session that really ran: Claude Code exited normally and didn't stop on an API error. */
-const ran = (x) => Boolean(x) && x.exit === 0 && !/^API Error/.test(x.final_text ?? "");
+const ran = didRun;
 const apiError = (x) => (/^API Error: (.*)$/m.exec(x?.final_text ?? "")?.[1] ?? "").replace(/ You will regain.*$/, "");
 const totalWith = (x) => (x.cost_usd ?? 0) + (x.lessusage_charged_cents ?? 0) / 100;
 const totalWithout = (x) => x.cost_usd ?? 0;
@@ -141,9 +198,29 @@ p(
   `| 10,790-line file: Less Usage's charge for the same question | ${usd(sx1.charged_cents / 100)} (one call, ${n(sx1.relay_input_units)} tokens, above the 100K price step) | ${usd(sx2.charged_cents / 100)} (${parts(sx2.chunks)}${sx2.chunks > 1 ? ", each under 100K" : ""}) |`,
 );
 p(
-  `| 10,790-line file: session total with Less Usage vs without | ${usd(xl1.with)} vs ${usd(xl1.without)} (**${ratio(xl1.with, xl1.without)}**) | ${usd(xl2.with)} vs ${usd(xlBase.value)} (**${ratio(xl2.with, xlBase.value)}**; ${xl2.withRuns.length} run with Less Usage${xlBase.note}) |`,
+  `| 10,790-line file: session total with Less Usage vs without | ${usd(xl1.with)} vs ${usd(xl1.without)} (**${ratio(xl1.with, xl1.without)}**) | ${usd(xl2.with)} vs ${usd(xlBase.value)} (**${ratio(xl2.with, xlBase.value)}**; ${runsNote(xl2)}${xlBase.note}) |`,
 );
 p(`| 10,790-line file: Claude used bulk-read | ${xl1.bulkRead} of ${xl1.withRuns.length} | ${xl2.bulkRead} of ${xl2.withRuns.length} |`);
+// Accuracy on the 10,790-line question: BetaRawMessageStreamEvent is defined at line 6516.
+const right = (text) => /\b6516\b/.test(text ?? "");
+function bulkReadTexts(run) {
+  const texts = [sweep(run, "XL")?.answer ?? ""];
+  for (const st of tierStats(run, "XL").withRuns) {
+    for (const u of st.steps.filter((x) => x.kind === "tool_use" && x.name === "Bash" && /bulk-read/.test(x.input?.command ?? ""))) {
+      texts.push(st.steps.find((x) => x.kind === "tool_result" && x.id === u.id)?.text ?? "");
+    }
+  }
+  return texts;
+}
+const score = (texts) => `${texts.filter(right).length} of ${texts.length}`;
+const finals = (runs) => runs.map((x) => x.final_text);
+p(`| 10,790-line file: Less Usage's answer gives line 6516, where the stream event types are defined | ${score(bulkReadTexts(r1))} (one read) | **${score(bulkReadTexts(r))}** (split into parts) |`);
+p(`| 10,790-line file: Claude's final answer gives line 6516, with Less Usage / without | ${score(finals(xl1.withRuns))} / ${score(finals(xl1.withoutRuns))} | **${score(finals(xl2.withRuns))}** / ${score(finals(xl2.withoutRuns))} |`);
+const verifyMedium = verifyRuns.find((v) => /medium/.test(v.file));
+if (verifyMedium) {
+  const xlReads = verifyMedium.r.sweep.filter((x) => x.tier === "XL");
+  p(`| 10,790-line file: Less Usage's answer gives line 6516, after the accuracy fix (section 7) | – | **${score(xlReads.map((x) => x.answer))}** (split into parts) |`);
+}
 p(`| 3,130-line file: Claude used bulk-read after the block | ${m1.bulkRead} of ${m1.withRuns.length} | **${m2.bulkRead} of ${m2.withRuns.length}** |`);
 p(`| 5,226-line file: Claude used bulk-read | ${l1.bulkRead} of ${l1.withRuns.length} | **${l2.bulkRead} of ${l2.withRuns.length}** (Claude never tried to Read the file, so nothing was blocked) |`);
 p(`| 3,130-line file: session total with vs without | ${usd(m1.with)} vs ${usd(m1.without)} | ${usd(m2.with)} vs ${usd(m2.without)} (${runsNote(m2)}) |`);
@@ -167,8 +244,9 @@ p(`Every session with Less Usage, in order. "Tools" is the sequence of tool call
 p(`| Size | Lines | Run | Tools Claude used | bulk-read called |`);
 p(`|---|---:|---:|---|:---:|`);
 for (const s of r.sessions.filter((x) => x.with)) {
-  if (!ran(s.with)) p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat} | did not run: ${apiError(s.with) || "Claude Code error"} | – |`);
-  else p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat} | ${toolsLine(s.with.tools)} | ${s.with.tools.used_bulk_read ? "yes" : "**no**"} |`);
+  const run = `${s.repeat}${s.rerun ? " (re-run)" : ""}`;
+  if (!ran(s.with)) p(`| ${s.tier} | ${n(s.lines)} | ${run} | did not run: ${apiError(s.with) || "Claude Code error"} | – |`);
+  else p(`| ${s.tier} | ${n(s.lines)} | ${run} | ${toolsLine(s.with.tools)} | ${s.with.tools.used_bulk_read ? "yes" : "**no**"} |`);
 }
 p("");
 const shown = new Set();
@@ -219,7 +297,7 @@ p(
   "",
 );
 p(`### Real Claude Code sessions: same task, with and without (measured)`, "");
-p(`Same prompt, same file, same model. "Without" ran in a separate home folder with nothing installed. Less Usage's charge is added to the "with" total. Each pair was run ${Math.max(...r.sessions.map((s) => s.repeat))} times, because Claude's choice of tool varies from run to run.`, "");
+p(`Same prompt, same file, same model. "Without" ran in a separate home folder with nothing installed. Less Usage's charge is added to the "with" total. Each pair was run 3 times, because Claude's choice of tool varies from run to run.${rerun ? ` The spending limit stopped some 10,790-line runs; they were run again after the limit was raised (marked "re-run").` : ""}`, "");
 p(`| Size | Lines | Run | With: tools | With: Claude Code | With: Less Usage | With: total | Without: tools | Without: total |`);
 p(`|---|---:|---:|---|---:|---:|---:|---|---:|`);
 for (const s of r.sessions) {
@@ -232,7 +310,7 @@ for (const s of r.sessions) {
     ? `${toolsLine(s.with.tools)} | ${usd(s.with.cost_usd)} | ${usd((s.with.lessusage_charged_cents ?? 0) / 100)} | ${usd(totalWith(s.with))}`
     : `${stopped(s.with)} | | |`;
   const wo = ran(s.without) ? `${toolsLine(s.without.tools)} | ${usd(totalWithout(s.without))}` : `${stopped(s.without)} |`;
-  p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat} | ${w} | ${wo} |`);
+  p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat}${s.rerun ? " (re-run)" : ""} | ${w} | ${wo} |`);
 }
 p("");
 p(`| Size | Lines | Runs that ran (with / without) | Average with (total) | Average without | With ÷ without | bulk-read used |`);
@@ -268,16 +346,17 @@ p("");
 const fo2Stopped = r.failopen?.session && !ran(r.failopen.session);
 const foRun = fo2Stopped ? r1 : r;
 const fo = foRun.failopen;
+const stoppedFo = limitStopped.failopen ?? (fo2Stopped ? r.failopen : null);
 p(`## 5. Fail-open with a real, working key`, "");
-if (fo2Stopped) {
-  const slow2 = delegateLines(r.slow_relay_log);
-  const main2 = delegateLines(r.relay_log).filter((l) => l.status !== 200 && l.error_code !== "unauthorized");
+if (stoppedFo) {
+  const slow2 = delegateLines(limitStopped.slow_relay_log);
+  const main2 = delegateLines(limitStopped.relay_log).filter((l) => l.status !== 200 && l.error_code !== "unauthorized");
   p(
-    `**Second run:** the Anthropic key reached its account spending limit before this section ran (Anthropic: "${apiError(r.failopen.session)}"), so it could not show a call cut off at the deadline. What it did show is a real provider failure end to end: every request was refused by Anthropic, and the client stepped aside each time with one line and a short pause (exit ${r.failopen.manual_timeout.code}). It also exposed a wrong message: the relay said the files "may be too large", because Anthropic reports a spending limit as an ordinary bad request. That is now fixed: a spending limit is reported as a problem on our side and logged as \`provider_quota\` so it can alert us. Relay log lines (metadata only):`,
+    `**When the spending limit was reached:** the Anthropic key hit its account spending limit before this section first ran (Anthropic: "${apiError(stoppedFo.session)}"). That was a real provider failure end to end: every request was refused, and the client stepped aside each time with one line and a short pause (exit ${stoppedFo.manual_timeout.code}). It also exposed a wrong message: the relay said the files "may be too large", because Anthropic reports a spending limit as an ordinary bad request. That is now fixed: a spending limit is reported as a problem on our side and logged as \`provider_quota\` so it can alert us. Relay log lines (metadata only):`,
     "",
     fence([...main2, ...slow2].map((l) => JSON.stringify(l)).join("\n")),
     "",
-    `The first run's fail-open results follow; the client code they exercise is unchanged.`,
+    fo2Stopped ? `The first run's fail-open results follow; the client code they exercise is unchanged.` : `After the limit was raised, this section was run again (${r.failopen_date}). Those results follow.`,
     "",
   );
 }
@@ -344,22 +423,49 @@ if (r.codeWrite) {
   if (r.codeWrite.written) p(`<details><summary>The generated file</summary>`, "", fence(r.codeWrite.written, "ts"), "", `</details>`, "");
 }
 
-// 7. Findings, written after reading the results above.
-p(`## 7. What this shows`, "");
+// 7. Split-read accuracy check, after the second run.
+if (verifyRuns.length) {
+  p(`## 7. Split-read accuracy, checked after the fix`, "");
+  p(
+    `After the second run, the same bulk-read questions were asked again through the relay, by hand (no Claude session): the 10,790-line file four times, the 5,226- and 38,907-line files once each. First with the new part instructions alone, then with the part readers at medium effort. Same files, questions and production settings as section 2. Line 6516 is where the stream event types are defined.`,
+    "",
+  );
+  p(`| Setting | Relay version | 10,790-line answer gives line 6516 | Bullets claiming something is "not in the files" | Charge per 10,790-line read (average) | Relay time, slowest of all ${verifyRuns[0].r.sweep.length} reads |`);
+  p(`|---|---|---|---|---:|---:|`);
+  for (const v of verifyRuns) {
+    const xl = v.r.sweep.filter((x) => x.tier === "XL");
+    const absence = xl.reduce((a, x) => a + (x.answer.match(/^\s*-\s*(\*\*)?not (in|found in|shown in) the (provided|shown)/gim) ?? []).length, 0);
+    const avgCharge = xl.reduce((a, x) => a + x.charged_cents, 0) / xl.length / 100;
+    const slowest = Math.max(...v.r.sweep.map((x) => x.relay_ms ?? 0));
+    p(`| ${v.label} | \`${v.r.prompt_version}\` | **${score(xl.map((x) => x.answer))}** | ${absence} | ${usd(avgCharge)} | ${sec(slowest)} |`);
+  }
+  p("");
+  const last = verifyRuns[verifyRuns.length - 1];
+  p(`Every read with ${last.short} (\`${last.r.prompt_version}\`, ${last.r.date}):`, "");
+  p(`| File | Read | Parts | Model calls | Relay time | Less Usage's charge | Status |`);
+  p(`|---|---:|---:|---:|---:|---:|---:|`);
+  for (const x of last.r.sweep) p(`| ${x.tier}: ${n(x.lines)} lines | ${x.repeat} | ${x.chunks} | ${x.calls} | ${sec(x.relay_ms)} | ${usd(x.charged_cents / 100)} | ${x.relay_status} |`);
+  p("");
+  for (const v of verifyRuns) {
+    p(`<details><summary>Answers with ${v.short}</summary>`, "");
+    for (const x of v.r.sweep) p(`**${x.tier}, read ${x.repeat}** (${x.chunks} parts, ${sec(x.relay_ms)})`, "", fence(x.answer), "");
+    p(`</details>`, "");
+  }
+}
+
+// 8. Findings, written after reading the results above.
+p(`## 8. What this shows`, "");
 p(findings ?? "_Findings not written yet: add docs/proof-data/run2/findings.md after reading the results._", "");
 
 p(`## Spend`, "");
 // What the Anthropic key was charged: the Claude Code sessions, plus the relay's own model calls at provider cost.
-const relayProviderUsd =
-  (r.sweep.reduce((a, s) => a + (s.provider_cost_cents ?? 0), 0) +
-    (r.codeWrite?.charged_cents ?? 0) / 1.25 +
-    r.sessions.filter((s) => s.with).reduce((a, s) => a + (s.with.lessusage_provider_cents ?? (s.with.lessusage_charged_cents ?? 0) / 1.25), 0)) /
-  100;
-const sessionsUsd = r.spend?.sessions_usd ?? 0;
-p(
-  `Second run, charged to the Anthropic key: Claude Code sessions ${usd(sessionsUsd, 2)} (with and without, all repeats, including the ones the spending limit stopped) plus the relay's model calls ${usd(relayProviderUsd, 2)} at provider cost: about ${usd(sessionsUsd + relayProviderUsd, 2)}. First run: about $1.18. Both runs together: about ${usd(1.18 + sessionsUsd + relayProviderUsd, 2)}, within the ~$5 benchmark budget.`,
-  "",
-);
+p(`Charged to the Anthropic key: the Claude Code sessions, plus the relay's own model calls at provider cost (from its metadata log).`, "");
+p(`| | Claude Code sessions | Relay model calls | Total |`);
+p(`|---|---:|---:|---:|`);
+for (const x of spend) p(`| ${x.label} | ${usd(x.sessions, 2)} | ${usd(x.relay, 2)} | ${usd(x.sessions + x.relay, 2)} |`);
+const total2 = spend.reduce((a, x) => a + x.sessions + x.relay, 0);
+p(`| First run | | | about $1.18 |`);
+p(`| **All proof runs** | | | **about ${usd(1.18 + total2, 2)}** (within the ~$5 benchmark budget) |`, "");
 
 writeFileSync("docs/PHASE0-PROOF.md", `${out.join("\n")}\n`);
 console.log(`Wrote docs/PHASE0-PROOF.md (second run from ${RUN2})`);

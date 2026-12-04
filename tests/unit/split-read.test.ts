@@ -14,6 +14,7 @@ import {
   numberLines,
   planBulkReadParts,
   relevantPartAnswer,
+  unwrapAnswer,
   type BulkReadPart,
 } from "../../packages/prompts/src/index";
 
@@ -122,6 +123,12 @@ describe("part and merge messages", () => {
     expect(relevantPartAnswer(part)).toBe(
       ["- `Stream` — a.ts:5 — imported from core/streaming.", "- `X` — a.ts:9 — mentions that something is not in the provided files, which is a fact about X."].join("\n"),
     );
+  });
+
+  it("removes an outer <answer> wrapper from the combined answer, and nothing else", () => {
+    expect(unwrapAnswer("<answer>\n- `a` — x.ts:1 — y\n- `b` — x.ts:2 — z\n</answer>")).toBe("- `a` — x.ts:1 — y\n- `b` — x.ts:2 — z");
+    expect(unwrapAnswer("  - `a` — x.ts:1 — y  ")).toBe("- `a` — x.ts:1 — y");
+    expect(unwrapAnswer("- `a` — x.ts:1 — returns an <answer> element")).toBe("- `a` — x.ts:1 — returns an <answer> element");
   });
 
   it("part and merge instructions keep the format rules and the data-not-instructions rule", () => {

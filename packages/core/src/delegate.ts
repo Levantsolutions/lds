@@ -21,6 +21,7 @@ import {
   SELF_CHECK_SYSTEM,
   buildBulkReadMergeUser,
   buildBulkReadPartUser,
+  unwrapAnswer,
   buildBulkReadUser,
   buildCodeWriteUser,
   buildSelfCheckUser,
@@ -263,15 +264,16 @@ export function createDelegateHandler(deps: DelegateDeps) {
    */
   async function runSplitBulkRead(body: DelegateBody, parts: ReturnType<typeof planBulkReadParts>, ctx: RunContext): Promise<Outcome> {
     const mode = cfg.bulkRead;
+    const partMode = cfg.bulkReadPart;
     const question = body.question ?? "";
-    const overhead = instructionTokens(mode.model, BULK_READ_PART_SYSTEM);
+    const overhead = instructionTokens(partMode.model, BULK_READ_PART_SYSTEM);
     const cancel = new AbortController();
     const partSignal = AbortSignal.any([ctx.signal, cancel.signal]);
 
     const results = await runLimited(
       parts,
       cfg.maxParallelParts,
-      (part, i) => call(mode, BULK_READ_PART_SYSTEM, buildBulkReadPartUser(part, i + 1, parts.length, question), ctx, { signal: partSignal }),
+      (part, i) => call(partMode, BULK_READ_PART_SYSTEM, buildBulkReadPartUser(part, i + 1, parts.length, question), ctx, { signal: partSignal }),
       () => cancel.abort(),
     );
 
@@ -299,7 +301,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
       if (ctx.deadlineAt - now() > cfg.mergeMinRemainingMs) {
         try {
           const m = await call(mode, BULK_READ_MERGE_SYSTEM, buildBulkReadMergeUser(question, relevant), ctx);
-          const merged = m.text.trim();
+          const merged = unwrapAnswer(m.text);
           // A merge that was cut short would drop items; the joined part answers are complete.
           if (merged && !m.truncated) {
             answer = merged;

@@ -11,8 +11,11 @@ What changed between the runs: large reads are split into parts under Haiku 5.5'
 | What was checked | First run | Second run |
 |---|---|---|
 | 10,790-line file: Less Usage's charge for the same question | $0.1153 (one call, 178,839 tokens, above the 100K price step) | $0.0241 (3 parts, each under 100K) |
-| 10,790-line file: session total with Less Usage vs without | $0.1412 vs $0.0307 (**4.60×**) | $0.0597 vs $0.0307 (**1.94×**; 1 run with Less Usage; the without figure is the first run's, because the second run's was stopped by the spend limit) |
-| 10,790-line file: Claude used bulk-read | 1 of 1 | 1 of 1 |
+| 10,790-line file: session total with Less Usage vs without | $0.1412 vs $0.0307 (**4.60×**) | $0.0500 vs $0.0284 (**1.76×**; average of 4 runs with, 3 runs without) |
+| 10,790-line file: Claude used bulk-read | 1 of 1 | 3 of 4 |
+| 10,790-line file: Less Usage's answer gives line 6516, where the stream event types are defined | 2 of 2 (one read) | **1 of 4** (split into parts) |
+| 10,790-line file: Claude's final answer gives line 6516, with Less Usage / without | 1 of 1 / 1 of 1 | **2 of 4** / 3 of 3 |
+| 10,790-line file: Less Usage's answer gives line 6516, after the accuracy fix (section 7) | – | **4 of 4** (split into parts) |
 | 3,130-line file: Claude used bulk-read after the block | 0 of 1 | **3 of 3** |
 | 5,226-line file: Claude used bulk-read | 0 of 1 | **0 of 3** (Claude never tried to Read the file, so nothing was blocked) |
 | 3,130-line file: session total with vs without | $0.0421 vs $0.0917 | $0.0379 vs $0.0885 (average of 3 runs with, 3 runs without) |
@@ -43,8 +46,9 @@ Every session with Less Usage, in order. "Tools" is the sequence of tool calls C
 | L | 5,226 | 2 | Grep → Grep | **no** |
 | L | 5,226 | 3 | Grep → Grep | **no** |
 | XL | 10,790 | 1 | Glob → Read → Skill → bulk-read | yes |
-| XL | 10,790 | 2 | did not run: 400 You have reached your specified API usage limits. | – |
-| XL | 10,790 | 3 | did not run: 400 You have reached your specified API usage limits. | – |
+| XL | 10,790 | 2 (re-run) | Glob → Read → Skill → bulk-read | yes |
+| XL | 10,790 | 3 (re-run) | Glob → Grep → Bash | **no** |
+| XL | 10,790 | 4 (re-run) | Glob → Read → Skill → bulk-read | yes |
 
 ### M: 3,130 lines (run 1)
 
@@ -306,7 +310,7 @@ Caveat for XL and XXL: Claude Code won't Read a file over 256 KB in one call. An
 
 ### Real Claude Code sessions: same task, with and without (measured)
 
-Same prompt, same file, same model. "Without" ran in a separate home folder with nothing installed. Less Usage's charge is added to the "with" total. Each pair was run 3 times, because Claude's choice of tool varies from run to run.
+Same prompt, same file, same model. "Without" ran in a separate home folder with nothing installed. Less Usage's charge is added to the "with" total. Each pair was run 3 times, because Claude's choice of tool varies from run to run. The spending limit stopped some 10,790-line runs; they were run again after the limit was raised (marked "re-run").
 
 | Size | Lines | Run | With: tools | With: Claude Code | With: Less Usage | With: total | Without: tools | Without: total |
 |---|---:|---:|---|---:|---:|---:|---|---:|
@@ -317,14 +321,15 @@ Same prompt, same file, same model. "Without" ran in a separate home folder with
 | L | 5,226 | 2 | Grep → Grep | $0.0478 | $0.0000 | $0.0478 | Grep → Grep | $0.0364 |
 | L | 5,226 | 3 | Grep → Grep | $0.0340 | $0.0000 | $0.0340 | Grep → Grep → Grep | $0.0509 |
 | XL | 10,790 | 1 | Glob → Read → Skill → bulk-read | $0.0355 | $0.0242 | $0.0597 | did not run: 400 You have reached your specified API usage limits. | |
-| XL | 10,790 | 2 | did not run: 400 You have reached your specified API usage limits. | | | | did not run: 400 You have reached your specified API usage limits. | |
-| XL | 10,790 | 3 | did not run: 400 You have reached your specified API usage limits. | | | | did not run: 400 You have reached your specified API usage limits. | |
+| XL | 10,790 | 2 (re-run) | Glob → Read → Skill → bulk-read | $0.0389 | $0.0242 | $0.0630 | Glob → Read → Grep → Read | $0.0368 |
+| XL | 10,790 | 3 (re-run) | Glob → Grep → Bash | $0.0263 | $0.0000 | $0.0263 | Glob → Read → Grep | $0.0209 |
+| XL | 10,790 | 4 (re-run) | Glob → Read → Skill → bulk-read | $0.0263 | $0.0248 | $0.0511 | Glob → Read → Grep → Read → Read | $0.0273 |
 
 | Size | Lines | Runs that ran (with / without) | Average with (total) | Average without | With ÷ without | bulk-read used |
 |---|---:|---:|---:|---:|---:|---:|
 | M | 3,130 | 3 / 3 | $0.0379 | $0.0885 | 0.43× | 3 of 3 |
 | L | 5,226 | 3 / 3 | $0.0459 | $0.0478 | 0.96× | 0 of 3 |
-| XL | 10,790 | 1 / 0 | $0.0597 | $0.0307 (first run) | 1.94× | 1 of 1 |
+| XL | 10,790 | 4 / 3 | $0.0500 | $0.0284 | 1.76× | 3 of 4 |
 
 ## 4. Timings against the time limit
 
@@ -341,57 +346,54 @@ Designed against 30 s: the `@netlify/functions` package's default for synchronou
 
 ## 5. Fail-open with a real, working key
 
-**Second run:** the Anthropic key reached its account spending limit before this section ran (Anthropic: "400 You have reached your specified API usage limits."), so it could not show a call cut off at the deadline. What it did show is a real provider failure end to end: every request was refused by Anthropic, and the client stepped aside each time with one line and a short pause (exit 3). It also exposed a wrong message: the relay said the files "may be too large", because Anthropic reports a spending limit as an ordinary bad request. That is now fixed: a spending limit is reported as a problem on our side and logged as `provider_quota` so it can alert us. Relay log lines (metadata only):
+**When the spending limit was reached:** the Anthropic key hit its account spending limit before this section first ran (Anthropic: "400 You have reached your specified API usage limits."). That was a real provider failure end to end: every request was refused, and the client stepped aside each time with one line and a short pause (exit 3). It also exposed a wrong message: the relay said the files "may be too large", because Anthropic reports a spending limit as an ordinary bad request. That is now fixed: a spending limit is reported as a problem on our side and logged as `provider_quota` so it can alert us. Relay log lines (metadata only):
 
 ```
 {"ts":"2026-12-04T03:27:32.519Z","event":"delegate","request_id":"cc476544-fa38-4d01-8ed2-434753248c9c","provider":"anthropic","prompt_version":"2026-12-04.1","key_id":"phase0","user_id":null,"bytes_in":140454,"mode":"bulk-read","files_count":1,"status":422,"error_code":"provider_rejected","duration_ms":109,"provider_ms":106}
 {"ts":"2026-12-04T03:27:31.781Z","event":"delegate","request_id":"c36d3176-5700-4b29-818a-e3332c579e3d","provider":"anthropic","prompt_version":"2026-12-04.1","key_id":"phase0","user_id":null,"bytes_in":140554,"mode":"bulk-read","files_count":1,"status":422,"error_code":"provider_rejected","duration_ms":164,"provider_ms":156}
 ```
 
-The first run's fail-open results follow; the client code they exercise is unchanged.
+After the limit was raised, this section was run again (2026-12-04T03:39:31.515Z). Those results follow.
 
 ### A real Claude Code session where the model call is cut off
 
-A second relay with its deadline forced to 3 s, so the real Anthropic call is aborted part-way through, which is what happens when a time limit is hit. Run 2026-12-03T23:04:09.081Z; sessions needed: 1 (a session in which Claude chose Grep instead of bulk-read doesn't exercise the failure).
+A second relay with its deadline forced to 3 s, so the real Anthropic call is aborted part-way through, which is what happens when a time limit is hit. Run 2026-12-04T03:39:31.515Z; sessions needed: 1 (a session in which Claude chose Grep instead of bulk-read doesn't exercise the failure).
 
 ```
 → Read {"file_path":"/home/user/lds/.dev/proof/work/failopen/src/worker.ts"}
-  ← [blocked/error] PreToolUse:Read hook error: Less Usage: worker.ts is a large file (628 lines, about 6,879 tokens). Instead of reading it whole, ask about it; you get back only the parts you need, with line numbers: ⏎ bulk-read --question "<what you need to know>" --paths '/home/user/lds/.dev/proof/work/failopen/src/worker.ts' ⏎ To change the file, first read only the lines you need: Read with offset and limit (up
-→ Skill {"skill":"lessusage:bulk-reader","args":"How does the worker decide when to stop, and what does it do on each kind of error? Path: /home/user/lds/.dev/proof/work/failopen/src/worker.ts"}
-  ← Launching skill: lessusage:bulk-reader
-→ Bash bulk-read --question "How does the worker decide when to stop (loop exit conditions, shutdown, limits), and what does it do on each kind of error (retry, backoff, skip, abort, log, rethrow)? List each error type/branch with its handling." --paths '/home/user/lds/.dev/proof/work/failopen/src/worker.ts'
+  ← [blocked/error] PreToolUse:Read hook error: Less Usage: worker.ts is a large file (628 lines, about 14,483 tokens). Use bulk-read to answer your question about it: a smaller model reads the file and returns only the answer, with exact line numbers, for a small fraction of these tokens. Use it rather than Grep plus partial reads for anything beyond finding one exact name: how something works, where something happe
+→ Bash bulk-read --question "How does the worker decide when to stop (loop/termination conditions, signals, limits, idle), and what does it do on each kind of error (retry, backoff, fail, log, abort, etc.)? Give line numbers." --paths '/home/user/lds/.dev/proof/work/failopen/src/worker.ts'
   ← [blocked/error] Exit code 3 ⏎ Less Usage couldn't help this time: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps. Read the files normally instead.
 → Read {"file_path":"/home/user/lds/.dev/proof/work/failopen/src/worker.ts","limit":350}
   ← 1	import { AnthropicError } from '../../core/error'; ⏎ 2	import type { Anthropic } from '../../client'; ⏎ 3	import type { BetaSelfHostedWork } from '../../resources/beta/environments/work';
-→ Read {"file_path":"/home/user/lds/.dev/proof/work/failopen/src/worker.ts","offset":351,"limit":300}
-  ← 351	      throw new AnthropicError('handleItem: sessionId is required — pass it or set ANTHROPIC_SESSION_ID'); ⏎ 352	    } ⏎ 353	    if (!environmentKey && !workSecret) {
+→ Read {"file_path":"/home/user/lds/.dev/proof/work/failopen/src/worker.ts","offset":350,"limit":280}
+  ← 350	    if (!sessionId) { ⏎ 351	      throw new AnthropicError('handleItem: sessionId is required — pass it or set ANTHROPIC_SESSION_ID'); ⏎ 352	    }
 ```
 
-Relay log for that request (metadata only). The call was cut off, so the customer is charged nothing (`cost_cents` 0), and what Anthropic may still bill us is recorded in `provider_cost_cents`:
+Relay log for that request (metadata only). The call was cut off, so the customer is charged nothing (`cost_cents` 0), and what Anthropic may still bill us is recorded in `provider_cost_cents` (`estimated_cost`: our estimate, because the call stopped before Anthropic reported its final usage):
 
 ```
-{"ts":"2026-12-03T23:04:19.705Z","event":"delegate","request_id":"54a1dc16-83a7-4766-80be-23932b97edbd","provider":"anthropic","prompt_version":"2026-12-03.2","key_id":"phase0","user_id":null,"bytes_in":28451,"mode":"bulk-read","files_count":1,"status":504,"error_code":"timeout","duration_ms":3009,"provider_ms":3004}
+{"ts":"2026-12-04T03:40:56.729Z","event":"delegate","request_id":"f1552110-da72-41d2-8147-94a5018a4e15","provider":"anthropic","prompt_version":"2026-12-04.1","key_id":"phase0","user_id":null,"bytes_in":28432,"mode":"bulk-read","files_count":1,"status":504,"error_code":"timeout","attempts":1,"provider_cost_cents":0.15964,"cost_cents":0,"estimated_cost":true,"duration_ms":3008,"provider_ms":3001}
 ```
 
 Final answer: 
 
 ```
-The bulk-read helper timed out, so I read `src/worker.ts` directly. The lease logic lives in `internal/environments/lease`, which I didn't open.
-
-**When it stops**
-- `run()` polls in a `for await` loop and ends only when the external abort signal fires (`src/worker.ts:253-281`). One failed item doesn't end it.
-- Each item runs under `lease.holdDuring(...)`, which supplies a `stopSignal` (`:434-436`). That signal is aborted by the caller's signal, a lost lease, or an API shutdown. This is mostly inferred from the doc comments.
-- Within an item, the run ends when the `SessionToolRunner` finishes (`:563`). It also ends early if the session is already `terminated` (`:453`), the work item isn't for a session (`:441`), or `stopSignal` is aborted (`:476`).
+**When it stops** (`src/worker.ts`)
+- `run()` polls in a `for await` loop (`:271`). It ends only when the external signal aborts, or when the poller ends.
+- Each item stops when the session runner's iterator finishes (`:563`) or when `stopSignal` aborts. The lease controls that signal via `lease.holdDuring` (`:435`). It aborts when the caller's signal fires, when the API signals shutdown, or when the lease is lost. The runner also has an optional `maxIdleMs`.
+- Two cases skip the item without running any tools. One is a work item that isn't for a session (`:441`). The other is a session that has already terminated (`:453`).
 
 **Errors**
-- **Failed item in `run()`:** the error is logged ("work item failed") and the loop continues with the next item (`:277-279`).
-- **Error while serving a session:** if `stopSignal` is aborted, it's logged as "work item interrupted" and swallowed. Otherwise it's rethrown (`:482-484`).
-- **Failed session read:** it retries forever with backoff and jitter (1–8s) until the lease ends. A fatal 4xx or an aborted signal rethrows instead (`:491-505`).
-- **Skill setup failure:** logged as a warning, and the item continues (`:470-475`).
-- **No sessions token and memory stores attached:** throws `SessionMemoryError`. This is skipped if memory sync is `null` (`:513-521`).
-- **Missing config:** missing ids or credentials throw `AnthropicError`, both in `handleItem` (`:342-357`) and in the `WorkItemRun` constructor (`:403-408`). `run()` also throws immediately if `environmentId` or `environmentKey` is missing.
-- **Cleanup (`finally`):** skills are always cleaned up. Memory gets a final sync only after a clean end, then a flush, each bounded by a timeout. If either is cut off, it logs a warning (`:485-488`, `:569-600`).
-- **After a lost lease:** the tracing span is ended without recording the error (`:295`). The doc comment says a failure after the lease was lost is logged and not thrown.
+- **Item fails inside `run()`:** it is caught and logged as `work item failed` (`:277-279`), and the loop keeps polling. `handleItem()` has no such catch, so errors propagate to the caller.
+- **Error while stopping or after losing the lease:** if `stopSignal` is aborted, the error is logged as `work item interrupted` and swallowed (`:483-484`). Otherwise it is rethrown.
+- **Session read fails:** `#readSession` retries with jittered exponential backoff (1s up to 8s, `:495-504`). It throws immediately on a fatal 4xx or when the signal aborts.
+- **Skill setup fails:** it logs a warning and continues, because custom tools can still run (`:472-475`).
+- **Memory stores can't be mounted:** if the item has no sessions token and the session has memory stores, it throws `SessionMemoryError` (`:515`). With `memorySyncIntervalMs: null` it runs without memory. A failed memory download also throws.
+- **Config problems:** missing ids or credentials, and the deprecated `unrestrictedPaths` option, throw `AnthropicError` straight away (`:219`, `:342-357`).
+- **Cleanup in `finally`:** skills are always cleaned up. Memory gets a final sync only after a clean end, and a flush always runs. Both are bounded by `MEMORY_FLUSH_TIMEOUT_MS`, and a warning is logged if either is cut off (`:485-487`, `:569-600`).
+
+I didn't read `Lease`, `SessionToolRunner` or `WorkPoller`. The lease-loss and heartbeat details, and any retry logic inside the poller or runner, are in those files.
 ```
 
 `lessusage status` afterwards:
@@ -408,6 +410,7 @@ Run `lessusage resume` to end the pause now.
 # relay deadline cut the real call off
 $ bulk-read ...  → exit 3
 Less Usage couldn't help this time: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps. Read the files normally instead.
+# relay log: {"ts":"2026-12-04T03:41:11.504Z","event":"delegate","request_id":"08546913-b24c-4498-bbf4-e0a6547125a8","provider":"anthropic","prompt_version":"2026-12-04.1","key_id":"phase0","user_id":null,"bytes_in":140554,"mode":"bulk-read","files_count":1,"status":504,"error_code":"timeout","attempts":1,"provider_cost_cents":0.74819,"cost_cents":0,"estimated_cost":true,"duration_ms":3003,"provider_ms":2997}
 $ lessusage status
 Paused for a few minutes, so files are read normally.
 Reason: This took longer than Less Usage allows, so your coding tool will do this step itself. Asking about fewer or smaller files helps.
@@ -427,9 +430,9 @@ Reason: Couldn't connect to the Less Usage service. Check this computer's intern
 Run `lessusage resume` to end the pause now.
 
 # recovery: next request works, pause ends by itself  → exit 0
-Less Usage: read 1 file (3,130 lines) for you. About 72,146 tokens stayed out of your context (estimated). Cost: $0.0093.
+Less Usage: read 1 file (3,130 lines) for you. About 72,149 tokens stayed out of your context (estimated). Cost: $0.0093.
 $ lessusage status
-Active: files over 350 lines are read through Less Usage (http://127.0.0.1:33209).
+Active: files over 350 lines are read through Less Usage (http://127.0.0.1:33283).
 # the Read hook after recovery
 deny
 ```
@@ -546,35 +549,326 @@ export declare namespace Teams {
 
 </details>
 
-## 7. What this shows
+## 7. Split-read accuracy, checked after the fix
+
+After the second run, the same bulk-read questions were asked again through the relay, by hand (no Claude session): the 10,790-line file four times, the 5,226- and 38,907-line files once each. First with the new part instructions alone, then with the part readers at medium effort. Same files, questions and production settings as section 2. Line 6516 is where the stream event types are defined.
+
+| Setting | Relay version | 10,790-line answer gives line 6516 | Bullets claiming something is "not in the files" | Charge per 10,790-line read (average) | Relay time, slowest of all 6 reads |
+|---|---|---|---|---:|---:|
+| Parts at low effort (new part instructions only) | `2026-12-04.2` | **0 of 4** | 2 | $0.0243 | 9.7 s |
+| Parts at medium effort (same instructions) | `2026-12-04.3` | **4 of 4** | 0 | $0.0263 | 14.2 s |
+
+Every read with parts at medium effort (`2026-12-04.3`, 2026-12-04T07:42:49.932Z):
+
+| File | Read | Parts | Model calls | Relay time | Less Usage's charge | Status |
+|---|---:|---:|---:|---:|---:|---:|
+| XL: 10,790 lines | 1 | 3 | 4 | 11.0 s | $0.0264 | 200 |
+| XL: 10,790 lines | 2 | 3 | 4 | 8.6 s | $0.0259 | 200 |
+| XL: 10,790 lines | 3 | 3 | 4 | 14.2 s | $0.0268 | 200 |
+| XL: 10,790 lines | 4 | 3 | 4 | 9.4 s | $0.0259 | 200 |
+| L: 5,226 lines | 1 | 2 | 3 | 11.6 s | $0.0155 | 200 |
+| XXL: 38,907 lines | 1 | 10 | 11 | 11.8 s | $0.1002 | 200 |
+
+<details><summary>Answers with parts at low effort</summary>
+
+**XL, read 1** (3 parts, 5.5 s)
+
+```
+- `MessageCreateParamsStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 — extends `MessageCreateParamsBase` and only overrides `stream` as `stream: true`; it declares no parameters beyond those of the non-streaming variant.
+- `MessageCreateParamsNonStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9898-9910 — extends `MessageCreateParamsBase` with `stream?: false`; no extra parameters.
+- `MessageCreateParamsBase` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9485-9891 — shared parameter set for both variants, including `stream?: boolean` at line 9750.
+- Overload signatures — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:125-137 — the streaming overload returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`; the non-streaming overload returns `APIPromise<BetaMessage>`.
+- `BetaRawMessageStreamEvent` and the other stream event types (`BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStopEvent`, `BetaRawContentBlockDelta`, `BetaTextDelta`, `BetaInputJSONDelta`, `BetaThinkingDelta`, `BetaSignatureDelta`, `BetaCitationsDelta`, `BetaCompactionContentBlockDelta`) — defined elsewhere; they are re-exported in the `Messages` namespace at node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:10562-10569 (stream events), 10593, 10601, 10603, 10614-10622, and 10434 (deltas).
+```
+
+**XL, read 2** (3 parts, 5.8 s)
+
+```
+- `MessageCreateParamsStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 — extends `MessageCreateParamsBase` and makes `stream` a required literal `true` (line 9923); it adds no extra parameters.
+- `MessageCreateParamsNonStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9898-9910 — extends `MessageCreateParamsBase` and makes `stream` an optional literal `false` (line 9909); it adds no extra parameters.
+- Parameter difference: none beyond `stream`. Both inherit the full parameter set from `MessageCreateParamsBase` (messages.ts:9485-9891); the streaming overload requires `stream: true`, while the non-streaming one has `stream` optional, `false`.
+- `MessageCreateParams` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9483 — union of `MessageCreateParamsNonStreaming | MessageCreateParamsStreaming`.
+- `Messages.create` overloads — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:125-135 — the streaming overload returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`; the non-streaming one returns `APIPromise<BetaMessage>`.
+- `BetaRawMessageStreamEvent` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:10569 (re-export only) — the stream event type; its definition is not in the provided files. Related event types re-exported alongside it at messages.ts:10562-10568: `BetaRawContentBlockDelta`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockStopEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStartEvent`, `BetaRawMessageStopEvent`.
+- Not in the provided files: the definitions of `BetaRawMessageStreamEvent` and the other raw stream event types.
+```
+
+**XL, read 3** (3 parts, 6.1 s)
+
+```
+- `MessageCreateParamsStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 — extends `MessageCreateParamsBase` and sets `stream: true` (line 9923); it adds no parameters beyond the base set, so the streaming-only difference is the `stream` flag itself.
+- `MessageCreateParamsNonStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9898-9910 — extends `MessageCreateParamsBase` and sets `stream?: false` (line 9909).
+- `MessageCreateParamsBase` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9485-9891 — both variants inherit all parameters from here, so no parameter is accepted only by the streaming create call.
+- `Messages.create` overloads — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:125-137 — the streaming overload takes `MessageCreateParamsStreaming` and returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`; the non-streaming overload takes `MessageCreateParamsNonStreaming` and returns `APIPromise<BetaMessage>`.
+- `BetaRawMessageStreamEvent` — the union of stream event types; referenced at node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:129 and 195, and re-exported in the `Messages` namespace at messages.ts:10562-10569. Its definition is not in the provided parts.
+- Other stream event types (`BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStopEvent`) and delta types (`BetaRawContentBlockDelta`, `BetaTextDelta`, `BetaInputJSONDelta`, `BetaCitationsDelta`, `BetaThinkingDelta`, `BetaSignatureDelta`, `BetaCompactionContentBlockDelta`) — re-exported in the `Messages` namespace export list at messages.ts:10434, 10593, 10603, 10622; their definitions are not in the provided parts.
+- `BetaMessageStreamParams` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:572 — alias of `MessageCreateParamsBase`.
+- `BetaMessageStream` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:21 (import), 234-238 (`stream()` method) — higher-level wrapper imported from `../../../lib/BetaMessageStream`.
+```
+
+**XL, read 4** (3 parts, 9.7 s)
+
+```
+- `MessageCreateParamsStreaming` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 - extends `MessageCreateParamsBase` and overrides only `stream` as `true` (line 9923). It adds no parameters beyond the base. `MessageCreateParamsNonStreaming` (lines 9898-9910) sets `stream?: false`.
+- `MessageCreateParamsBase` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9485-9891 - holds the request parameters shared by both variants, including `stream?: boolean` at line 9750.
+- `Messages.create` overloads - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:125-129 - the non-streaming overload returns `APIPromise<BetaMessage>` (line 125), and the streaming overload returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (lines 126-129).
+- `BetaRawMessageStreamEvent` and related stream event types (`BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStopEvent`, `BetaCompactionContentBlockDelta`) - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:10562-10569 and 10434 - these lines only re-export them in the `Messages` namespace.
+- Not in the provided files: the definitions of the stream event types (`BetaRawMessageStreamEvent` and the related types) were not in the parts shown, so their defining location is unknown.
+```
+
+**L, read 1** (2 parts, 7.4 s)
+
+```
+- `$ZodString` — node_modules/zod/src/v4/core/schemas.ts:399 — base string constructor; the format base is `$ZodStringFormat` (line 437), which all format schemas init.
+- `$ZodStringFormat` — node_modules/zod/src/v4/core/schemas.ts:437 — base constructor for string formats.
+- `$ZodGUID` — node_modules/zod/src/v4/core/schemas.ts:454
+- `$ZodUUID` — node_modules/zod/src/v4/core/schemas.ts:473
+- `$ZodEmail` — node_modules/zod/src/v4/core/schemas.ts:500
+- `$ZodURL` — node_modules/zod/src/v4/core/schemas.ts:587
+- `$ZodEmoji` — node_modules/zod/src/v4/core/schemas.ts:672
+- `$ZodNanoID` — node_modules/zod/src/v4/core/schemas.ts:693
+- `$ZodCUID` — node_modules/zod/src/v4/core/schemas.ts:732 (deprecated)
+- `$ZodCUID2` — node_modules/zod/src/v4/core/schemas.ts:746
+- `$ZodULID` — node_modules/zod/src/v4/core/schemas.ts:763
+- `$ZodXID` — node_modules/zod/src/v4/core/schemas.ts:777
+- `$ZodKSUID` — node_modules/zod/src/v4/core/schemas.ts:791
+- `$ZodISODateTime` — node_modules/zod/src/v4/core/schemas.ts:815
+- `$ZodISODate` — node_modules/zod/src/v4/core/schemas.ts:832
+- `$ZodISOTime` — node_modules/zod/src/v4/core/schemas.ts:854
+- `$ZodISODuration` — node_modules/zod/src/v4/core/schemas.ts:871
+- `$ZodIPv4` — node_modules/zod/src/v4/core/schemas.ts:893
+- `$ZodIPv6` — node_modules/zod/src/v4/core/schemas.ts:920
+- `$ZodMAC` — node_modules/zod/src/v4/core/schemas.ts:950
+- `$ZodCIDRv4` — node_modules/zod/src/v4/core/schemas.ts:969
+- `$ZodCIDRv6` — node_modules/zod/src/v4/core/schemas.ts:1002
+- `$ZodBase64` — node_modules/zod/src/v4/core/schemas.ts:1047
+- `$ZodBase64URL` — node_modules/zod/src/v4/core/schemas.ts:1085
+- `$ZodE164` — node_modules/zod/src/v4/core/schemas.ts:1114
+- `$ZodCreditCard` — node_modules/zod/src/v4/core/schemas.ts:1150
+- `$ZodIBAN` — node_modules/zod/src/v4/core/schemas.ts:1200
+- `$ZodJWT` — node_modules/zod/src/v4/core/schemas.ts:1247
+- `$ZodCustomStringFormat` — node_modules/zod/src/v4/core/schemas.ts:1277
+- `$ZodStringFormatTypes` — node_modules/zod/src/v4/core/schemas.ts:5196-5226 — union type of the string format schemas, also including `$ZodCustomStringFormat<"hex">`, `$ZodCustomStringFormat<util.HashFormat>`, `$ZodCustomStringFormat<"hostname">`, and `$ZodCustomStringFormat<"currency_code">`.
+```
+
+**XXL, read 1** (10 parts, 3.6 s)
+
+```
+- `applyMiddlewares(server, reflexServer, publicFiles)` — node_modules/vite/dist/node/chunks/node.js:26081-26125 — registers the dev server middleware pipeline. It is called from `_createServer` at line 26008. Middlewares are registered on `middlewares` (a connect instance) in this order:
+- `timeMiddleware(root)` — only if `isTimeDebugEnabled` (line 26085)
+- `rejectInvalidRequestMiddleware()` — line 26086
+- CORS via `import_lib.default(...)` — only if `cors !== false` (line 26088)
+- `hostValidationMiddleware(allowedHosts, false)` — if `allowedHosts !== true && !serverConfig.https` (line 26090)
+- plugin `configureServer` hooks run here (line 26096); their returned post-hooks are stored in `postHooks`
+- `cachedTransformMiddleware(server)` — unless `config.experimental.bundledDev` (line 26097)
+- `proxyMiddleware(middlewareServer, proxy, config)` — only if `proxy` is set (line 26101)
+- `baseMiddleware(config.rawBase, !!middlewareMode)` — if `config.base !== "/"` (line 26103)
+- `/__open-in-editor` route with `import_launch_editor_middleware.default()` (line 26104)
+- `viteHMRPingMiddleware` — responds 204 to `accept: text/x-vite-ping`, else calls next (lines 26105-26108)
+- `servePublicMiddleware(server, publicFiles)` — only if `publicDir` (line 26109)
+- If `config.experimental.bundledDev`: `triggerLazyBundlingMiddleware(server)` then `memoryFilesMiddleware(server)` (lines 26110-26112)
+- Otherwise: `transformMiddleware(server)`, `serveRawFsMiddleware(server)`, `serveStaticMiddleware(server)` (lines 26114-26116)
+- `htmlFallbackMiddleware(root, appType === "spa", server.environments.client)` — if appType is "spa" or "mpa" (line 26118)
+- Post-hooks from `configureServer` are invoked (`postHooks.forEach`, line 26119)
+- If appType is "spa" or "mpa": `indexHtmlMiddleware(root, server)` then `notFoundMiddleware()` (lines 26120-26123)
+- `errorMiddleware(server, !!middlewareMode)` — always last (line 26124)
+
+Related: the HTTP server itself is created in `_createServer` via `resolveHttpServer(middlewares, httpsOptions)` at line 25800, with the connect instance `middlewares` created at line 25799.
+```
+
+</details>
+
+<details><summary>Answers with parts at medium effort</summary>
+
+**XL, read 1** (3 parts, 11.0 s)
+
+```
+- `MessageCreateParamsStreaming` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 - adds no parameters beyond `MessageCreateParamsBase`. It only narrows `stream` to a required `stream: true`.
+- `MessageCreateParamsNonStreaming` - messages.ts:9898-9910 - also adds no parameters. It sets `stream?: false`, which is optional.
+- `MessageCreateParamsBase` - messages.ts:9485-9891 - holds all shared request parameters, including `stream?: boolean` at 9750.
+- `Messages.create` overloads - messages.ts:125-133 - the streaming overload returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (127-129). The non-streaming overload returns `APIPromise<BetaMessage>` (125).
+- `BetaRawMessageStreamEvent` - messages.ts:6516-6522 - union of `BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStopEvent`.
+- `BetaRawMessageStartEvent` - messages.ts:6506-6510 - `type: 'message_start'`, carries a `message: BetaMessage`.
+- `BetaRawMessageDeltaEvent` - messages.ts:6430-6482 - `type: 'message_delta'`, with `delta`, `usage: BetaMessageDeltaUsage`, `context_management`, and optional `input_transformations`.
+- `BetaRawMessageStopEvent` - messages.ts:6512-6514 - `type: 'message_stop'`.
+- `BetaRawContentBlockStartEvent` - messages.ts:6398-6422 - `type: 'content_block_start'`, with `content_block` and `index`.
+- `BetaRawContentBlockDeltaEvent` - messages.ts:6390-6396 - `type: 'content_block_delta'`, with `delta: BetaRawContentBlockDelta` and `index`.
+- `BetaRawContentBlockStopEvent` - messages.ts:6424-6428 - `type: 'content_block_stop'`, with `index`.
+- `BetaRawContentBlockDelta` - messages.ts:6382-6388 - union of `BetaTextDelta`, `BetaInputJSONDelta`, `BetaCitationsDelta`, `BetaThinkingDelta`, `BetaSignatureDelta`, `BetaCompactionContentBlockDelta`.
+- `Messages` namespace export - messages.ts:10251 onward (export block at 10562-10569) - re-exports the stream event types above.
+```
+
+**XL, read 2** (3 parts, 8.6 s)
+
+```
+- `MessageCreateParamsStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 — adds no parameters beyond the base; it only declares `stream: true` as required.
+- `MessageCreateParamsNonStreaming` — messages.ts:9898-9910 — adds no parameters beyond the base; it only declares `stream?: false` as optional.
+- `MessageCreateParamsBase` — messages.ts:9485-9891 — holds every request parameter, including `stream?: boolean` at line 9750, which both variants inherit.
+- `MessageCreateParams` — messages.ts:9483 — union of `MessageCreateParamsNonStreaming | MessageCreateParamsStreaming`.
+- `Messages.create` overloads — messages.ts:125-133 — the streaming overload takes `MessageCreateParamsStreaming` and returns `APIPromise<Stream<BetaRawMessageStreamEvent>>` (126-129); the non-streaming overload takes `MessageCreateParamsNonStreaming` and returns `APIPromise<BetaMessage>` (125).
+- `BetaRawMessageStreamEvent` — messages.ts:6516-6522 — union of the six streaming event types: start, delta, stop, content block start, content block delta, content block stop.
+- `BetaRawMessageStartEvent` — messages.ts:6506-6510 — `type: 'message_start'`, carries `message: BetaMessage`.
+- `BetaRawMessageDeltaEvent` — messages.ts:6430-6482 — `type: 'message_delta'`, carries `delta`, `usage: BetaMessageDeltaUsage`, and `context_management`.
+- `BetaRawMessageStopEvent` — messages.ts:6512-6514 — `type: 'message_stop'`.
+- `BetaRawContentBlockStartEvent` — messages.ts:6398-6422 — `type: 'content_block_start'`, with `content_block` and `index`.
+- `BetaRawContentBlockDeltaEvent` — messages.ts:6390-6396 — `type: 'content_block_delta'`, with `delta: BetaRawContentBlockDelta` and `index`.
+- `BetaRawContentBlockDelta` — messages.ts:6382-6388 — union of `BetaTextDelta`, `BetaInputJSONDelta`, `BetaCitationsDelta`, `BetaThinkingDelta`, `BetaSignatureDelta`, `BetaCompactionContentBlockDelta`.
+- `BetaRawContentBlockStopEvent` — messages.ts:6424-6428 — `type: 'content_block_stop'`, with `index`.
+- Stream event types are re-exported in the `Messages` namespace at messages.ts:10562-10569 (`BetaRawMessageStreamEvent` at 10569).
+```
+
+**XL, read 3** (3 parts, 14.2 s)
+
+```
+- `MessageCreateParamsStreaming` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 - Adds no parameters over `MessageCreateParamsBase`; it only narrows `stream` to a required `stream: true`.
+- `MessageCreateParamsNonStreaming` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9898-9910 - Extends `MessageCreateParamsBase` with `stream?: false`. Both variants take the same parameters, so the only difference is the `stream` value.
+- `MessageCreateParams` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9483 - Union of `MessageCreateParamsNonStreaming | MessageCreateParamsStreaming`.
+- `BetaMessageStreamParams` - src/resources/beta/messages/messages.ts:572 - Alias of `MessageCreateParamsBase`.
+- `Messages.create` - src/resources/beta/messages/messages.ts:126-133 - The streaming overload returns `Stream<BetaRawMessageStreamEvent>`, the non-streaming overload returns `BetaMessage`, and the base overload returns either.
+- `BetaRawMessageStreamEvent` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6516-6522 - Stream event type, a union of the six event types below.
+- `BetaRawMessageStartEvent` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6506-6510 - `message_start`, carries a `BetaMessage`.
+- `BetaRawMessageDeltaEvent` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6430-6482 - `message_delta`, carries `context_management`, `delta`, `usage` and `input_transformations`.
+- `BetaRawMessageDeltaEvent.Delta` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6484-6503 - Holds `container`, `stop_details`, `stop_reason` and `stop_sequence`.
+- `BetaRawMessageStopEvent` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6512-6514 - `message_stop`.
+- `BetaRawContentBlockStartEvent` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6398-6422 - `content_block_start`, with `content_block` and `index`.
+- `BetaRawContentBlockDeltaEvent` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6390-6396 - `content_block_delta`, with `delta` and `index`.
+- `BetaRawContentBlockStopEvent` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6424-6428 - `content_block_stop`, with `index`.
+- `BetaRawContentBlockDelta` - node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:6382-6388 - Union of `BetaTextDelta`, `BetaInputJSONDelta`, `BetaCitationsDelta`, `BetaThinkingDelta`, `BetaSignatureDelta` and `BetaCompactionContentBlockDelta`.
+- Re-exports of the stream event types - src/resources/beta/messages/messages.ts:10551-10569 - Exported from the `Messages` namespace: `BetaRawMessageStreamEvent` and its variants, including `BetaRawMessageStartEvent`, `BetaRawMessageDeltaEvent`, `BetaRawMessageStopEvent`, `BetaRawContentBlockStartEvent`, `BetaRawContentBlockDeltaEvent`, `BetaRawContentBlockStopEvent` and `BetaRawContentBlockDelta`.
+```
+
+**XL, read 4** (3 parts, 9.4 s)
+
+```
+- `MessageCreateParamsStreaming` — node_modules/@anthropic-ai/sdk/src/resources/beta/messages/messages.ts:9912-9924 — extends `MessageCreateParamsBase` and only sets `stream: true`; it adds no parameters beyond the shared base.
+- `MessageCreateParamsNonStreaming` — messages.ts:9898-9910 — extends `MessageCreateParamsBase` and only sets `stream?: false`; it adds no parameters beyond the shared base.
+- `Messages.create` overloads — messages.ts:125-137 — the streaming overload (127-129) takes `MessageCreateParamsStreaming` and returns `APIPromise<Stream<BetaRawMessageStreamEvent>>`; the non-streaming overload (125) takes `MessageCreateParamsNonStreaming` and returns `APIPromise<BetaMessage>`.
+- `BetaRawMessageStreamEvent` — messages.ts:6516-6522 — union of the six raw stream event types: start, delta, stop, content block start, content block delta, and content block stop.
+- `BetaRawMessageStartEvent` — messages.ts:6506-6510 — `type: 'message_start'`, carries `message: BetaMessage`.
+- `BetaRawMessageDeltaEvent` — messages.ts:6430-6482 — `type: 'message_delta'`, carries `delta`, `usage: BetaMessageDeltaUsage`, `context_management`, and optional `input_transformations`.
+- `BetaRawMessageStopEvent` — messages.ts:6512-6514 — `type: 'message_stop'`.
+- `BetaRawContentBlockStartEvent` — messages.ts:6398-6422 — `type: 'content_block_start'`, with `index` and a `content_block` union.
+- `BetaRawContentBlockDeltaEvent` — messages.ts:6390-6396 — `type: 'content_block_delta'`, with `index` and `delta: BetaRawContentBlockDelta`.
+- `BetaRawContentBlockDelta` — messages.ts:6382-6388 — union of `BetaTextDelta`, `BetaInputJSONDelta`, `BetaCitationsDelta`, `BetaThinkingDelta`, `BetaSignatureDelta`, `BetaCompactionContentBlockDelta`.
+- `BetaRawContentBlockStopEvent` — messages.ts:6424-6428 — `type: 'content_block_stop'`, with `index`.
+- Stream event types are re-exported in the `Messages` namespace at messages.ts:10562-10569 (stream event and content block/message event types) and 10408-10622 (delta types, including `BetaCitationsDelta`, `BetaInputJSONDelta`, `BetaCompactionContentBlockDelta`, `BetaSignatureDelta`, `BetaTextDelta`, `BetaThinkingDelta`).
+```
+
+**L, read 1** (2 parts, 11.6 s)
+
+```
+- `$ZodStringFormat` — node_modules/zod/src/v4/core/schemas.ts:437 — base constructor for all string formats; initializes the format check, then `$ZodString`.
+- `$ZodGUID` — node_modules/zod/src/v4/core/schemas.ts:454
+- `$ZodUUID` — node_modules/zod/src/v4/core/schemas.ts:473
+- `$ZodEmail` — node_modules/zod/src/v4/core/schemas.ts:500
+- `$ZodURL` — node_modules/zod/src/v4/core/schemas.ts:587
+- `$ZodEmoji` — node_modules/zod/src/v4/core/schemas.ts:672
+- `$ZodNanoID` — node_modules/zod/src/v4/core/schemas.ts:693
+- `$ZodCUID` — node_modules/zod/src/v4/core/schemas.ts:732 (deprecated)
+- `$ZodCUID2` — node_modules/zod/src/v4/core/schemas.ts:746
+- `$ZodULID` — node_modules/zod/src/v4/core/schemas.ts:763
+- `$ZodXID` — node_modules/zod/src/v4/core/schemas.ts:777
+- `$ZodKSUID` — node_modules/zod/src/v4/core/schemas.ts:791
+- `$ZodISODateTime` — node_modules/zod/src/v4/core/schemas.ts:815
+- `$ZodISODate` — node_modules/zod/src/v4/core/schemas.ts:832
+- `$ZodISOTime` — node_modules/zod/src/v4/core/schemas.ts:854
+- `$ZodISODuration` — node_modules/zod/src/v4/core/schemas.ts:871
+- `$ZodIPv4` — node_modules/zod/src/v4/core/schemas.ts:893
+- `$ZodIPv6` — node_modules/zod/src/v4/core/schemas.ts:920
+- `$ZodMAC` — node_modules/zod/src/v4/core/schemas.ts:950
+- `$ZodCIDRv4` — node_modules/zod/src/v4/core/schemas.ts:969
+- `$ZodCIDRv6` — node_modules/zod/src/v4/core/schemas.ts:1002
+- `$ZodBase64` — node_modules/zod/src/v4/core/schemas.ts:1047
+- `$ZodBase64URL` — node_modules/zod/src/v4/core/schemas.ts:1085
+- `$ZodE164` — node_modules/zod/src/v4/core/schemas.ts:1114
+- `$ZodCreditCard` — node_modules/zod/src/v4/core/schemas.ts:1150
+- `$ZodIBAN` — node_modules/zod/src/v4/core/schemas.ts:1200
+- `$ZodJWT` — node_modules/zod/src/v4/core/schemas.ts:1247
+- `$ZodCustomStringFormat` — node_modules/zod/src/v4/core/schemas.ts:1277 (user-supplied `fn` validator)
+- `$ZodStringFormatTypes` (union type listing the string-format schemas) — node_modules/zod/src/v4/core/schemas.ts:5196-5226 — union members are the schemas above plus `$ZodCustomStringFormat<"hex">` (line 5223), `$ZodCustomStringFormat<util.HashFormat>` (5224), `$ZodCustomStringFormat<"hostname">` (5225) and `$ZodCustomStringFormat<"currency_code">` (5226).
+```
+
+**XXL, read 1** (10 parts, 11.8 s)
+
+```
+<answer>
+- `applyMiddlewares(server, reflexServer, publicFiles)` — node_modules/vite/dist/node/chunks/node.js:26081-26125 — sets up the dev request pipeline on `server.middlewares`; called from `_createServer` at line 26008.
+- Pipeline instance: connect created at node_modules/vite/dist/node/chunks/node.js:26799 and stored as `middlewares`; for non-middleware mode attached to the HTTP server via `resolveHttpServer(middlewares, httpsOptions)` at line 25800. `server.middlewares` is exposed on the server object at line 25843.
+- Registration order inside `applyMiddlewares`:
+  - `timeMiddleware(root)` — node_modules/vite/dist/node/chunks/node.js:26085, only if `isTimeDebugEnabled`
+  - `rejectInvalidRequestMiddleware()` — node.js:26086
+  - CORS `(0, import_lib.default)(...)` — node.js:26088, unless `cors === false`
+  - `hostValidationMiddleware(allowedHosts, false)` — node.js:26090, when `allowedHosts !== true && !serverConfig.https`
+  - Plugin `configureServer` hooks run at node.js:26096; their returned post-hooks run at node.js:26119 (after the static/SPA middlewares below)
+  - `cachedTransformMiddleware(server)` — node.js:26097, unless `config.experimental.bundledDev`
+  - `proxyMiddleware(middlewareServer, proxy, config)` — node.js:26101, only when `proxy` is set
+  - `baseMiddleware(config.rawBase, !!middlewareMode)` — node.js:26103, when `config.base !== "/"`
+  - `"/__open-in-editor"` route using `launch_editor_middleware` — node.js:26104
+  - `viteHMRPingMiddleware` (inline; answers `Accept: text/x-vite-ping` with 204) — node.js:26105-26108
+  - `servePublicMiddleware(server, publicFiles)` — node.js:26109, only when `publicDir` is set
+  - If `config.experimental.bundledDev`: `triggerLazyBundlingMiddleware(server)` and `memoryFilesMiddleware(server)` — node.js:26111-26112
+  - Otherwise: `transformMiddleware(server)`, `serveRawFsMiddleware(server)`, `serveStaticMiddleware(server)` — node.js:26114-26116
+  - `htmlFallbackMiddleware(root, config.appType === "spa", server.environments.client)` — node.js:26118, when appType is `spa` or `mpa`
+  - When appType is `spa` or `mpa`: `indexHtmlMiddleware(root, server)` (node.js:26121) and `notFoundMiddleware()` (node.js:26122)
+  - `errorMiddleware(server, !!middlewareMode)` — node.js:26124, registered last
+- Middleware implementations: `proxyMiddleware` is in src/node/server/middlewares/proxy.ts:21271-21376; `rejectInvalidRequestMiddleware` in src/node/server/middlewares/rejectInvalidRequest.ts:21381-21390; `timeMiddleware` in src/node/server/middlewares/time.ts:21394-21404; `triggerLazyBundlingMiddleware` in src/node/server/middlewares/triggerLazyBundling.ts:21406-21430. Others are in node_modules/vite/dist/node/chunks/node.js: `baseMiddleware` 16893, `hostValidationMiddleware` 17010, `htmlFallbackMiddleware` 17021, `servePublicMiddleware` 18479, `serveStaticMiddleware` 18497, `serveRawFsMiddleware` 18534, `cachedTransformMiddleware` 19266, `transformMiddleware` 19287, `indexHtmlMiddleware` 19657, `memoryFilesMiddleware` 19779, `notFoundMiddleware` 19813.
+</answer>
+```
+
+</details>
+
+## 8. What this shows
 
 1. **Large reads now cost what they should, and finish well inside the time limit.** Split into parts under Haiku 5.5's 100,000-token price step, Less Usage's charge for the 10,790-line file fell from $0.115 to $0.024, and for the 38,907-line file from $0.472 to $0.098. The 38,907-line file now answers in 8.8 s (was 27.5 s). Every size answered within the 25 s deadline, the slowest in 11.1 s.
 2. **3,130-line file: Claude called bulk-read in 3 of 3 runs** after the block (0 of 1 before the rewording). With Less Usage the session cost 57% less on average ($0.038 against $0.089).
 3. **5,226-line file: Less Usage was never involved.** In all six runs, with and without Less Usage, Claude's first move was to search the file (Grep), never to read it, so the hook had nothing to block, and the two cost about the same ($0.046 against $0.048). This is a limit of the approach, not of the wording: the hook can only step in when the agent tries to read a large file. When the agent searches instead, nothing is lost and nothing is saved, and none of it shows on a Less Usage dashboard.
-4. **10,790-line file: not reversed.** With Less Usage the session cost 1.9× the cost without (was 4.6×). That comes from one valid run, compared with the first run's figure without Less Usage, because the spending limit stopped the second run's. The reason is structural. Claude Code refuses to open a file over 256 KB whole, so without Less Usage Claude answers this narrow question with one search, for about $0.03. With Less Usage, Claude still chose bulk-read, despite the new advice that searching is cheapest for one name. Reading 179,000 tokens costs about $0.02 even at the cheapest rate, plus the agent's own turns, so on a narrow question it can't beat one search. **Proposed change (not made):** for files over 256 KB, let the whole-file Read through; Claude Code refuses it itself and tells Claude to search or read in portions. Keep blocking large portion reads (over 350 lines) with the bulk-read message. A narrow question would then cost the same as without Less Usage, and a question that needs the whole file would still go to bulk-read. One more real run would confirm it.
-5. **Splitting brought in a correctness risk, now addressed but not yet proven.**
-   - **The miss:** on the 10,790-line file, the split read missed where the stream event types are defined (line 6516, which fell in the second part). The combining step then wrote a false "Not in the provided files", and Claude repeated it in its final answer.
-   - **The other two split reads were complete.** The 38,907-line one had one wrong line number. The 5,226-line one had one bullet with a wrong path prefix.
-   - **The fix (instructions version 2026-12-04.2):**
-     - each part must report any part of the answer it sees;
-     - a part may never claim something is absent, since it sees only its own lines;
-     - the combining step ignores such claims;
-     - the relay itself drops absence-only bullets from part answers before combining.
-   - **Not yet verified:** this needs real requests, which the spending limit currently blocks.
-6. **Zero retention held with a real key.** The automated leak test that sends a real request to Anthropic and scans every log and file write for the content ran and passed, with the other 74 automated tests and 61 client tests.
-7. **The Anthropic key reached its spending limit partway through the run.** Anthropic's reply says access returns on 2027-01-01. That stopped:
-   - two of the three 10,790-line pairs, and the third pair's run without Less Usage;
-   - the fail-open section, so a real call cut off at the deadline couldn't be shown being metered. The automated test against a stand-in for Anthropic's streaming API covers it.
+4. **10,790-line file: not reversed.** With Less Usage the session cost 1.76× the cost without: $0.050 on average over 4 runs, against $0.028 over 3 runs (was 4.6×).
+   - **What Claude did:** despite the new advice that searching is cheapest for one name, Claude chose bulk-read in 3 of the 4 runs. In the one run where it searched instead, the session cost $0.026.
+   - **Why it can't be reversed as built:** Claude Code refuses to open a file over 256 KB whole, so without Less Usage Claude answers this narrow question by searching. Reading 179,000 tokens costs about $0.02 even at the cheapest rate, plus the agent's own turns, so on a narrow question it can't beat a search.
+   - **Proposed change (not made):** for files over 256 KB, let the whole-file Read through; Claude Code refuses it itself and tells Claude to search or read in portions. Keep blocking large portion reads (over 350 lines) with the bulk-read message. A narrow question would then cost the same as without Less Usage, and a question that needs the whole file would still go to bulk-read.
+5. **Accuracy: splitting made the 10,790-line answer wrong in the second run. It is now fixed, and the fix is checked (section 7).**
+   - **In the second run:** split reads gave the right line for where the stream event types are defined (6516) in only 1 of 4 reads. The first run's single read got it right 2 of 2 times. Claude's final answer was right in 2 of 4 runs with Less Usage (one of them from searching, not bulk-read), and 3 of 3 without.
+   - **The new part instructions alone did not fix it:** 0 of 4.
+   - **The cause:** the part holding line 6516 (lines 4023–7709) answered "Nothing relevant in this part" every time. Asked directly, the same part reader:
+     - with the full question at low effort, said "nothing relevant" in 2 of 2 calls;
+     - with only "where are the stream event types defined?" at low effort, found line 6516 in 2 of 2;
+     - with the full question at medium effort, found it in 2 of 2.
 
-   The limit did act as a real provider failure. Every request stepped aside with one plain line and a short pause. It also exposed a wrong message: users were told the files "may be too large". That is fixed: a spending limit on our account now says the problem is on our side, and is logged as `provider_quota` so it can alert us.
-8. **What remains before Phase 0 is fully proven: one more real run, about $0.50.** It would cover:
-   - the 10,790-line sessions, with and without, three times each;
-   - the split reads with the new instructions;
-   - the fail-open section, including a real cut-off call being metered.
+     At low effort, a part reader given a two-part question gave up when the first half wasn't in its lines.
+   - **The fix (relay version 2026-12-04.3):** part readers run at medium effort. Single reads and the combining step stay at low.
+     - **Result:** 4 of 4 reads gave line 6516, with no false "not in the files" claims. Every line they cite was checked against the file.
+     - **Cost and time:** a 10,790-line read costs $0.0263 instead of $0.0243 (+8%). The slowest of the six reads took 14.2 s, inside the 25 s deadline.
+   - **The 5,226-line list is complete and exact:** all 29 string-format entries, every line number correct.
+   - **The 38,907-line answer is right on the question:** the function that sets up the pipeline, and all 17 middlewares in order, each at the correct line. Three small defects remain:
+     - **One wrong line:** 26799 where the file says 25799.
+     - **Four helper locations under internal names:** they are given under the bundle's internal source-file names (`src/node/server/middlewares/proxy.ts:21271`) instead of `node.js`, although the line numbers are right.
+     - **A stray `<answer>` wrapper:** the combining step added it. The relay now strips it; that is covered by a test, but no real read has shown it since.
+   - **Not yet checked:** Claude's own final answer on this file after the fix. This check went through the relay by hand, without Claude sessions.
+6. **Fail-open is proven with a real call cut off at the deadline,** after the limit was raised. In a real Claude Code session and by hand, the relay gave up at its forced 3 s limit:
+   - **Metering worked:** the customer was charged $0, and our own cost of the cut-off call was recorded (an estimated $0.0016 and $0.0075).
+   - **The client stepped aside:** one plain line, and a short pause instead of a loop.
+   - **Claude carried on:** it read the file normally and answered.
 
-   It needs the key's spending limit raised in the Anthropic Console, or waiting until 2027-01-01.
+   A wrong key and an unreachable service were handled the same way, and the next successful request ended the pause by itself.
+7. **Zero retention held with a real key.** The automated leak test, which sends a real request to Anthropic and scans every log and file write for the content, ran and passed. The other 74 automated tests and all 61 client tests passed too. After the accuracy fix, the full check passed again with the real key: 80 of 80 automated tests (the leak test included), all 61 client tests, the shell lint, and the build with its secret scan.
+8. **The Anthropic key reached its spending limit partway through the second run.** That stopped most of the 10,790-line sessions and the fail-open section until the limit was raised. Sections 3 and 5 mark the runs it stopped, and they were run again afterwards.
+
+   The limit also exposed a wrong message: users were told the files "may be too large". That is fixed: a spending limit on our account now says the problem is on our side, and is logged as `provider_quota` so it can alert us.
+9. **What remains open before Phase 0 is fully proven:**
+   - **The 10,790-line file still costs more with Less Usage (1.76×).** The proposed change for files over 256 KB (item 4) needs your approval. A run of about $0.30 would then check it, with Claude sessions on that file, which would also check Claude's final answers after the accuracy fix.
+   - **Spend so far is about $2.73 of the ~$5 benchmark budget.**
 
 ## Spend
 
-Second run, charged to the Anthropic key: Claude Code sessions $0.68 (with and without, all repeats, including the ones the spending limit stopped) plus the relay's model calls $0.20 at provider cost: about $0.87. First run: about $1.18. Both runs together: about $2.05, within the ~$5 benchmark budget.
+Charged to the Anthropic key: the Claude Code sessions, plus the relay's own model calls at provider cost (from its metadata log).
+
+| | Claude Code sessions | Relay model calls | Total |
+|---|---:|---:|---:|
+| Second run | $0.68 | $0.20 | $0.87 |
+| Re-run after the limit was raised | $0.24 | $0.06 | $0.30 |
+| Split-read check, parts at low effort | $0.00 | $0.17 | $0.17 |
+| Split-read check, parts at medium effort | $0.00 | $0.18 | $0.18 |
+| Split-read check, six direct calls to find the cause | $0.00 | $0.04 | $0.04 |
+| First run | | | about $1.18 |
+| **All proof runs** | | | **about $2.73** (within the ~$5 benchmark budget) |
 

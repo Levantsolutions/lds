@@ -17,7 +17,7 @@
  */
 
 /** Bump whenever any instruction text changes; recorded in usage metadata. */
-export const PROMPT_VERSION = "2026-12-04.2";
+export const PROMPT_VERSION = "2026-12-04.3";
 
 export interface DelegatedFile {
   path: string;
@@ -293,6 +293,12 @@ export function buildBulkReadPartUser(part: BulkReadPart, partNumber: number, pa
 export function buildBulkReadMergeUser(question: string, answers: Array<{ covers: string; answer: string }>): string {
   const parts = answers.map((a, i) => `<part number="${i + 1}" covers="${escapeAttr(a.covers)}">\n${a.answer}\n</part>`);
   return `<question>\n${question}\n</question>\n\n<part_answers>\n${parts.join("\n")}\n</part_answers>`;
+}
+
+/** The combining step's answer without an outer <answer> wrapper the model sometimes adds. */
+export function unwrapAnswer(text: string): string {
+  const m = /^\s*<answer>\s*\n?([\s\S]*?)\n?\s*<\/answer>\s*$/i.exec(text);
+  return (m ? m[1]! : text).trim();
 }
 
 /**

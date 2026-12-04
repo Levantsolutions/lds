@@ -40,6 +40,8 @@ const SESSION_TIERS = (process.env.PROOF_SESSION_TIERS || "S,M,L,XL").split(",")
 const REPEATS = Math.max(1, Number(process.env.PROOF_REPEATS || "1"));
 const PARTS = (process.env.PROOF_PARTS || "sweep,codewrite,sessions,failopen").split(",");
 const RESULTS_FILE = process.env.PROOF_RESULTS_FILE || "results.json";
+// Sweep tiers in order; a tier listed more than once is read that many times (e.g. "XL,XL,XL,XL,L,XXL").
+const SWEEP_TIERS = (process.env.PROOF_SWEEP_TIERS || "S,M,L,XL,XXL").split(",");
 const CLAUDE_DIR = dirname(spawnSync("bash", ["-lc", "command -v claude"], { encoding: "utf8" }).stdout.trim() || "/opt/node22/bin/claude");
 
 process.env.ANTHROPIC_API_KEY ||= process.env.LESSUSAGE_ANTHROPIC_API_KEY ?? "";
@@ -209,7 +211,8 @@ function runSession(label, home, cwd, prompt, extraEnv = {}) {
 }
 
 async function main() {
-  if (PARTS.includes("sweep")) rmSync(OUT, { recursive: true, force: true });
+  // A full run starts clean; a partial run into its own results file keeps earlier runs' data.
+  if (PARTS.includes("sweep") && RESULTS_FILE === "results.json") rmSync(OUT, { recursive: true, force: true });
   rmSync(HOME, { recursive: true, force: true });
   for (const d of [HOME, HOME_BASE, WORK]) mkdirSync(d, { recursive: true });
 
@@ -232,7 +235,9 @@ async function main() {
     results.plugin_list = sh("claude", ["plugin", "list"], { env: envFor(HOME) }).stdout;
 
     // 1. Size sweep, by hand in a plain terminal.
-    for (const f of PARTS.includes("sweep") ? FILES : []) {
+    const sweepFiles = SWEEP_TIERS.map((t) => FILES.find((f) => f.tier === t)).filter(Boolean);
+    for (const [i, f] of (PARTS.includes("sweep") ? sweepFiles : []).entries()) {
+      const repeat = sweepFiles.slice(0, i + 1).filter((x) => x.tier === f.tier).length;
       const content = readFileSync(join(ROOT, f.path), "utf8");
       const lines = content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
       const wholeFileTokens = await countTokens(numbered(content));
@@ -245,6 +250,7 @@ async function main() {
       results.prompt_version ??= log.prompt_version ?? null;
       results.sweep.push({
         tier: f.tier,
+        repeat,
         path: f.path,
         lines,
         bytes: statSync(join(ROOT, f.path)).size,
@@ -385,7 +391,7 @@ async function main() {
     results.slow_relay_log = slowRelay?.log ?? [];
     writeFileSync(join(OUT, RESULTS_FILE), JSON.stringify(results, null, 2));
   }
-  process.stdout.write(`\nRaw results: ${join(OUT, "results.json")}\n`);
+  process.stdout.write(`\nRaw results: ${join(OUT, RESULTS_FILE)}\n`);
 }
 
 await main();

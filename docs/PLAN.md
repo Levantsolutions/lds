@@ -579,7 +579,10 @@ approve each one in a prompt.
   boundaries into even parts, read at the same time (at most 10, `LESSUSAGE_MAX_PARALLEL_PARTS`), and the
   answers are combined by one more Haiku call. If combining fails or time is short, the part answers are joined
   as they are. If any part fails, the whole request fails (an answer missing a part could mislead), and the
-  other parts are cancelled.
+  other parts are cancelled. Part readers run at medium effort (`LESSUSAGE_EFFORT_BULK_READ_PART`): at low
+  effort, a part given a two-part question whose first half wasn't in its lines answered "nothing relevant"
+  even when the second half was there (0 of 4 real reads right; 4 of 4 at medium, for about 8% more per read).
+  Single reads and the combining step stay at low.
 - **Block message by size.** Up to 256 KB, Claude's alternative to bulk-read is reading the whole file, so the
   message names bulk-read as the tool for any question about the file. Over 256 KB, Claude Code itself refuses to
   open the file whole, so its alternative is searching; the message says Grep is cheapest for one exact name and
