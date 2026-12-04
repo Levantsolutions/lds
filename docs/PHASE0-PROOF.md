@@ -930,17 +930,208 @@ The change: the skill's description, which Claude reads when choosing a skill, n
 
 Against $0.0327 without (section 8, 3 runs): **0.85×**. Before this change: 1.64× (section 8).
 
+## 10. A broad question on the 10,790-line file
+
+The question asks for a complete list: the right answer has 18 items whose definitions are spread from line 512 to line 9141. With Less Usage and without, 3 times each (2026-12-04T13:27:27.778Z), after the changes in sections 8 and 9. The task:
+
+```
+Read src/messages.ts and answer: List every content block type that can appear in a response message's content (the members of the BetaContentBlock union), with each one's type value and the line where its interface is defined. Keep the answer to a few short bullets.
+```
+
+"Right line" and "right type" count the 18 items an answer names with the correct line of its interface, and with its correct type value.
+
+| Run | With Less Usage: tools Claude used | bulk-read | Session total | Right line / right type | Without: tools Claude used | Session total | Right line / right type |
+|---:|---|:---:|---:|:---:|---|---:|:---:|
+| 1 | Grep → Read → Bash → Grep → Grep | no | $0.0600 | 18 / 18 of 18 | Grep → Read → Grep | $0.0563 | 18 / 18 of 18 |
+| 2 | Grep → Read → Grep → Grep | no | $0.0534 | 18 / 18 of 18 | Grep → Read → Bash → Grep | $0.0627 | 18 / 18 of 18 |
+| 3 | Grep → Read | no | $0.0532 | 18 / 18 of 18 | Grep → Read → Grep | $0.0451 | 18 / 18 of 18 |
+| **Average** | | 0 of 3 | **$0.0556** | | | **$0.0547** | |
+
+With Less Usage the session cost **1.02×** the cost without.
+
+<details><summary>Final answers, run 1</summary>
+
+With Less Usage:
+
+```
+`BetaContentBlock` is defined at `src/messages.ts:5054` and has 18 members. Each bullet gives the interface's line, then its `type` value:
+
+- `BetaTextBlock` (7108): `text`
+- `BetaThinkingBlock` (7279): `thinking`
+- `BetaRedactedThinkingBlock` (6524): `redacted_thinking`
+- `BetaToolUseBlock` (8300): `tool_use`
+- `BetaServerToolUseBlock` (6960): `server_tool_use`
+- `BetaWebSearchToolResultBlock` (9141): `web_search_tool_result`
+- `BetaWebFetchToolResultBlock` (8809): `web_fetch_tool_result`
+- `BetaAdvisorToolResultBlock` (512): `advisor_tool_result`
+- `BetaCodeExecutionToolResultBlock` (3654): `code_execution_tool_result`
+- `BetaBashCodeExecutionToolResultBlock` (626): `bash_code_execution_tool_result`
+- `BetaTextEditorCodeExecutionToolResultBlock` (7196): `text_editor_code_execution_tool_result`
+- `BetaToolSearchToolResultBlock` (8081): `tool_search_tool_result`
+- `BetaMCPToolUseBlock` (5799): `mcp_tool_use`
+- `BetaMCPToolResultBlock` (5789): `mcp_tool_result`
+- `BetaContainerUploadBlock` (5033): `container_upload`
+- `BetaCompactionBlock` (3733): `compaction`
+- `BetaFallbackBlock` (5233): `fallback`
+- `BetaMCPToolListingBlock` (5740): `mcp_tool_listing`
+
+I took each `type` value from the first `type:` line after the interface. The list matches the union at lines 5054–5072.
+```
+
+Without:
+
+```
+`BetaContentBlock` is a union of 18 members, defined at `src/messages.ts:5054`. Each bullet gives the interface name, its line, and its `type` value.
+
+- **Text and thinking**
+  - `BetaTextBlock` (7108): `'text'`
+  - `BetaThinkingBlock` (7279): `'thinking'`
+  - `BetaRedactedThinkingBlock` (6524): `'redacted_thinking'`
+- **Tool use**
+  - `BetaToolUseBlock` (8300): `'tool_use'`
+  - `BetaServerToolUseBlock` (6960): `'server_tool_use'`
+  - `BetaMCPToolUseBlock` (5799): `'mcp_tool_use'`
+- **Tool results**
+  - `BetaWebSearchToolResultBlock` (9141): `'web_search_tool_result'`
+  - `BetaWebFetchToolResultBlock` (8809): `'web_fetch_tool_result'`
+  - `BetaAdvisorToolResultBlock` (512): `'advisor_tool_result'`
+  - `BetaCodeExecutionToolResultBlock` (3654): `'code_execution_tool_result'`
+  - `BetaBashCodeExecutionToolResultBlock` (626): `'bash_code_execution_tool_result'`
+  - `BetaTextEditorCodeExecutionToolResultBlock` (7196): `'text_editor_code_execution_tool_result'`
+  - `BetaToolSearchToolResultBlock` (8081): `'tool_search_tool_result'`
+  - `BetaMCPToolResultBlock` (5789): `'mcp_tool_result'`
+- **Other**
+  - `BetaContainerUploadBlock` (5033): `'container_upload'`
+  - `BetaCompactionBlock` (3733): `'compaction'`
+  - `BetaFallbackBlock` (5233): `'fallback'`
+  - `BetaMCPToolListingBlock` (5740): `'mcp_tool_listing'`
+
+I didn't read each `type` line inside its interface. I matched each value to its interface by position. The browser and computer tool-use blocks aren't in this union.
+```
+
+</details>
+
+<details><summary>Final answers, run 2</summary>
+
+With Less Usage:
+
+```
+`BetaContentBlock` is a union of 18 members, defined at `src/messages.ts:5054`. Each bullet gives the interface name, its `type` value and the line where the interface starts.
+
+- `BetaTextBlock`: `text`, line 7108
+- `BetaThinkingBlock`: `thinking`, line 7279
+- `BetaRedactedThinkingBlock`: `redacted_thinking`, line 6524
+- `BetaToolUseBlock`: `tool_use`, line 8300
+- `BetaServerToolUseBlock`: `server_tool_use`, line 6960
+- `BetaWebSearchToolResultBlock`: `web_search_tool_result`, line 9141
+- `BetaWebFetchToolResultBlock`: `web_fetch_tool_result`, line 8809
+- `BetaAdvisorToolResultBlock`: `advisor_tool_result`, line 512
+- `BetaCodeExecutionToolResultBlock`: `code_execution_tool_result`, line 3654
+- `BetaBashCodeExecutionToolResultBlock`: `bash_code_execution_tool_result`, line 626
+- `BetaTextEditorCodeExecutionToolResultBlock`: `text_editor_code_execution_tool_result`, line 7196
+- `BetaToolSearchToolResultBlock`: `tool_search_tool_result`, line 8081
+- `BetaMCPToolUseBlock`: `mcp_tool_use`, line 5799
+- `BetaMCPToolResultBlock`: `mcp_tool_result`, line 5789
+- `BetaContainerUploadBlock`: `container_upload`, line 5033
+- `BetaCompactionBlock`: `compaction`, line 3733
+- `BetaFallbackBlock`: `fallback`, line 5233
+- `BetaMCPToolListingBlock`: `mcp_tool_listing`, line 5740
+
+I took each `type` value from the first `type: '…'` line inside the interface. I didn't open every interface body, so `BetaMCPToolResultBlock` is the one I'm least sure of. Its only `type` line in that range is at line 5796, and I assumed it belongs to that interface.
+```
+
+Without:
+
+```
+`BetaContentBlock` is a union of 18 members, defined at `src/messages.ts:5054`. Each bullet gives the `type` value, then the line where the interface is defined:
+
+- **Text and thinking:** `text` (`BetaTextBlock`, 7108), `thinking` (`BetaThinkingBlock`, 7279), `redacted_thinking` (`BetaRedactedThinkingBlock`, 6524).
+- **Tool calls:** `tool_use` (`BetaToolUseBlock`, 8300), `server_tool_use` (`BetaServerToolUseBlock`, 6960), `mcp_tool_use` (`BetaMCPToolUseBlock`, 5799).
+- **Server tool results:**
+  - `web_search_tool_result` (`BetaWebSearchToolResultBlock`, 9141)
+  - `web_fetch_tool_result` (`BetaWebFetchToolResultBlock`, 8809)
+  - `advisor_tool_result` (`BetaAdvisorToolResultBlock`, 512)
+  - `code_execution_tool_result` (`BetaCodeExecutionToolResultBlock`, 3654)
+  - `bash_code_execution_tool_result` (`BetaBashCodeExecutionToolResultBlock`, 626)
+  - `text_editor_code_execution_tool_result` (`BetaTextEditorCodeExecutionToolResultBlock`, 7196)
+  - `tool_search_tool_result` (`BetaToolSearchToolResultBlock`, 8081)
+- **MCP:** `mcp_tool_result` (`BetaMCPToolResultBlock`, 5789), `mcp_tool_listing` (`BetaMCPToolListingBlock`, 5740).
+- **Other:** `container_upload` (`BetaContainerUploadBlock`, 5033), `compaction` (`BetaCompactionBlock`, 3733), `fallback` (`BetaFallbackBlock`, 5233).
+
+I took each `type` value from the first `type: '…'` line inside the interface. I didn't open every interface to confirm it.
+```
+
+</details>
+
+<details><summary>Final answers, run 3</summary>
+
+With Less Usage:
+
+```
+`BetaContentBlock` is defined at `src/messages.ts:5054`. It has 18 members, listed here as interface (`type` value, line where the interface is defined):
+
+- `BetaTextBlock` (`text`, 7108)
+- `BetaThinkingBlock` (`thinking`, 7279)
+- `BetaRedactedThinkingBlock` (`redacted_thinking`, 6524)
+- `BetaToolUseBlock` (`tool_use`, 8300)
+- `BetaServerToolUseBlock` (`server_tool_use`, 6960)
+- `BetaWebSearchToolResultBlock` (`web_search_tool_result`, 9141)
+- `BetaWebFetchToolResultBlock` (`web_fetch_tool_result`, 8809)
+- `BetaAdvisorToolResultBlock` (`advisor_tool_result`, 512)
+- `BetaCodeExecutionToolResultBlock` (`code_execution_tool_result`, 3654)
+- `BetaBashCodeExecutionToolResultBlock` (`bash_code_execution_tool_result`, 626)
+- `BetaTextEditorCodeExecutionToolResultBlock` (`text_editor_code_execution_tool_result`, 7196)
+- `BetaToolSearchToolResultBlock` (`tool_search_tool_result`, 8081)
+- `BetaMCPToolUseBlock` (`mcp_tool_use`, 5799)
+- `BetaMCPToolResultBlock` (`mcp_tool_result`, 5789)
+- `BetaContainerUploadBlock` (`container_upload`, 5033)
+- `BetaCompactionBlock` (`compaction`, 3733)
+- `BetaFallbackBlock` (`fallback`, 5233)
+- `BetaMCPToolListingBlock` (`mcp_tool_listing`, 5740)
+
+I took each `type` value from the matching `type:` line inside the interface, found by grep. I only read the union itself directly (lines 5054–5072).
+```
+
+Without:
+
+```
+`BetaContentBlock` is defined at `src/messages.ts:5054` and has 18 members. Each bullet gives the interface's line, then its `type` value.
+
+- `BetaTextBlock` (7108): `text`
+- `BetaThinkingBlock` (7279): `thinking`
+- `BetaRedactedThinkingBlock` (6524): `redacted_thinking`
+- `BetaToolUseBlock` (8300): `tool_use`
+- `BetaServerToolUseBlock` (6960): `server_tool_use`
+- `BetaWebSearchToolResultBlock` (9141): `web_search_tool_result`
+- `BetaWebFetchToolResultBlock` (8809): `web_fetch_tool_result`
+- `BetaAdvisorToolResultBlock` (512): `advisor_tool_result`
+- `BetaCodeExecutionToolResultBlock` (3654): `code_execution_tool_result`
+- `BetaBashCodeExecutionToolResultBlock` (626): `bash_code_execution_tool_result`
+- `BetaTextEditorCodeExecutionToolResultBlock` (7196): `text_editor_code_execution_tool_result`
+- `BetaToolSearchToolResultBlock` (8081): `tool_search_tool_result`
+- `BetaMCPToolUseBlock` (5799): `mcp_tool_use`
+- `BetaMCPToolResultBlock` (5789): `mcp_tool_result`
+- `BetaContainerUploadBlock` (5033): `container_upload`
+- `BetaCompactionBlock` (3733): `compaction`
+- `BetaFallbackBlock` (5233): `fallback`
+- `BetaMCPToolListingBlock` (5740): `mcp_tool_listing`
+
+I took each `type` value from the `type:` literal inside the matching interface. I didn't read each interface body in full.
+```
+
+</details>
+
 ## 11. What this shows
 
 1. **Large reads now cost what they should, and finish well inside the time limit.** Split into parts under Haiku 5.5's 100,000-token price step, Less Usage's charge for the 10,790-line file fell from $0.115 to $0.024, and for the 38,907-line file from $0.472 to $0.098. The 38,907-line file now answers in 8.8 s (was 27.5 s). Every size answered within the 25 s deadline, the slowest in 11.1 s.
 2. **3,130-line file: Claude called bulk-read in 3 of 3 runs** after the block (0 of 1 before the rewording). With Less Usage the session cost 57% less on average ($0.038 against $0.089).
 3. **5,226-line file: Less Usage was never involved.** In all six runs, with and without Less Usage, Claude's first move was to search the file (Grep), never to read it, so the hook had nothing to block, and the two cost about the same ($0.046 against $0.048). This is a limit of the approach, not of the wording: the hook can only step in when the agent tries to read a large file. When the agent searches instead, nothing is lost and nothing is saved, and none of it shows on a Less Usage dashboard.
-4. **10,790-line file: still not reversed, after the 256 KB change (section 8).** With Less Usage the session cost 1.64× the cost without: $0.054 against $0.033, 3 runs each. It was 1.76× in the second run and 4.6× in the first.
-   - **The change worked as designed:** Less Usage blocked nothing. In all 6 sessions, with and without, Claude Code refused the whole-file Read itself ("exceeds maximum allowed size (256KB)… search for specific content instead").
-   - **One of the three sessions with Less Usage cost the same as without:** Claude then searched and read 30 lines, for $0.035.
-   - **In the other two, Claude chose the bulk-reader skill on its own,** with no block involved, and those sessions cost $0.062 and $0.064, against $0.027–$0.039 without. The skill's description, which is what Claude reads when choosing a skill, says to use it instead of grepping and reading in pieces for any large file it needs to understand, and that Grep is better "only for finding one exact name or string". This question names two things, so Claude took bulk-read.
-   - **Why that costs more here:** a search answers this narrow question in a few turns. A bulk-read of 179,000 tokens costs Less Usage's $0.025 charge, plus Claude's own cost of loading the skill and running the command.
-   - **The proof has only a narrow question on this file.** On a question that needs much of the file (a complete list, or how something works across it), searching takes many more turns. That is where bulk-read should save, and it hasn't been measured on this file.
+4. **10,790-line file (319 KB): the extra cost is gone; there is no saving either.** It took two changes, and both were checked in real sessions:
+   - **The hook stopped blocking whole-file reads over 256 KB (section 8).** Claude Code then refuses those reads itself, as it does without Less Usage. That only cut the gap from 1.76× to 1.64×: in 2 of 3 sessions Claude chose the bulk-reader skill on its own, from its description, and those sessions cost $0.062 and $0.064 against $0.027–$0.039 without.
+   - **The skill's description now says to search first for one or two named things in a file over 256 KB (section 9).** On the same narrow question, Claude then searched in 3 of 3 sessions, never called bulk-read, and gave the right line every time. The average was $0.028, against $0.033 without (0.85×). Less Usage did nothing in those sessions, so the difference is run-to-run variation: the result is "the same as without".
+   - **A list question on the same file (section 10):** "List every content block type that can appear in a response message's content (the members of the BetaContentBlock union), with each one's type value and the line where its interface is defined." Claude never used bulk-read, with or without Less Usage. It found all 18 types, spread from line 512 to line 9141, with 2–4 well-aimed searches. All 6 answers were complete and exact (18 of 18 lines and type values), and the two sides cost the same: $0.056 with, $0.055 without (1.02×).
+   - **Why the list question didn't use bulk-read:** the items it asks for follow two text patterns (`export interface …Block` and `type: '…'`), so searching finds them all at once. A bulk-read of this file costs about $0.025 on its own, about half of a whole session here, so it only pays off when the alternative is many reads. Neither question measured here was like that.
+   - **The "Bash" steps in section 10 are not Less Usage:** they were loops that Claude Code's own permission check refused, on both sides.
 5. **Accuracy: splitting made the 10,790-line answer wrong in the second run. It is now fixed, and the fix is checked (section 7).**
    - **In the second run:** split reads gave the right line for where the stream event types are defined (6516) in only 1 of 4 reads. The first run's single read got it right 2 of 2 times. Claude's final answer was right in 2 of 4 runs with Less Usage (one of them from searching, not bulk-read), and 3 of 3 without.
    - **The new part instructions alone did not fix it:** 0 of 4.
@@ -969,10 +1160,12 @@ Against $0.0327 without (section 8, 3 runs): **0.85×**. Before this change: 1.6
 8. **The Anthropic key reached its spending limit partway through the second run.** That stopped most of the 10,790-line sessions and the fail-open section until the limit was raised. Sections 3 and 5 mark the runs it stopped, and they were run again afterwards.
 
    The limit also exposed a wrong message: users were told the files "may be too large". That is fixed: a spending limit on our account now says the problem is on our side, and is logged as `provider_quota` so it can alert us.
-9. **What remains open before Phase 0 is fully proven:** whether Less Usage saves money on the largest files at all. Options, for your decision:
-   - **(a) Narrow the skill's description for files over 256 KB.** For a question about one or two named things in such a file, search first. This would bring narrow questions to about the same cost as without Less Usage. Checking it costs about $0.15.
-   - **(b) Measure a broad question on the same file,** with and without Less Usage, 3 runs each, to see whether bulk-read saves where it should. About $0.30.
-   - **Spend so far is about $2.98 of the ~$5 benchmark budget.**
+9. **Where Less Usage saves money, from everything measured in Phase 0:**
+   - **It saves when Claude would otherwise read a large file whole.** That happened only with the 3,130-line file (134 KB), where sessions cost 57% less ($0.038 against $0.089, 3 runs each).
+   - **When Claude searches instead, Less Usage neither saves nor costs anything.** That was the case for the 5,226-line file (173 KB, small enough to read whole, but Claude searched first in all 6 runs) and for both questions on the 10,790-line file (319 KB).
+   - **So the saving depends on the question and the file, not on size alone.** How often Claude reads whole files in real work decides how much Less Usage saves a customer. Phase 0 can't tell: it measured four questions on four files.
+   - **This matters before Phase 1, for pricing and for what the website promises.** A claim like "57% less" holds for whole-file reads, not for every large file. Real usage data from the first users would show how often whole-file reads happen.
+   - **Spend:** about $3.39 of the ~$5 benchmark budget, all proof runs included.
 
 ## Spend
 
@@ -987,6 +1180,7 @@ Charged to the Anthropic key: the Claude Code sessions, plus the relay's own mod
 | Split-read check, six direct calls to find the cause | $0.00 | $0.04 | $0.04 |
 | 256 KB change: Claude sessions on the 10,790-line file | $0.21 | $0.04 | $0.25 |
 | Skill description change: narrow question, with Less Usage | $0.08 | $0.00 | $0.08 |
+| Broad question on the 10,790-line file, with and without | $0.33 | $0.00 | $0.33 |
 | First run | | | about $1.18 |
-| **All proof runs** | | | **about $3.06** (within the ~$5 benchmark budget) |
+| **All proof runs** | | | **about $3.39** (within the ~$5 benchmark budget) |
 

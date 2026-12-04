@@ -555,7 +555,7 @@ if (broad) {
   const b = tierStats(broad, "XL");
   const q = broad.sessions[0]?.prompt ?? "";
   p(`## 10. A broad question on the 10,790-line file`, "");
-  p(`The question needs much of the file: the right answer has ${BROAD_TRUTH.length} items whose definitions are spread from line ${Math.min(...BROAD_TRUTH.map((t) => t.line))} to line ${Math.max(...BROAD_TRUTH.map((t) => t.line))}. With Less Usage and without, ${b.runs.length} times each (${broad.date}), after the changes in sections 8 and 9. The task:`, "");
+  p(`The question asks for a complete list: the right answer has ${BROAD_TRUTH.length} items whose definitions are spread from line ${Math.min(...BROAD_TRUTH.map((t) => t.line))} to line ${Math.max(...BROAD_TRUTH.map((t) => t.line))}. With Less Usage and without, ${b.runs.length} times each (${broad.date}), after the changes in sections 8 and 9. The task:`, "");
   p(fence(q), "");
   p(`"Right line" and "right type" count the ${BROAD_TRUTH.length} items an answer names with the correct line of its interface, and with its correct type value.`, "");
   p(`| Run | With Less Usage: tools Claude used | bulk-read | Session total | Right line / right type | Without: tools Claude used | Session total | Right line / right type |`);

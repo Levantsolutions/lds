@@ -1,0 +1,558 @@
+{
+  "date": "2026-12-04T13:27:27.778Z",
+  "session_model": "claude-sonnet-5-5",
+  "prompt_version": null,
+  "sweep": [],
+  "sessions": [
+    {
+      "tier": "XL",
+      "repeat": 1,
+      "prompt": "Read src/messages.ts and answer: List every content block type that can appear in a response message's content (the members of the BetaContentBlock union), with each one's type value and the line where its interface is defined. Keep the answer to a few short bullets.",
+      "with": {
+        "label": "XL-with-1",
+        "seconds": 13.9,
+        "exit": 0,
+        "cost_usd": 0.06000369999999999,
+        "turns": 6,
+        "usage": {
+          "input": 12,
+          "cache_write": 12573,
+          "cache_read": 130572,
+          "output": 1549
+        },
+        "final_text": "`BetaContentBlock` is defined at `src/messages.ts:5054` and has 18 members. Each bullet gives the interface's line, then its `type` value:\n\n- `BetaTextBlock` (7108): `text`\n- `BetaThinkingBlock` (7279): `thinking`\n- `BetaRedactedThinkingBlock` (6524): `redacted_thinking`\n- `BetaToolUseBlock` (8300): `tool_use`\n- `BetaServerToolUseBlock` (6960): `server_tool_use`\n- `BetaWebSearchToolResultBlock` (9141): `web_search_tool_result`\n- `BetaWebFetchToolResultBlock` (8809): `web_fetch_tool_result`\n- `BetaAdvisorToolResultBlock` (512): `advisor_tool_result`\n- `BetaCodeExecutionToolResultBlock` (3654): `code_execution_tool_result`\n- `BetaBashCodeExecutionToolResultBlock` (626): `bash_code_execution_tool_result`\n- `BetaTextEditorCodeExecutionToolResultBlock` (7196): `text_editor_code_execution_tool_result`\n- `BetaToolSearchToolResultBlock` (8081): `tool_search_tool_result`\n- `BetaMCPToolUseBlock` (5799): `mcp_tool_use`\n- `BetaMCPToolResultBlock` (5789): `mcp_tool_result`\n- `BetaContainerUploadBlock` (5033): `container_upload`\n- `BetaCompactionBlock` (3733): `compaction`\n- `BetaFallbackBlock` (5233): `fallback`\n- `BetaMCPToolListingBlock` (5740): `mcp_tool_listing`\n\nI took each `type` value from the first `type:` line after the interface. The list matches the union at lines 5054–5072.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01LoY3RBPomXWVNhKbnFASCN",
+            "name": "Grep",
+            "input": {
+              "pattern": "BetaContentBlock\\b|^export interface Beta\\w+Block\\b",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01LoY3RBPomXWVNhKbnFASCN",
+            "is_error": false,
+            "text": "402:export interface BetaAdvisorRedactedResultBlock {\n429:export interface BetaAdvisorResultBlock {\n512:export interface BetaAdvisorToolResultBlock {\n590:export interface BetaBashCodeExecutionOutputBlock {\n602:export interface BetaBashCodeExecutionResultBlock {\n626:export interface BetaBashCodeExecutionToolResultBlock {\n723:export interface BetaBrowserCloseTabToolUseBlock {\n801:export interface BetaBrowserDoubleClickToolUseBlock {\n869:export interface BetaBrowserFileUploadToolUseBlock {\n925:export interface BetaBrowserFindToolUseBlock {\n988:export interface BetaBrowserFormInputToolUseBlock {\n1041:export interface BetaBrowserGetPageTextToolUseBlock {\n1102:export interface BetaBrowserHoldKeyToolUseBlock {\n1157:export interface BetaBrowserHoverToolUseBlock {\n1213:export interface BetaBrowserJavascriptExecToolUseBlock {\n1277:export interface BetaBrowserKeyToolUseBlock {\n1359:export interface BetaBrowserLeftClickDragToolUseBlock {\n1401:export interface BetaBrowserLeftClickToolUseBlock {\n1457:export interface BetaBrowserLeftMouseDownToolUseBlock {\n1513:export interface BetaBrowserLeftMouseUpToolUseBlock {\n1557:export interface BetaBrowserListTabsToolUseBlock {\n1721:export interface BetaBrowserMiddleClickToolUseBlock {\n1776:export interface BetaBrowserMouseMoveToolUseBlock {\n1831:export interface BetaBrowserNavigateToolUseBlock {\n1876:export interface BetaBrowserNewTabToolUseBlock {\n1927:export interface BetaBrowserReadConsoleToolUseBlock {\n1980:export interface BetaBrowserReadNetworkToolUseBlock {\n2052:export interface BetaBrowserReadPageToolUseBlock {\n2130:export interface BetaBrowserRightClickToolUseBlock {\n2179:export interface BetaBrowserScreenshotToolUseBlock {\n2278:export interface BetaBrowserScrollToToolUseBlock {\n2299:export interface BetaBrowserScrollToolUseBlock {\n2506:export interface BetaBrowserSwitchTabToolUseBlock {\n2785:export interface BetaBrowserTripleClickToolUseBlock {\n2840:export interface BetaBrowserTypeToolUseBlock {\n2894:export interface BetaBrowserWaitToolUseBlock {\n2950:export interface BetaBrowserZoomToolUseBlock {\n3479:export interface BetaCodeExecutionOutputBlock {\n3491:export interface BetaCodeExecutionResultBlock {\n3654:export interface BetaCodeExecutionToolResultBlock {\n3733:export interface BetaCompactionBlock {\n3890:export interface BetaComputerCursorPositionToolUseBlock {\n3946:export interface BetaComputerDoubleClickToolUseBlock {\n4002:export interface BetaComputerHoldKeyToolUseBlock {\n4061:export interface BetaComputerKeyToolUseBlock {\n4143:export interface BetaComputerLeftClickDragToolUseBlock {\n4181:export interface BetaComputerLeftClickToolUseBlock {\n4226:export interface BetaComputerLeftMouseDownToolUseBlock {\n4270:export interface BetaComputerLeftMouseUpToolUseBlock {\n4388:export interface BetaComputerMiddleClickToolUseBlock {\n4439:export interface BetaComputerMouseMoveToolUseBlock {\n4496:export interface BetaComputerRightClickToolUseBlock {\n4541:export interface BetaComputerScreenshotToolUseBlock {\n4607:export interface BetaComputerScrollToolUseBlock {\n4801:export interface BetaComputerTripleClickToolUseBlock {\n4851:export interface BetaComputerTypeToolUseBlock {\n4900:export interface BetaComputerWaitToolUseBlock {\n4951:export interface BetaComputerZoomToolUseBlock {\n5033:export interface BetaContainerUploadBlock {\n5054:export type BetaContentBlock =\n5165:export interface BetaDocumentBlock {\n5192:export interface BetaEncryptedCodeExecutionResultBlock {\n5233:export interface BetaFallbackBlock {\n5740:export interface BetaMCPToolListingBlock {\n5789:export interface BetaMCPToolResultBlock {\n5799:export interface BetaMCPToolUseBlock {\n6072:  content: Array<BetaContentBlock>;\n6524:export interface BetaRedactedThinkingBlock {\n6642:export interface BetaRequestDocumentBlock {\n6708:export interface BetaRequestToolAdditionBlock {\n6730:export interface BetaRequestToolRemovalBlock {\n6804:export interface BetaResponseToolAdditionBlock {\n6874:export interface BetaResponseToolRemovalBlock {\n6960:export interface BetaServerToolUseBlock {\n7108:export interface BetaTextBlock {\n7156:export interface BetaTextEditorCodeExecutionCreateResultBlock {\n7168:export interface BetaTextEditorCodeExecutionStrReplaceResultBlock {\n7196:export interface BetaTextEditorCodeExecutionToolResultBlock {\n7251:export interface BetaTextEditorCodeExecutionViewResultBlock {\n7279:export interface BetaThinkingBlock {\n7970:export interface BetaToolReferenceBlock {\n8081:export interface BetaToolSearchToolResultBlock {\n8118:export interface BetaToolSearchToolSearchResultBlock {\n8300:export interface BetaToolUseBlock {\n8494:export interface BetaWebFetchBlock {\n8809:export interface BetaWebFetchToolResultBlock {\n8834:export interface BetaWebFetchToolResultErrorBlock {\n8939:export interface BetaWebSearchResultBlock {\n9141:export interface BetaWebSearchToolResultBlock {\n10498:    type BetaContentBlock as BetaContentBlock,"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01H6GyhcqV23GVLF8PYgoUxt",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 5050,
+              "limit": 40
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01H6GyhcqV23GVLF8PYgoUxt",
+            "is_error": false,
+            "text": "5050\t   */\n5051\t  cache_control?: BetaCacheControlEphemeral | null;\n5052\t}\n5053\t\n5054\texport type BetaContentBlock =\n5055\t  | BetaTextBlock\n5056\t  | BetaThinkingBlock\n5057\t  | BetaRedactedThinkingBlock\n5058\t  | BetaToolUseBlock\n5059\t  | BetaServerToolUseBlock\n5060\t  | BetaWebSearchToolResultBlock\n5061\t  | BetaWebFetchToolResultBlock\n5062\t  | BetaAdvisorToolResultBlock\n5063\t  | BetaCodeExecutionToolResultBlock\n5064\t  | BetaBashCodeExecutionToolResultBlock\n5065\t  | BetaTextEditorCodeExecutionToolResultBlock\n5066\t  | BetaToolSearchToolResultBlock\n5067\t  | BetaMCPToolUseBlock\n5068\t  | BetaMCPToolResultBlock\n5069\t  | BetaContainerUploadBlock\n5070\t  | BetaCompactionBlock\n5071\t  | BetaFallbackBlock\n5072\t  | BetaMCPToolListingBlock;\n5073\t\n5074\texport type BetaContentBlockParam =\n5075\t  | BetaTextBlockParam\n5076\t  | BetaImageBlockParam\n5077\t  | BetaRequestDocumentBlock\n5078\t  | BetaSearchResultBlockParam\n5079\t  | BetaThinkingBlockParam\n5080\t  | BetaRedactedThinkingBlockParam\n5081\t  | BetaToolUseBlockParam\n5082\t  | BetaToolResultBlockParam\n5083\t  | BetaServerToolUseBlockParam\n5084\t  | BetaWebSearchToolResultBlockParam\n5085\t  | BetaWebFetchToolResultBlockParam\n5086\t  | BetaAdvisorToolResultBlockParam\n5087\t  | BetaCodeExecutionToolResultBlockParam\n5088\t  | BetaBashCodeExecutionToolResultBlockParam\n5089\t  | BetaTextEditorCodeExecutionToolResultBlockParam"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01Q4z1C9EYHTeja2i6LoxvQg",
+            "name": "Bash",
+            "input": {
+              "command": "cd /home/user/lds/.dev/proof/work/XL/src; for n in 7108 7279 6524 8300 6960 9141 8809 512 3654 626 7196 8081 5799 5789 5033 3733 5233 5740; do awk -v s=$n 'NR>=s && /^  type:/ {print s\": \"$0; exit}' messages.ts; done"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01Q4z1C9EYHTeja2i6LoxvQg",
+            "is_error": true,
+            "text": "A variable in this command can't be checked before it runs"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_017QDqXoRXBWqCPnM7Np6tZs",
+            "name": "Grep",
+            "input": {
+              "pattern": "^  type: ",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "glob": "messages.ts"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_017QDqXoRXBWqCPnM7Np6tZs",
+            "is_error": false,
+            "text": "399:  type: 'advisor_message';\n415:  type: 'advisor_redacted_result';\n424:  type: 'advisor_redacted_result';\n439:  type: 'advisor_result';\n445:  type: 'advisor_result';\n466:  type: 'advisor_20260301';\n517:  type: 'advisor_tool_result';\n528:  type: 'advisor_tool_result';\n546:  type: 'advisor_tool_result_error';\n559:  type: 'advisor_tool_result_error';\n563:  type: 'all';\n579:  type: 'base64';\n587:  type: 'base64';\n593:  type: 'bash_code_execution_output';\n599:  type: 'bash_code_execution_output';\n611:  type: 'bash_code_execution_result';\n623:  type: 'bash_code_execution_result';\n631:  type: 'bash_code_execution_tool_result';\n639:  type: 'bash_code_execution_tool_result';\n655:  type: 'bash_code_execution_tool_result_error';\n666:  type: 'bash_code_execution_tool_result_error';\n678:  type: 'billing_policy';\n735:  type: 'tool_use';\n749:  type: 'coordinate';\n813:  type: 'tool_use';\n882:  type: 'tool_use';\n938:  type: 'tool_use';\n1001:  type: 'tool_use';\n1054:  type: 'tool_use';\n1115:  type: 'tool_use';\n1169:  type: 'tool_use';\n1227:  type: 'tool_use';\n1292:  type: 'tool_use';\n1371:  type: 'tool_use';\n1413:  type: 'tool_use';\n1470:  type: 'tool_use';\n1525:  type: 'tool_use';\n1569:  type: 'tool_use';\n1733:  type: 'tool_use';\n1788:  type: 'tool_use';\n1844:  type: 'tool_use';\n1888:  type: 'tool_use';\n1941:  type: 'tool_use';\n1994:  type: 'tool_use';\n2067:  type: 'tool_use';\n2088:  type: 'ref';\n2142:  type: 'tool_use';\n2191:  type: 'tool_use';\n2290:  type: 'tool_use';\n2311:  type: 'tool_use';\n2336:  type: 'browser_state';\n2369:  type: 'download_completed';\n2398:  type: 'download_failed';\n2421:  type: 'download_started';\n2443:  type: 'tab_opened';\n2519:  type: 'tool_use';\n2567:  type: 'browser_toolset_20260801';\n2798:  type: 'tool_use';\n2852:  type: 'tool_use';\n2906:  type: 'tool_use';\n2964:  type: 'tool_use';\n2974:  type: 'ephemeral';\n3019:  type: 'messages_changed';\n3037:  type: 'model_changed';\n3051:  type: 'previous_message_not_found';\n3077:  type: 'system_changed';\n3095:  type: 'tools_changed';\n3111:  type: 'unavailable';\n3127:  type: 'char_location';\n3141:  type: 'char_location';\n3179:  type: 'content_block_location';\n3211:  type: 'content_block_location';\n3227:  type: 'page_location';\n3241:  type: 'page_location';\n3283:  type: 'search_result_location';\n3325:  type: 'search_result_location';\n3335:  type: 'web_search_result_location';\n3352:  type: 'citations_delta';\n3362:  type: 'web_search_result_location';\n3368:  type: 'clear_thinking_20251015';\n3391:  type: 'clear_thinking_20251015';\n3395:  type: 'clear_tool_uses_20250919';\n3438:  type: 'clear_tool_uses_20250919';\n3482:  type: 'code_execution_output';\n3488:  type: 'code_execution_output';\n3500:  type: 'code_execution_result';\n3512:  type: 'code_execution_result';\n3523:  type: 'code_execution_20250522';\n3554:  type: 'code_execution_20250825';\n3597:  type: 'code_execution_20260120';\n3631:  type: 'code_execution_20260521';\n3659:  type: 'code_execution_tool_result';\n3672:  type: 'code_execution_tool_result';\n3694:  type: 'code_execution_tool_result_error';\n3700:  type: 'code_execution_tool_result_error';\n3708:  type: 'compact_20260112';\n3744:  type: 'compaction';\n3770:  type: 'compaction';\n3812:  type: 'summarize';\n3829:  type: 'compaction_delta';\n3864:  type: 'compaction';\n3902:  type: 'tool_use';\n3959:  type: 'tool_use';\n4015:  type: 'tool_use';\n4077:  type: 'tool_use';\n4155:  type: 'tool_use';\n4194:  type: 'tool_use';\n4238:  type: 'tool_use';\n4282:  type: 'tool_use';\n4401:  type: 'tool_use';\n4452:  type: 'tool_use';\n4509:  type: 'tool_use';\n4553:  type: 'tool_use';\n4621:  type: 'tool_use';\n4658:  type: 'computer_toolset_20260801';\n4814:  type: 'tool_use';\n4863:  type: 'tool_use';\n4912:  type: 'tool_use';\n4965:  type: 'tool_use';\n5022:  type: 'anthropic' | 'custom';\n5036:  type: 'container_upload';\n5046:  type: 'container_upload';\n5103:  type: 'content';\n5162:  type: 'direct';\n5178:  type: 'document';\n5201:  type: 'encrypted_code_execution_result';\n5217:  type: 'encrypted_code_execution_result';\n5253:  type: 'fallback';\n5289:  type: 'fallback';\n5322:  type: 'not_applied';\n5341:  type: 'redeemed';\n5458:  type: 'fallback_message';\n5575:  type: 'refusal';\n5593:  type: 'file';\n5599:  type: 'file';\n5605:  type: 'image';\n5642:  type: 'input_json_delta';\n5646:  type: 'input_tokens';\n5652:  type: 'input_tokens';\n5702:  type: 'json_schema';\n5745:  type: 'mcp_tool_listing';\n5765:  type: 'mcp_tool_listing';\n5796:  type: 'mcp_tool_result';\n5814:  type: 'mcp_tool_use';\n5829:  type: 'mcp_tool_use';\n5849:  type: 'mcp_toolset';\n5883:  type: 'memory_20250818';\n6142:  type: 'message';\n6301:  type: 'message';\n6379:  type: 'text';\n6395:  type: 'content_block_delta';\n6421:  type: 'content_block_start';\n6427:  type: 'content_block_stop';\n6438:  type: 'message_delta';\n6509:  type: 'message_start';\n6513:  type: 'message_stop';\n6539:  type: 'redacted_thinking';\n6549:  type: 'redacted_thinking';\n6639:  type: 'refusal';\n6650:  type: 'document';\n6673:  type: 'url';\n6685:  type: 'mcp_tool_result';\n6715:  type: 'tool_addition';\n6733:  type: 'tool_removal';\n6815:  type: 'tool_addition';\n6828:  type: 'mcp_tool_reference';\n6838:  type: 'mcp_toolset_reference';\n6850:  type: 'tool_reference';\n6860:  type: 'object';\n6883:  type: 'tool_removal';\n6923:  type: 'search_result';\n6939:  type: 'code_execution_20250825';\n6945:  type: 'code_execution_20260120';\n6975:  type: 'server_tool_use';\n6995:  type: 'server_tool_use';\n7013:  type: 'signature_delta';\n7028:  type: 'anthropic' | 'custom';\n7057:  type: 'summarize';\n7120:  type: 'text';\n7126:  type: 'text';\n7153:  type: 'text_delta';\n7159:  type: 'text_editor_code_execution_create_result';\n7165:  type: 'text_editor_code_execution_create_result';\n7179:  type: 'text_editor_code_execution_str_replace_result';\n7183:  type: 'text_editor_code_execution_str_replace_result';\n7205:  type: 'text_editor_code_execution_tool_result';\n7217:  type: 'text_editor_code_execution_tool_result';\n7235:  type: 'text_editor_code_execution_tool_result_error';\n72\n…[2183 more characters]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_018agKAh3XxvHHtpxswFx6bp",
+            "name": "Grep",
+            "input": {
+              "pattern": "^  type: 'web_search_tool_result'",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_018agKAh3XxvHHtpxswFx6bp",
+            "is_error": false,
+            "text": "9146:  type: 'web_search_tool_result';\n9160:  type: 'web_search_tool_result';"
+          }
+        ],
+        "stderr_tail": "",
+        "relay_log": [],
+        "lessusage_charged_cents": 0,
+        "lessusage_provider_cents": 0,
+        "lessusage_calls": 0,
+        "tools": {
+          "sequence": [
+            "Grep",
+            "Read",
+            "Bash",
+            "Grep",
+            "Grep"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 3,
+          "read": 1
+        }
+      },
+      "without": {
+        "label": "XL-without-1",
+        "seconds": 13.4,
+        "exit": 0,
+        "cost_usd": 0.05633320000000001,
+        "turns": 4,
+        "usage": {
+          "input": 8,
+          "cache_write": 12872,
+          "cache_read": 77772,
+          "output": 1636
+        },
+        "final_text": "`BetaContentBlock` is a union of 18 members, defined at `src/messages.ts:5054`. Each bullet gives the interface name, its line, and its `type` value.\n\n- **Text and thinking**\n  - `BetaTextBlock` (7108): `'text'`\n  - `BetaThinkingBlock` (7279): `'thinking'`\n  - `BetaRedactedThinkingBlock` (6524): `'redacted_thinking'`\n- **Tool use**\n  - `BetaToolUseBlock` (8300): `'tool_use'`\n  - `BetaServerToolUseBlock` (6960): `'server_tool_use'`\n  - `BetaMCPToolUseBlock` (5799): `'mcp_tool_use'`\n- **Tool results**\n  - `BetaWebSearchToolResultBlock` (9141): `'web_search_tool_result'`\n  - `BetaWebFetchToolResultBlock` (8809): `'web_fetch_tool_result'`\n  - `BetaAdvisorToolResultBlock` (512): `'advisor_tool_result'`\n  - `BetaCodeExecutionToolResultBlock` (3654): `'code_execution_tool_result'`\n  - `BetaBashCodeExecutionToolResultBlock` (626): `'bash_code_execution_tool_result'`\n  - `BetaTextEditorCodeExecutionToolResultBlock` (7196): `'text_editor_code_execution_tool_result'`\n  - `BetaToolSearchToolResultBlock` (8081): `'tool_search_tool_result'`\n  - `BetaMCPToolResultBlock` (5789): `'mcp_tool_result'`\n- **Other**\n  - `BetaContainerUploadBlock` (5033): `'container_upload'`\n  - `BetaCompactionBlock` (3733): `'compaction'`\n  - `BetaFallbackBlock` (5233): `'fallback'`\n  - `BetaMCPToolListingBlock` (5740): `'mcp_tool_listing'`\n\nI didn't read each `type` line inside its interface. I matched each value to its interface by position. The browser and computer tool-use blocks aren't in this union.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01AYNC57P6g6nrvALCCdMJUm",
+            "name": "Grep",
+            "input": {
+              "pattern": "BetaContentBlock\\b|^export interface Beta\\w+Block\\b",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01AYNC57P6g6nrvALCCdMJUm",
+            "is_error": false,
+            "text": "402:export interface BetaAdvisorRedactedResultBlock {\n429:export interface BetaAdvisorResultBlock {\n512:export interface BetaAdvisorToolResultBlock {\n590:export interface BetaBashCodeExecutionOutputBlock {\n602:export interface BetaBashCodeExecutionResultBlock {\n626:export interface BetaBashCodeExecutionToolResultBlock {\n723:export interface BetaBrowserCloseTabToolUseBlock {\n801:export interface BetaBrowserDoubleClickToolUseBlock {\n869:export interface BetaBrowserFileUploadToolUseBlock {\n925:export interface BetaBrowserFindToolUseBlock {\n988:export interface BetaBrowserFormInputToolUseBlock {\n1041:export interface BetaBrowserGetPageTextToolUseBlock {\n1102:export interface BetaBrowserHoldKeyToolUseBlock {\n1157:export interface BetaBrowserHoverToolUseBlock {\n1213:export interface BetaBrowserJavascriptExecToolUseBlock {\n1277:export interface BetaBrowserKeyToolUseBlock {\n1359:export interface BetaBrowserLeftClickDragToolUseBlock {\n1401:export interface BetaBrowserLeftClickToolUseBlock {\n1457:export interface BetaBrowserLeftMouseDownToolUseBlock {\n1513:export interface BetaBrowserLeftMouseUpToolUseBlock {\n1557:export interface BetaBrowserListTabsToolUseBlock {\n1721:export interface BetaBrowserMiddleClickToolUseBlock {\n1776:export interface BetaBrowserMouseMoveToolUseBlock {\n1831:export interface BetaBrowserNavigateToolUseBlock {\n1876:export interface BetaBrowserNewTabToolUseBlock {\n1927:export interface BetaBrowserReadConsoleToolUseBlock {\n1980:export interface BetaBrowserReadNetworkToolUseBlock {\n2052:export interface BetaBrowserReadPageToolUseBlock {\n2130:export interface BetaBrowserRightClickToolUseBlock {\n2179:export interface BetaBrowserScreenshotToolUseBlock {\n2278:export interface BetaBrowserScrollToToolUseBlock {\n2299:export interface BetaBrowserScrollToolUseBlock {\n2506:export interface BetaBrowserSwitchTabToolUseBlock {\n2785:export interface BetaBrowserTripleClickToolUseBlock {\n2840:export interface BetaBrowserTypeToolUseBlock {\n2894:export interface BetaBrowserWaitToolUseBlock {\n2950:export interface BetaBrowserZoomToolUseBlock {\n3479:export interface BetaCodeExecutionOutputBlock {\n3491:export interface BetaCodeExecutionResultBlock {\n3654:export interface BetaCodeExecutionToolResultBlock {\n3733:export interface BetaCompactionBlock {\n3890:export interface BetaComputerCursorPositionToolUseBlock {\n3946:export interface BetaComputerDoubleClickToolUseBlock {\n4002:export interface BetaComputerHoldKeyToolUseBlock {\n4061:export interface BetaComputerKeyToolUseBlock {\n4143:export interface BetaComputerLeftClickDragToolUseBlock {\n4181:export interface BetaComputerLeftClickToolUseBlock {\n4226:export interface BetaComputerLeftMouseDownToolUseBlock {\n4270:export interface BetaComputerLeftMouseUpToolUseBlock {\n4388:export interface BetaComputerMiddleClickToolUseBlock {\n4439:export interface BetaComputerMouseMoveToolUseBlock {\n4496:export interface BetaComputerRightClickToolUseBlock {\n4541:export interface BetaComputerScreenshotToolUseBlock {\n4607:export interface BetaComputerScrollToolUseBlock {\n4801:export interface BetaComputerTripleClickToolUseBlock {\n4851:export interface BetaComputerTypeToolUseBlock {\n4900:export interface BetaComputerWaitToolUseBlock {\n4951:export interface BetaComputerZoomToolUseBlock {\n5033:export interface BetaContainerUploadBlock {\n5054:export type BetaContentBlock =\n5165:export interface BetaDocumentBlock {\n5192:export interface BetaEncryptedCodeExecutionResultBlock {\n5233:export interface BetaFallbackBlock {\n5740:export interface BetaMCPToolListingBlock {\n5789:export interface BetaMCPToolResultBlock {\n5799:export interface BetaMCPToolUseBlock {\n6072:  content: Array<BetaContentBlock>;\n6524:export interface BetaRedactedThinkingBlock {\n6642:export interface BetaRequestDocumentBlock {\n6708:export interface BetaRequestToolAdditionBlock {\n6730:export interface BetaRequestToolRemovalBlock {\n6804:export interface BetaResponseToolAdditionBlock {\n6874:export interface BetaResponseToolRemovalBlock {\n6960:export interface BetaServerToolUseBlock {\n7108:export interface BetaTextBlock {\n7156:export interface BetaTextEditorCodeExecutionCreateResultBlock {\n7168:export interface BetaTextEditorCodeExecutionStrReplaceResultBlock {\n7196:export interface BetaTextEditorCodeExecutionToolResultBlock {\n7251:export interface BetaTextEditorCodeExecutionViewResultBlock {\n7279:export interface BetaThinkingBlock {\n7970:export interface BetaToolReferenceBlock {\n8081:export interface BetaToolSearchToolResultBlock {\n8118:export interface BetaToolSearchToolSearchResultBlock {\n8300:export interface BetaToolUseBlock {\n8494:export interface BetaWebFetchBlock {\n8809:export interface BetaWebFetchToolResultBlock {\n8834:export interface BetaWebFetchToolResultErrorBlock {\n8939:export interface BetaWebSearchResultBlock {\n9141:export interface BetaWebSearchToolResultBlock {\n10498:    type BetaContentBlock as BetaContentBlock,"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_011CDenA9jqtKaPKmb39WAcL",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 5054,
+              "limit": 30
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_011CDenA9jqtKaPKmb39WAcL",
+            "is_error": false,
+            "text": "5054\texport type BetaContentBlock =\n5055\t  | BetaTextBlock\n5056\t  | BetaThinkingBlock\n5057\t  | BetaRedactedThinkingBlock\n5058\t  | BetaToolUseBlock\n5059\t  | BetaServerToolUseBlock\n5060\t  | BetaWebSearchToolResultBlock\n5061\t  | BetaWebFetchToolResultBlock\n5062\t  | BetaAdvisorToolResultBlock\n5063\t  | BetaCodeExecutionToolResultBlock\n5064\t  | BetaBashCodeExecutionToolResultBlock\n5065\t  | BetaTextEditorCodeExecutionToolResultBlock\n5066\t  | BetaToolSearchToolResultBlock\n5067\t  | BetaMCPToolUseBlock\n5068\t  | BetaMCPToolResultBlock\n5069\t  | BetaContainerUploadBlock\n5070\t  | BetaCompactionBlock\n5071\t  | BetaFallbackBlock\n5072\t  | BetaMCPToolListingBlock;\n5073\t\n5074\texport type BetaContentBlockParam =\n5075\t  | BetaTextBlockParam\n5076\t  | BetaImageBlockParam\n5077\t  | BetaRequestDocumentBlock\n5078\t  | BetaSearchResultBlockParam\n5079\t  | BetaThinkingBlockParam\n5080\t  | BetaRedactedThinkingBlockParam\n5081\t  | BetaToolUseBlockParam\n5082\t  | BetaToolResultBlockParam\n5083\t  | BetaServerToolUseBlockParam"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01QqPkRPvgUo9uAULzpayWoJ",
+            "name": "Grep",
+            "input": {
+              "pattern": "^  type: '[a-z_]+';",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01QqPkRPvgUo9uAULzpayWoJ",
+            "is_error": false,
+            "text": "399:  type: 'advisor_message';\n415:  type: 'advisor_redacted_result';\n424:  type: 'advisor_redacted_result';\n439:  type: 'advisor_result';\n445:  type: 'advisor_result';\n517:  type: 'advisor_tool_result';\n528:  type: 'advisor_tool_result';\n546:  type: 'advisor_tool_result_error';\n559:  type: 'advisor_tool_result_error';\n563:  type: 'all';\n593:  type: 'bash_code_execution_output';\n599:  type: 'bash_code_execution_output';\n611:  type: 'bash_code_execution_result';\n623:  type: 'bash_code_execution_result';\n631:  type: 'bash_code_execution_tool_result';\n639:  type: 'bash_code_execution_tool_result';\n655:  type: 'bash_code_execution_tool_result_error';\n666:  type: 'bash_code_execution_tool_result_error';\n678:  type: 'billing_policy';\n735:  type: 'tool_use';\n749:  type: 'coordinate';\n813:  type: 'tool_use';\n882:  type: 'tool_use';\n938:  type: 'tool_use';\n1001:  type: 'tool_use';\n1054:  type: 'tool_use';\n1115:  type: 'tool_use';\n1169:  type: 'tool_use';\n1227:  type: 'tool_use';\n1292:  type: 'tool_use';\n1371:  type: 'tool_use';\n1413:  type: 'tool_use';\n1470:  type: 'tool_use';\n1525:  type: 'tool_use';\n1569:  type: 'tool_use';\n1733:  type: 'tool_use';\n1788:  type: 'tool_use';\n1844:  type: 'tool_use';\n1888:  type: 'tool_use';\n1941:  type: 'tool_use';\n1994:  type: 'tool_use';\n2067:  type: 'tool_use';\n2088:  type: 'ref';\n2142:  type: 'tool_use';\n2191:  type: 'tool_use';\n2290:  type: 'tool_use';\n2311:  type: 'tool_use';\n2336:  type: 'browser_state';\n2369:  type: 'download_completed';\n2398:  type: 'download_failed';\n2421:  type: 'download_started';\n2443:  type: 'tab_opened';\n2519:  type: 'tool_use';\n2798:  type: 'tool_use';\n2852:  type: 'tool_use';\n2906:  type: 'tool_use';\n2964:  type: 'tool_use';\n2974:  type: 'ephemeral';\n3019:  type: 'messages_changed';\n3037:  type: 'model_changed';\n3051:  type: 'previous_message_not_found';\n3077:  type: 'system_changed';\n3095:  type: 'tools_changed';\n3111:  type: 'unavailable';\n3127:  type: 'char_location';\n3141:  type: 'char_location';\n3179:  type: 'content_block_location';\n3211:  type: 'content_block_location';\n3227:  type: 'page_location';\n3241:  type: 'page_location';\n3283:  type: 'search_result_location';\n3325:  type: 'search_result_location';\n3335:  type: 'web_search_result_location';\n3352:  type: 'citations_delta';\n3362:  type: 'web_search_result_location';\n3482:  type: 'code_execution_output';\n3488:  type: 'code_execution_output';\n3500:  type: 'code_execution_result';\n3512:  type: 'code_execution_result';\n3659:  type: 'code_execution_tool_result';\n3672:  type: 'code_execution_tool_result';\n3694:  type: 'code_execution_tool_result_error';\n3700:  type: 'code_execution_tool_result_error';\n3744:  type: 'compaction';\n3770:  type: 'compaction';\n3812:  type: 'summarize';\n3829:  type: 'compaction_delta';\n3864:  type: 'compaction';\n3902:  type: 'tool_use';\n3959:  type: 'tool_use';\n4015:  type: 'tool_use';\n4077:  type: 'tool_use';\n4155:  type: 'tool_use';\n4194:  type: 'tool_use';\n4238:  type: 'tool_use';\n4282:  type: 'tool_use';\n4401:  type: 'tool_use';\n4452:  type: 'tool_use';\n4509:  type: 'tool_use';\n4553:  type: 'tool_use';\n4621:  type: 'tool_use';\n4814:  type: 'tool_use';\n4863:  type: 'tool_use';\n4912:  type: 'tool_use';\n4965:  type: 'tool_use';\n5036:  type: 'container_upload';\n5046:  type: 'container_upload';\n5103:  type: 'content';\n5162:  type: 'direct';\n5178:  type: 'document';\n5201:  type: 'encrypted_code_execution_result';\n5217:  type: 'encrypted_code_execution_result';\n5253:  type: 'fallback';\n5289:  type: 'fallback';\n5322:  type: 'not_applied';\n5341:  type: 'redeemed';\n5458:  type: 'fallback_message';\n5575:  type: 'refusal';\n5593:  type: 'file';\n5599:  type: 'file';\n5605:  type: 'image';\n5642:  type: 'input_json_delta';\n5646:  type: 'input_tokens';\n5652:  type: 'input_tokens';\n5702:  type: 'json_schema';\n5745:  type: 'mcp_tool_listing';\n5765:  type: 'mcp_tool_listing';\n5796:  type: 'mcp_tool_result';\n5814:  type: 'mcp_tool_use';\n5829:  type: 'mcp_tool_use';\n5849:  type: 'mcp_toolset';\n6142:  type: 'message';\n6301:  type: 'message';\n6379:  type: 'text';\n6395:  type: 'content_block_delta';\n6421:  type: 'content_block_start';\n6427:  type: 'content_block_stop';\n6438:  type: 'message_delta';\n6509:  type: 'message_start';\n6513:  type: 'message_stop';\n6539:  type: 'redacted_thinking';\n6549:  type: 'redacted_thinking';\n6639:  type: 'refusal';\n6650:  type: 'document';\n6673:  type: 'url';\n6685:  type: 'mcp_tool_result';\n6715:  type: 'tool_addition';\n6733:  type: 'tool_removal';\n6815:  type: 'tool_addition';\n6828:  type: 'mcp_tool_reference';\n6838:  type: 'mcp_toolset_reference';\n6850:  type: 'tool_reference';\n6860:  type: 'object';\n6883:  type: 'tool_removal';\n6923:  type: 'search_result';\n6975:  type: 'server_tool_use';\n6995:  type: 'server_tool_use';\n7013:  type: 'signature_delta';\n7057:  type: 'summarize';\n7120:  type: 'text';\n7126:  type: 'text';\n7153:  type: 'text_delta';\n7159:  type: 'text_editor_code_execution_create_result';\n7165:  type: 'text_editor_code_execution_create_result';\n7179:  type: 'text_editor_code_execution_str_replace_result';\n7183:  type: 'text_editor_code_execution_str_replace_result';\n7205:  type: 'text_editor_code_execution_tool_result';\n7217:  type: 'text_editor_code_execution_tool_result';\n7235:  type: 'text_editor_code_execution_tool_result_error';\n7246:  type: 'text_editor_code_execution_tool_result_error';\n7262:  type: 'text_editor_code_execution_view_result';\n7270:  type: 'text_editor_code_execution_view_result';\n7299:  type: 'thinking';\n7333:  type: 'thinking';\n7337:  type: 'adaptive';\n7357:  type: 'between_tools';\n7361:  type: 'disabled';\n7378:  type: 'enabled';\n7435:  type: 'thinking_delta';\n7470:  type: 'thinking_dropped';\n7501:  type: 'thinking_mismatch_allowed';\n7514:  type: 'thinking_turns';\n7528:  type: 'continue';\n7535:  type: 'create';\n7550:  type: 'tokens';\n7712:  type: 'mcp_tool_reference';\n7721:  type: 'mcp_toolset_reference';\n7732:  type: 'tool_definition';\n7743:  type: 'tool_definition';\n7755:  type: 'tool_reference';\n7\n…[1189 more characters]"
+          }
+        ],
+        "stderr_tail": "",
+        "tools": {
+          "sequence": [
+            "Grep",
+            "Read",
+            "Grep"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 2,
+          "read": 1
+        }
+      }
+    },
+    {
+      "tier": "XL",
+      "repeat": 2,
+      "prompt": "Read src/messages.ts and answer: List every content block type that can appear in a response message's content (the members of the BetaContentBlock union), with each one's type value and the line where its interface is defined. Keep the answer to a few short bullets.",
+      "with": {
+        "label": "XL-with-2",
+        "seconds": 14.7,
+        "exit": 0,
+        "cost_usd": 0.0534377,
+        "turns": 5,
+        "usage": {
+          "input": 10,
+          "cache_write": 10025,
+          "cache_read": 97652,
+          "output": 1859
+        },
+        "final_text": "`BetaContentBlock` is a union of 18 members, defined at `src/messages.ts:5054`. Each bullet gives the interface name, its `type` value and the line where the interface starts.\n\n- `BetaTextBlock`: `text`, line 7108\n- `BetaThinkingBlock`: `thinking`, line 7279\n- `BetaRedactedThinkingBlock`: `redacted_thinking`, line 6524\n- `BetaToolUseBlock`: `tool_use`, line 8300\n- `BetaServerToolUseBlock`: `server_tool_use`, line 6960\n- `BetaWebSearchToolResultBlock`: `web_search_tool_result`, line 9141\n- `BetaWebFetchToolResultBlock`: `web_fetch_tool_result`, line 8809\n- `BetaAdvisorToolResultBlock`: `advisor_tool_result`, line 512\n- `BetaCodeExecutionToolResultBlock`: `code_execution_tool_result`, line 3654\n- `BetaBashCodeExecutionToolResultBlock`: `bash_code_execution_tool_result`, line 626\n- `BetaTextEditorCodeExecutionToolResultBlock`: `text_editor_code_execution_tool_result`, line 7196\n- `BetaToolSearchToolResultBlock`: `tool_search_tool_result`, line 8081\n- `BetaMCPToolUseBlock`: `mcp_tool_use`, line 5799\n- `BetaMCPToolResultBlock`: `mcp_tool_result`, line 5789\n- `BetaContainerUploadBlock`: `container_upload`, line 5033\n- `BetaCompactionBlock`: `compaction`, line 3733\n- `BetaFallbackBlock`: `fallback`, line 5233\n- `BetaMCPToolListingBlock`: `mcp_tool_listing`, line 5740\n\nI took each `type` value from the first `type: '…'` line inside the interface. I didn't open every interface body, so `BetaMCPToolResultBlock` is the one I'm least sure of. Its only `type` line in that range is at line 5796, and I assumed it belongs to that interface.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01SNJMMUWGTNqDJguvbaSWGw",
+            "name": "Grep",
+            "input": {
+              "pattern": "BetaContentBlock\\b",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01SNJMMUWGTNqDJguvbaSWGw",
+            "is_error": false,
+            "text": "5054:export type BetaContentBlock =\n6072:  content: Array<BetaContentBlock>;\n10498:    type BetaContentBlock as BetaContentBlock,"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_013YsekLMN3HhsstPJmyQPLY",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 5054,
+              "limit": 30
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_013YsekLMN3HhsstPJmyQPLY",
+            "is_error": false,
+            "text": "5054\texport type BetaContentBlock =\n5055\t  | BetaTextBlock\n5056\t  | BetaThinkingBlock\n5057\t  | BetaRedactedThinkingBlock\n5058\t  | BetaToolUseBlock\n5059\t  | BetaServerToolUseBlock\n5060\t  | BetaWebSearchToolResultBlock\n5061\t  | BetaWebFetchToolResultBlock\n5062\t  | BetaAdvisorToolResultBlock\n5063\t  | BetaCodeExecutionToolResultBlock\n5064\t  | BetaBashCodeExecutionToolResultBlock\n5065\t  | BetaTextEditorCodeExecutionToolResultBlock\n5066\t  | BetaToolSearchToolResultBlock\n5067\t  | BetaMCPToolUseBlock\n5068\t  | BetaMCPToolResultBlock\n5069\t  | BetaContainerUploadBlock\n5070\t  | BetaCompactionBlock\n5071\t  | BetaFallbackBlock\n5072\t  | BetaMCPToolListingBlock;\n5073\t\n5074\texport type BetaContentBlockParam =\n5075\t  | BetaTextBlockParam\n5076\t  | BetaImageBlockParam\n5077\t  | BetaRequestDocumentBlock\n5078\t  | BetaSearchResultBlockParam\n5079\t  | BetaThinkingBlockParam\n5080\t  | BetaRedactedThinkingBlockParam\n5081\t  | BetaToolUseBlockParam\n5082\t  | BetaToolResultBlockParam\n5083\t  | BetaServerToolUseBlockParam"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01KaVYSr54cwyNJ1GH1Xzn7m",
+            "name": "Grep",
+            "input": {
+              "pattern": "^export interface Beta(TextBlock|ThinkingBlock|RedactedThinkingBlock|ToolUseBlock|ServerToolUseBlock|WebSearchToolResultBlock|WebFetchToolResultBlock|AdvisorToolResultBlock|CodeExecutionToolResultBlock|BashCodeExecutionToolResultBlock|TextEditorCodeExecutionToolResultBlock|ToolSearchToolResultBlock|MCPToolUseBlock|MCPToolResultBlock|ContainerUploadBlock|CompactionBlock|FallbackBlock|MCPToolListingBlock) ",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01KaVYSr54cwyNJ1GH1Xzn7m",
+            "is_error": false,
+            "text": "512:export interface BetaAdvisorToolResultBlock {\n626:export interface BetaBashCodeExecutionToolResultBlock {\n3654:export interface BetaCodeExecutionToolResultBlock {\n3733:export interface BetaCompactionBlock {\n5033:export interface BetaContainerUploadBlock {\n5233:export interface BetaFallbackBlock {\n5740:export interface BetaMCPToolListingBlock {\n5789:export interface BetaMCPToolResultBlock {\n5799:export interface BetaMCPToolUseBlock {\n6524:export interface BetaRedactedThinkingBlock {\n6960:export interface BetaServerToolUseBlock {\n7108:export interface BetaTextBlock {\n7196:export interface BetaTextEditorCodeExecutionToolResultBlock {\n7279:export interface BetaThinkingBlock {\n8081:export interface BetaToolSearchToolResultBlock {\n8300:export interface BetaToolUseBlock {\n8809:export interface BetaWebFetchToolResultBlock {\n9141:export interface BetaWebSearchToolResultBlock {"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_014q7dGijs2credVZz7Sj88m",
+            "name": "Grep",
+            "input": {
+              "pattern": "^  type: '[a-z_]+';",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_014q7dGijs2credVZz7Sj88m",
+            "is_error": false,
+            "text": "399:  type: 'advisor_message';\n415:  type: 'advisor_redacted_result';\n424:  type: 'advisor_redacted_result';\n439:  type: 'advisor_result';\n445:  type: 'advisor_result';\n517:  type: 'advisor_tool_result';\n528:  type: 'advisor_tool_result';\n546:  type: 'advisor_tool_result_error';\n559:  type: 'advisor_tool_result_error';\n563:  type: 'all';\n593:  type: 'bash_code_execution_output';\n599:  type: 'bash_code_execution_output';\n611:  type: 'bash_code_execution_result';\n623:  type: 'bash_code_execution_result';\n631:  type: 'bash_code_execution_tool_result';\n639:  type: 'bash_code_execution_tool_result';\n655:  type: 'bash_code_execution_tool_result_error';\n666:  type: 'bash_code_execution_tool_result_error';\n678:  type: 'billing_policy';\n735:  type: 'tool_use';\n749:  type: 'coordinate';\n813:  type: 'tool_use';\n882:  type: 'tool_use';\n938:  type: 'tool_use';\n1001:  type: 'tool_use';\n1054:  type: 'tool_use';\n1115:  type: 'tool_use';\n1169:  type: 'tool_use';\n1227:  type: 'tool_use';\n1292:  type: 'tool_use';\n1371:  type: 'tool_use';\n1413:  type: 'tool_use';\n1470:  type: 'tool_use';\n1525:  type: 'tool_use';\n1569:  type: 'tool_use';\n1733:  type: 'tool_use';\n1788:  type: 'tool_use';\n1844:  type: 'tool_use';\n1888:  type: 'tool_use';\n1941:  type: 'tool_use';\n1994:  type: 'tool_use';\n2067:  type: 'tool_use';\n2088:  type: 'ref';\n2142:  type: 'tool_use';\n2191:  type: 'tool_use';\n2290:  type: 'tool_use';\n2311:  type: 'tool_use';\n2336:  type: 'browser_state';\n2369:  type: 'download_completed';\n2398:  type: 'download_failed';\n2421:  type: 'download_started';\n2443:  type: 'tab_opened';\n2519:  type: 'tool_use';\n2798:  type: 'tool_use';\n2852:  type: 'tool_use';\n2906:  type: 'tool_use';\n2964:  type: 'tool_use';\n2974:  type: 'ephemeral';\n3019:  type: 'messages_changed';\n3037:  type: 'model_changed';\n3051:  type: 'previous_message_not_found';\n3077:  type: 'system_changed';\n3095:  type: 'tools_changed';\n3111:  type: 'unavailable';\n3127:  type: 'char_location';\n3141:  type: 'char_location';\n3179:  type: 'content_block_location';\n3211:  type: 'content_block_location';\n3227:  type: 'page_location';\n3241:  type: 'page_location';\n3283:  type: 'search_result_location';\n3325:  type: 'search_result_location';\n3335:  type: 'web_search_result_location';\n3352:  type: 'citations_delta';\n3362:  type: 'web_search_result_location';\n3482:  type: 'code_execution_output';\n3488:  type: 'code_execution_output';\n3500:  type: 'code_execution_result';\n3512:  type: 'code_execution_result';\n3659:  type: 'code_execution_tool_result';\n3672:  type: 'code_execution_tool_result';\n3694:  type: 'code_execution_tool_result_error';\n3700:  type: 'code_execution_tool_result_error';\n3744:  type: 'compaction';\n3770:  type: 'compaction';\n3812:  type: 'summarize';\n3829:  type: 'compaction_delta';\n3864:  type: 'compaction';\n3902:  type: 'tool_use';\n3959:  type: 'tool_use';\n4015:  type: 'tool_use';\n4077:  type: 'tool_use';\n4155:  type: 'tool_use';\n4194:  type: 'tool_use';\n4238:  type: 'tool_use';\n4282:  type: 'tool_use';\n4401:  type: 'tool_use';\n4452:  type: 'tool_use';\n4509:  type: 'tool_use';\n4553:  type: 'tool_use';\n4621:  type: 'tool_use';\n4814:  type: 'tool_use';\n4863:  type: 'tool_use';\n4912:  type: 'tool_use';\n4965:  type: 'tool_use';\n5036:  type: 'container_upload';\n5046:  type: 'container_upload';\n5103:  type: 'content';\n5162:  type: 'direct';\n5178:  type: 'document';\n5201:  type: 'encrypted_code_execution_result';\n5217:  type: 'encrypted_code_execution_result';\n5253:  type: 'fallback';\n5289:  type: 'fallback';\n5322:  type: 'not_applied';\n5341:  type: 'redeemed';\n5458:  type: 'fallback_message';\n5575:  type: 'refusal';\n5593:  type: 'file';\n5599:  type: 'file';\n5605:  type: 'image';\n5642:  type: 'input_json_delta';\n5646:  type: 'input_tokens';\n5652:  type: 'input_tokens';\n5702:  type: 'json_schema';\n5745:  type: 'mcp_tool_listing';\n5765:  type: 'mcp_tool_listing';\n5796:  type: 'mcp_tool_result';\n5814:  type: 'mcp_tool_use';\n5829:  type: 'mcp_tool_use';\n5849:  type: 'mcp_toolset';\n6142:  type: 'message';\n6301:  type: 'message';\n6379:  type: 'text';\n6395:  type: 'content_block_delta';\n6421:  type: 'content_block_start';\n6427:  type: 'content_block_stop';\n6438:  type: 'message_delta';\n6509:  type: 'message_start';\n6513:  type: 'message_stop';\n6539:  type: 'redacted_thinking';\n6549:  type: 'redacted_thinking';\n6639:  type: 'refusal';\n6650:  type: 'document';\n6673:  type: 'url';\n6685:  type: 'mcp_tool_result';\n6715:  type: 'tool_addition';\n6733:  type: 'tool_removal';\n6815:  type: 'tool_addition';\n6828:  type: 'mcp_tool_reference';\n6838:  type: 'mcp_toolset_reference';\n6850:  type: 'tool_reference';\n6860:  type: 'object';\n6883:  type: 'tool_removal';\n6923:  type: 'search_result';\n6975:  type: 'server_tool_use';\n6995:  type: 'server_tool_use';\n7013:  type: 'signature_delta';\n7057:  type: 'summarize';\n7120:  type: 'text';\n7126:  type: 'text';\n7153:  type: 'text_delta';\n7159:  type: 'text_editor_code_execution_create_result';\n7165:  type: 'text_editor_code_execution_create_result';\n7179:  type: 'text_editor_code_execution_str_replace_result';\n7183:  type: 'text_editor_code_execution_str_replace_result';\n7205:  type: 'text_editor_code_execution_tool_result';\n7217:  type: 'text_editor_code_execution_tool_result';\n7235:  type: 'text_editor_code_execution_tool_result_error';\n7246:  type: 'text_editor_code_execution_tool_result_error';\n7262:  type: 'text_editor_code_execution_view_result';\n7270:  type: 'text_editor_code_execution_view_result';\n7299:  type: 'thinking';\n7333:  type: 'thinking';\n7337:  type: 'adaptive';\n7357:  type: 'between_tools';\n7361:  type: 'disabled';\n7378:  type: 'enabled';\n7435:  type: 'thinking_delta';\n7470:  type: 'thinking_dropped';\n7501:  type: 'thinking_mismatch_allowed';\n7514:  type: 'thinking_turns';\n7528:  type: 'continue';\n7535:  type: 'create';\n7550:  type: 'tokens';\n7712:  type: 'mcp_tool_reference';\n7721:  type: 'mcp_toolset_reference';\n7732:  type: 'tool_definition';\n7743:  type: 'tool_definition';\n7755:  type: 'tool_reference';\n7\n…[1189 more characters]"
+          }
+        ],
+        "stderr_tail": "",
+        "relay_log": [],
+        "lessusage_charged_cents": 0,
+        "lessusage_provider_cents": 0,
+        "lessusage_calls": 0,
+        "tools": {
+          "sequence": [
+            "Grep",
+            "Read",
+            "Grep",
+            "Grep"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 3,
+          "read": 1
+        }
+      },
+      "without": {
+        "label": "XL-without-2",
+        "seconds": 18.6,
+        "exit": 0,
+        "cost_usd": 0.0626698,
+        "turns": 5,
+        "usage": {
+          "input": 10,
+          "cache_write": 13715,
+          "cache_read": 105223,
+          "output": 1784
+        },
+        "final_text": "`BetaContentBlock` is a union of 18 members, defined at `src/messages.ts:5054`. Each bullet gives the `type` value, then the line where the interface is defined:\n\n- **Text and thinking:** `text` (`BetaTextBlock`, 7108), `thinking` (`BetaThinkingBlock`, 7279), `redacted_thinking` (`BetaRedactedThinkingBlock`, 6524).\n- **Tool calls:** `tool_use` (`BetaToolUseBlock`, 8300), `server_tool_use` (`BetaServerToolUseBlock`, 6960), `mcp_tool_use` (`BetaMCPToolUseBlock`, 5799).\n- **Server tool results:**\n  - `web_search_tool_result` (`BetaWebSearchToolResultBlock`, 9141)\n  - `web_fetch_tool_result` (`BetaWebFetchToolResultBlock`, 8809)\n  - `advisor_tool_result` (`BetaAdvisorToolResultBlock`, 512)\n  - `code_execution_tool_result` (`BetaCodeExecutionToolResultBlock`, 3654)\n  - `bash_code_execution_tool_result` (`BetaBashCodeExecutionToolResultBlock`, 626)\n  - `text_editor_code_execution_tool_result` (`BetaTextEditorCodeExecutionToolResultBlock`, 7196)\n  - `tool_search_tool_result` (`BetaToolSearchToolResultBlock`, 8081)\n- **MCP:** `mcp_tool_result` (`BetaMCPToolResultBlock`, 5789), `mcp_tool_listing` (`BetaMCPToolListingBlock`, 5740).\n- **Other:** `container_upload` (`BetaContainerUploadBlock`, 5033), `compaction` (`BetaCompactionBlock`, 3733), `fallback` (`BetaFallbackBlock`, 5233).\n\nI took each `type` value from the first `type: '…'` line inside the interface. I didn't open every interface to confirm it.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_01HBxb9c132nPt3MWJ2jN3pr",
+            "name": "Grep",
+            "input": {
+              "pattern": "BetaContentBlock\\b|^export interface Beta\\w+Block",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01HBxb9c132nPt3MWJ2jN3pr",
+            "is_error": false,
+            "text": "402:export interface BetaAdvisorRedactedResultBlock {\n418:export interface BetaAdvisorRedactedResultBlockParam {\n429:export interface BetaAdvisorResultBlock {\n442:export interface BetaAdvisorResultBlockParam {\n512:export interface BetaAdvisorToolResultBlock {\n520:export interface BetaAdvisorToolResultBlockParam {\n590:export interface BetaBashCodeExecutionOutputBlock {\n596:export interface BetaBashCodeExecutionOutputBlockParam {\n602:export interface BetaBashCodeExecutionResultBlock {\n614:export interface BetaBashCodeExecutionResultBlockParam {\n626:export interface BetaBashCodeExecutionToolResultBlock {\n634:export interface BetaBashCodeExecutionToolResultBlockParam {\n723:export interface BetaBrowserCloseTabToolUseBlock {\n801:export interface BetaBrowserDoubleClickToolUseBlock {\n869:export interface BetaBrowserFileUploadToolUseBlock {\n925:export interface BetaBrowserFindToolUseBlock {\n988:export interface BetaBrowserFormInputToolUseBlock {\n1041:export interface BetaBrowserGetPageTextToolUseBlock {\n1102:export interface BetaBrowserHoldKeyToolUseBlock {\n1157:export interface BetaBrowserHoverToolUseBlock {\n1213:export interface BetaBrowserJavascriptExecToolUseBlock {\n1277:export interface BetaBrowserKeyToolUseBlock {\n1359:export interface BetaBrowserLeftClickDragToolUseBlock {\n1401:export interface BetaBrowserLeftClickToolUseBlock {\n1457:export interface BetaBrowserLeftMouseDownToolUseBlock {\n1513:export interface BetaBrowserLeftMouseUpToolUseBlock {\n1557:export interface BetaBrowserListTabsToolUseBlock {\n1721:export interface BetaBrowserMiddleClickToolUseBlock {\n1776:export interface BetaBrowserMouseMoveToolUseBlock {\n1831:export interface BetaBrowserNavigateToolUseBlock {\n1876:export interface BetaBrowserNewTabToolUseBlock {\n1927:export interface BetaBrowserReadConsoleToolUseBlock {\n1980:export interface BetaBrowserReadNetworkToolUseBlock {\n2052:export interface BetaBrowserReadPageToolUseBlock {\n2130:export interface BetaBrowserRightClickToolUseBlock {\n2179:export interface BetaBrowserScreenshotToolUseBlock {\n2278:export interface BetaBrowserScrollToToolUseBlock {\n2299:export interface BetaBrowserScrollToolUseBlock {\n2329:export interface BetaBrowserStateBlockParam {\n2506:export interface BetaBrowserSwitchTabToolUseBlock {\n2785:export interface BetaBrowserTripleClickToolUseBlock {\n2840:export interface BetaBrowserTypeToolUseBlock {\n2894:export interface BetaBrowserWaitToolUseBlock {\n2950:export interface BetaBrowserZoomToolUseBlock {\n3148:export interface BetaCitationContentBlockLocation {\n3182:export interface BetaCitationContentBlockLocationParam {\n3479:export interface BetaCodeExecutionOutputBlock {\n3485:export interface BetaCodeExecutionOutputBlockParam {\n3491:export interface BetaCodeExecutionResultBlock {\n3503:export interface BetaCodeExecutionResultBlockParam {\n3654:export interface BetaCodeExecutionToolResultBlock {\n3667:export interface BetaCodeExecutionToolResultBlockParam {\n3733:export interface BetaCompactionBlock {\n3769:export interface BetaCompactionBlockParam {\n3821:export interface BetaCompactionContentBlockDelta {\n3890:export interface BetaComputerCursorPositionToolUseBlock {\n3946:export interface BetaComputerDoubleClickToolUseBlock {\n4002:export interface BetaComputerHoldKeyToolUseBlock {\n4061:export interface BetaComputerKeyToolUseBlock {\n4143:export interface BetaComputerLeftClickDragToolUseBlock {\n4181:export interface BetaComputerLeftClickToolUseBlock {\n4226:export interface BetaComputerLeftMouseDownToolUseBlock {\n4270:export interface BetaComputerLeftMouseUpToolUseBlock {\n4388:export interface BetaComputerMiddleClickToolUseBlock {\n4439:export interface BetaComputerMouseMoveToolUseBlock {\n4496:export interface BetaComputerRightClickToolUseBlock {\n4541:export interface BetaComputerScreenshotToolUseBlock {\n4607:export interface BetaComputerScrollToolUseBlock {\n4801:export interface BetaComputerTripleClickToolUseBlock {\n4851:export interface BetaComputerTypeToolUseBlock {\n4900:export interface BetaComputerWaitToolUseBlock {\n4951:export interface BetaComputerZoomToolUseBlock {\n5033:export interface BetaContainerUploadBlock {\n5043:export interface BetaContainerUploadBlockParam {\n5054:export type BetaContentBlock =\n5100:export interface BetaContentBlockSource {\n5165:export interface BetaDocumentBlock {\n5192:export interface BetaEncryptedCodeExecutionResultBlock {\n5208:export interface BetaEncryptedCodeExecutionResultBlockParam {\n5233:export interface BetaFallbackBlock {\n5278:export interface BetaFallbackBlockParam {\n5602:export interface BetaImageBlockParam {\n5740:export interface BetaMCPToolListingBlock {\n5754:export interface BetaMCPToolListingBlockParam {\n5789:export interface BetaMCPToolResultBlock {\n5799:export interface BetaMCPToolUseBlock {\n5817:export interface BetaMCPToolUseBlockParam {\n6072:  content: Array<BetaContentBlock>;\n6390:export interface BetaRawContentBlockDeltaEvent {\n6398:export interface BetaRawContentBlockStartEvent {\n6424:export interface BetaRawContentBlockStopEvent {\n6524:export interface BetaRedactedThinkingBlock {\n6542:export interface BetaRedactedThinkingBlockParam {\n6642:export interface BetaRequestDocumentBlock {\n6682:export interface BetaRequestMCPToolResultBlockParam {\n6708:export interface BetaRequestToolAdditionBlock {\n6730:export interface BetaRequestToolRemovalBlock {\n6804:export interface BetaResponseToolAdditionBlock {\n6874:export interface BetaResponseToolRemovalBlock {\n6916:export interface BetaSearchResultBlockParam {\n6960:export interface BetaServerToolUseBlock {\n6980:export interface BetaServerToolUseBlockParam {\n7108:export interface BetaTextBlock {\n7123:export interface BetaTextBlockParam {\n7156:export interface BetaTextEditorCodeExecutionCreateResultBlock {\n7162:export interface BetaTextEditorCodeExecutionCreateResultBlockParam {\n7168:export interface BetaTextEditorCodeExecutionStrReplaceResultBlock {\n7182:export interface BetaTextEditorCodeExecutionStrReplaceResultBlockParam {\n7196:export interface BetaTextEditorCodeExecutionTo\n…[1421 more characters]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01KapdJn2S1gTsAxgVz6mPoE",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 5054,
+              "limit": 28
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01KapdJn2S1gTsAxgVz6mPoE",
+            "is_error": false,
+            "text": "5054\texport type BetaContentBlock =\n5055\t  | BetaTextBlock\n5056\t  | BetaThinkingBlock\n5057\t  | BetaRedactedThinkingBlock\n5058\t  | BetaToolUseBlock\n5059\t  | BetaServerToolUseBlock\n5060\t  | BetaWebSearchToolResultBlock\n5061\t  | BetaWebFetchToolResultBlock\n5062\t  | BetaAdvisorToolResultBlock\n5063\t  | BetaCodeExecutionToolResultBlock\n5064\t  | BetaBashCodeExecutionToolResultBlock\n5065\t  | BetaTextEditorCodeExecutionToolResultBlock\n5066\t  | BetaToolSearchToolResultBlock\n5067\t  | BetaMCPToolUseBlock\n5068\t  | BetaMCPToolResultBlock\n5069\t  | BetaContainerUploadBlock\n5070\t  | BetaCompactionBlock\n5071\t  | BetaFallbackBlock\n5072\t  | BetaMCPToolListingBlock;\n5073\t\n5074\texport type BetaContentBlockParam =\n5075\t  | BetaTextBlockParam\n5076\t  | BetaImageBlockParam\n5077\t  | BetaRequestDocumentBlock\n5078\t  | BetaSearchResultBlockParam\n5079\t  | BetaThinkingBlockParam\n5080\t  | BetaRedactedThinkingBlockParam\n5081\t  | BetaToolUseBlockParam"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01RhpoAbN1iPqAs4DJaJ2UUV",
+            "name": "Bash",
+            "input": {
+              "command": "cd /home/user/lds/.dev/proof/work/XL/src && for l in 7108 7279 6524 8300 6960 9141 8809 512 3654 626 7196 8081 5799 5789 5033 3733 5233 5740; do sed -n \"${l},$((l+40))p\" messages.ts | grep -m1 -E \"^\\s+type: \" | sed \"s/^/$l: /\"; done"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01RhpoAbN1iPqAs4DJaJ2UUV",
+            "is_error": true,
+            "text": "A variable in braces in this command can't be checked before it runs"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01MgqAk6GHbJ1TGY8d2YxDFZ",
+            "name": "Grep",
+            "input": {
+              "pattern": "^export interface (BetaTextBlock|BetaThinkingBlock|BetaRedactedThinkingBlock|BetaToolUseBlock|BetaServerToolUseBlock|BetaWebSearchToolResultBlock|BetaWebFetchToolResultBlock|BetaAdvisorToolResultBlock|BetaCodeExecutionToolResultBlock|BetaBashCodeExecutionToolResultBlock|BetaTextEditorCodeExecutionToolResultBlock|BetaToolSearchToolResultBlock|BetaMCPToolUseBlock|BetaMCPToolResultBlock|BetaContainerUploadBlock|BetaCompactionBlock|BetaFallbackBlock|BetaMCPToolListingBlock) |^  type: '",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "head_limit": 0
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01MgqAk6GHbJ1TGY8d2YxDFZ",
+            "is_error": false,
+            "text": "399:  type: 'advisor_message';\n415:  type: 'advisor_redacted_result';\n424:  type: 'advisor_redacted_result';\n439:  type: 'advisor_result';\n445:  type: 'advisor_result';\n466:  type: 'advisor_20260301';\n512:export interface BetaAdvisorToolResultBlock {\n517:  type: 'advisor_tool_result';\n528:  type: 'advisor_tool_result';\n546:  type: 'advisor_tool_result_error';\n559:  type: 'advisor_tool_result_error';\n563:  type: 'all';\n579:  type: 'base64';\n587:  type: 'base64';\n593:  type: 'bash_code_execution_output';\n599:  type: 'bash_code_execution_output';\n611:  type: 'bash_code_execution_result';\n623:  type: 'bash_code_execution_result';\n626:export interface BetaBashCodeExecutionToolResultBlock {\n631:  type: 'bash_code_execution_tool_result';\n639:  type: 'bash_code_execution_tool_result';\n655:  type: 'bash_code_execution_tool_result_error';\n666:  type: 'bash_code_execution_tool_result_error';\n678:  type: 'billing_policy';\n735:  type: 'tool_use';\n749:  type: 'coordinate';\n813:  type: 'tool_use';\n882:  type: 'tool_use';\n938:  type: 'tool_use';\n1001:  type: 'tool_use';\n1054:  type: 'tool_use';\n1115:  type: 'tool_use';\n1169:  type: 'tool_use';\n1227:  type: 'tool_use';\n1292:  type: 'tool_use';\n1371:  type: 'tool_use';\n1413:  type: 'tool_use';\n1470:  type: 'tool_use';\n1525:  type: 'tool_use';\n1569:  type: 'tool_use';\n1733:  type: 'tool_use';\n1788:  type: 'tool_use';\n1844:  type: 'tool_use';\n1888:  type: 'tool_use';\n1941:  type: 'tool_use';\n1994:  type: 'tool_use';\n2067:  type: 'tool_use';\n2088:  type: 'ref';\n2142:  type: 'tool_use';\n2191:  type: 'tool_use';\n2290:  type: 'tool_use';\n2311:  type: 'tool_use';\n2336:  type: 'browser_state';\n2369:  type: 'download_completed';\n2398:  type: 'download_failed';\n2421:  type: 'download_started';\n2443:  type: 'tab_opened';\n2519:  type: 'tool_use';\n2567:  type: 'browser_toolset_20260801';\n2798:  type: 'tool_use';\n2852:  type: 'tool_use';\n2906:  type: 'tool_use';\n2964:  type: 'tool_use';\n2974:  type: 'ephemeral';\n3019:  type: 'messages_changed';\n3037:  type: 'model_changed';\n3051:  type: 'previous_message_not_found';\n3077:  type: 'system_changed';\n3095:  type: 'tools_changed';\n3111:  type: 'unavailable';\n3127:  type: 'char_location';\n3141:  type: 'char_location';\n3179:  type: 'content_block_location';\n3211:  type: 'content_block_location';\n3227:  type: 'page_location';\n3241:  type: 'page_location';\n3283:  type: 'search_result_location';\n3325:  type: 'search_result_location';\n3335:  type: 'web_search_result_location';\n3352:  type: 'citations_delta';\n3362:  type: 'web_search_result_location';\n3368:  type: 'clear_thinking_20251015';\n3391:  type: 'clear_thinking_20251015';\n3395:  type: 'clear_tool_uses_20250919';\n3438:  type: 'clear_tool_uses_20250919';\n3482:  type: 'code_execution_output';\n3488:  type: 'code_execution_output';\n3500:  type: 'code_execution_result';\n3512:  type: 'code_execution_result';\n3523:  type: 'code_execution_20250522';\n3554:  type: 'code_execution_20250825';\n3597:  type: 'code_execution_20260120';\n3631:  type: 'code_execution_20260521';\n3654:export interface BetaCodeExecutionToolResultBlock {\n3659:  type: 'code_execution_tool_result';\n3672:  type: 'code_execution_tool_result';\n3694:  type: 'code_execution_tool_result_error';\n3700:  type: 'code_execution_tool_result_error';\n3708:  type: 'compact_20260112';\n3733:export interface BetaCompactionBlock {\n3744:  type: 'compaction';\n3770:  type: 'compaction';\n3812:  type: 'summarize';\n3829:  type: 'compaction_delta';\n3864:  type: 'compaction';\n3902:  type: 'tool_use';\n3959:  type: 'tool_use';\n4015:  type: 'tool_use';\n4077:  type: 'tool_use';\n4155:  type: 'tool_use';\n4194:  type: 'tool_use';\n4238:  type: 'tool_use';\n4282:  type: 'tool_use';\n4401:  type: 'tool_use';\n4452:  type: 'tool_use';\n4509:  type: 'tool_use';\n4553:  type: 'tool_use';\n4621:  type: 'tool_use';\n4658:  type: 'computer_toolset_20260801';\n4814:  type: 'tool_use';\n4863:  type: 'tool_use';\n4912:  type: 'tool_use';\n4965:  type: 'tool_use';\n5022:  type: 'anthropic' | 'custom';\n5033:export interface BetaContainerUploadBlock {\n5036:  type: 'container_upload';\n5046:  type: 'container_upload';\n5103:  type: 'content';\n5162:  type: 'direct';\n5178:  type: 'document';\n5201:  type: 'encrypted_code_execution_result';\n5217:  type: 'encrypted_code_execution_result';\n5233:export interface BetaFallbackBlock {\n5253:  type: 'fallback';\n5289:  type: 'fallback';\n5322:  type: 'not_applied';\n5341:  type: 'redeemed';\n5458:  type: 'fallback_message';\n5575:  type: 'refusal';\n5593:  type: 'file';\n5599:  type: 'file';\n5605:  type: 'image';\n5642:  type: 'input_json_delta';\n5646:  type: 'input_tokens';\n5652:  type: 'input_tokens';\n5702:  type: 'json_schema';\n5740:export interface BetaMCPToolListingBlock {\n5745:  type: 'mcp_tool_listing';\n5765:  type: 'mcp_tool_listing';\n5789:export interface BetaMCPToolResultBlock {\n5796:  type: 'mcp_tool_result';\n5799:export interface BetaMCPToolUseBlock {\n5814:  type: 'mcp_tool_use';\n5829:  type: 'mcp_tool_use';\n5849:  type: 'mcp_toolset';\n5883:  type: 'memory_20250818';\n6142:  type: 'message';\n6301:  type: 'message';\n6379:  type: 'text';\n6395:  type: 'content_block_delta';\n6421:  type: 'content_block_start';\n6427:  type: 'content_block_stop';\n6438:  type: 'message_delta';\n6509:  type: 'message_start';\n6513:  type: 'message_stop';\n6524:export interface BetaRedactedThinkingBlock {\n6539:  type: 'redacted_thinking';\n6549:  type: 'redacted_thinking';\n6639:  type: 'refusal';\n6650:  type: 'document';\n6673:  type: 'url';\n6685:  type: 'mcp_tool_result';\n6715:  type: 'tool_addition';\n6733:  type: 'tool_removal';\n6815:  type: 'tool_addition';\n6828:  type: 'mcp_tool_reference';\n6838:  type: 'mcp_toolset_reference';\n6850:  type: 'tool_reference';\n6860:  type: 'object';\n6883:  type: 'tool_removal';\n6923:  type: 'search_result';\n6939:  type: 'code_execution_20250825';\n6945:  type: 'code_execution_20260120';\n6960:export interface BetaServerToolUseBlock {\n6975:  type: 'server_tool_use';\n6995:  type: 'server_tool_use';\n7013:  type: 'signature_delta';\n7028:\n…[3480 more characters]"
+          }
+        ],
+        "stderr_tail": "",
+        "tools": {
+          "sequence": [
+            "Grep",
+            "Read",
+            "Bash",
+            "Grep"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 2,
+          "read": 1
+        }
+      }
+    },
+    {
+      "tier": "XL",
+      "repeat": 3,
+      "prompt": "Read src/messages.ts and answer: List every content block type that can appear in a response message's content (the members of the BetaContentBlock union), with each one's type value and the line where its interface is defined. Keep the answer to a few short bullets.",
+      "with": {
+        "label": "XL-with-3",
+        "seconds": 12.1,
+        "exit": 0,
+        "cost_usd": 0.053223999999999994,
+        "turns": 3,
+        "usage": {
+          "input": 6,
+          "cache_write": 13448,
+          "cache_read": 62620,
+          "output": 1333
+        },
+        "final_text": "`BetaContentBlock` is defined at `src/messages.ts:5054`. It has 18 members, listed here as interface (`type` value, line where the interface is defined):\n\n- `BetaTextBlock` (`text`, 7108)\n- `BetaThinkingBlock` (`thinking`, 7279)\n- `BetaRedactedThinkingBlock` (`redacted_thinking`, 6524)\n- `BetaToolUseBlock` (`tool_use`, 8300)\n- `BetaServerToolUseBlock` (`server_tool_use`, 6960)\n- `BetaWebSearchToolResultBlock` (`web_search_tool_result`, 9141)\n- `BetaWebFetchToolResultBlock` (`web_fetch_tool_result`, 8809)\n- `BetaAdvisorToolResultBlock` (`advisor_tool_result`, 512)\n- `BetaCodeExecutionToolResultBlock` (`code_execution_tool_result`, 3654)\n- `BetaBashCodeExecutionToolResultBlock` (`bash_code_execution_tool_result`, 626)\n- `BetaTextEditorCodeExecutionToolResultBlock` (`text_editor_code_execution_tool_result`, 7196)\n- `BetaToolSearchToolResultBlock` (`tool_search_tool_result`, 8081)\n- `BetaMCPToolUseBlock` (`mcp_tool_use`, 5799)\n- `BetaMCPToolResultBlock` (`mcp_tool_result`, 5789)\n- `BetaContainerUploadBlock` (`container_upload`, 5033)\n- `BetaCompactionBlock` (`compaction`, 3733)\n- `BetaFallbackBlock` (`fallback`, 5233)\n- `BetaMCPToolListingBlock` (`mcp_tool_listing`, 5740)\n\nI took each `type` value from the matching `type:` line inside the interface, found by grep. I only read the union itself directly (lines 5054–5072).",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_018FUyT7bCFBeQy3VzUMSuPd",
+            "name": "Grep",
+            "input": {
+              "pattern": "BetaContentBlock\\b|^export interface Beta\\w+Block|type: '",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "head_limit": 0
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_018FUyT7bCFBeQy3VzUMSuPd",
+            "is_error": false,
+            "text": "399:  type: 'advisor_message';\n402:export interface BetaAdvisorRedactedResultBlock {\n415:  type: 'advisor_redacted_result';\n418:export interface BetaAdvisorRedactedResultBlockParam {\n424:  type: 'advisor_redacted_result';\n429:export interface BetaAdvisorResultBlock {\n439:  type: 'advisor_result';\n442:export interface BetaAdvisorResultBlockParam {\n445:  type: 'advisor_result';\n466:  type: 'advisor_20260301';\n512:export interface BetaAdvisorToolResultBlock {\n517:  type: 'advisor_tool_result';\n520:export interface BetaAdvisorToolResultBlockParam {\n528:  type: 'advisor_tool_result';\n546:  type: 'advisor_tool_result_error';\n559:  type: 'advisor_tool_result_error';\n563:  type: 'all';\n577:  media_type: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';\n579:  type: 'base64';\n585:  media_type: 'application/pdf';\n587:  type: 'base64';\n590:export interface BetaBashCodeExecutionOutputBlock {\n593:  type: 'bash_code_execution_output';\n596:export interface BetaBashCodeExecutionOutputBlockParam {\n599:  type: 'bash_code_execution_output';\n602:export interface BetaBashCodeExecutionResultBlock {\n611:  type: 'bash_code_execution_result';\n614:export interface BetaBashCodeExecutionResultBlockParam {\n623:  type: 'bash_code_execution_result';\n626:export interface BetaBashCodeExecutionToolResultBlock {\n631:  type: 'bash_code_execution_tool_result';\n634:export interface BetaBashCodeExecutionToolResultBlockParam {\n639:  type: 'bash_code_execution_tool_result';\n655:  type: 'bash_code_execution_tool_result_error';\n666:  type: 'bash_code_execution_tool_result_error';\n678:  type: 'billing_policy';\n723:export interface BetaBrowserCloseTabToolUseBlock {\n735:  type: 'tool_use';\n749:  type: 'coordinate';\n801:export interface BetaBrowserDoubleClickToolUseBlock {\n813:  type: 'tool_use';\n869:export interface BetaBrowserFileUploadToolUseBlock {\n882:  type: 'tool_use';\n925:export interface BetaBrowserFindToolUseBlock {\n938:  type: 'tool_use';\n988:export interface BetaBrowserFormInputToolUseBlock {\n1001:  type: 'tool_use';\n1041:export interface BetaBrowserGetPageTextToolUseBlock {\n1054:  type: 'tool_use';\n1102:export interface BetaBrowserHoldKeyToolUseBlock {\n1115:  type: 'tool_use';\n1157:export interface BetaBrowserHoverToolUseBlock {\n1169:  type: 'tool_use';\n1213:export interface BetaBrowserJavascriptExecToolUseBlock {\n1227:  type: 'tool_use';\n1277:export interface BetaBrowserKeyToolUseBlock {\n1292:  type: 'tool_use';\n1359:export interface BetaBrowserLeftClickDragToolUseBlock {\n1371:  type: 'tool_use';\n1401:export interface BetaBrowserLeftClickToolUseBlock {\n1413:  type: 'tool_use';\n1457:export interface BetaBrowserLeftMouseDownToolUseBlock {\n1470:  type: 'tool_use';\n1513:export interface BetaBrowserLeftMouseUpToolUseBlock {\n1525:  type: 'tool_use';\n1557:export interface BetaBrowserListTabsToolUseBlock {\n1569:  type: 'tool_use';\n1721:export interface BetaBrowserMiddleClickToolUseBlock {\n1733:  type: 'tool_use';\n1776:export interface BetaBrowserMouseMoveToolUseBlock {\n1788:  type: 'tool_use';\n1831:export interface BetaBrowserNavigateToolUseBlock {\n1844:  type: 'tool_use';\n1876:export interface BetaBrowserNewTabToolUseBlock {\n1888:  type: 'tool_use';\n1927:export interface BetaBrowserReadConsoleToolUseBlock {\n1941:  type: 'tool_use';\n1980:export interface BetaBrowserReadNetworkToolUseBlock {\n1994:  type: 'tool_use';\n2052:export interface BetaBrowserReadPageToolUseBlock {\n2067:  type: 'tool_use';\n2088:  type: 'ref';\n2130:export interface BetaBrowserRightClickToolUseBlock {\n2142:  type: 'tool_use';\n2179:export interface BetaBrowserScreenshotToolUseBlock {\n2191:  type: 'tool_use';\n2278:export interface BetaBrowserScrollToToolUseBlock {\n2290:  type: 'tool_use';\n2299:export interface BetaBrowserScrollToolUseBlock {\n2311:  type: 'tool_use';\n2329:export interface BetaBrowserStateBlockParam {\n2336:  type: 'browser_state';\n2369:  type: 'download_completed';\n2398:  type: 'download_failed';\n2421:  type: 'download_started';\n2443:  type: 'tab_opened';\n2506:export interface BetaBrowserSwitchTabToolUseBlock {\n2519:  type: 'tool_use';\n2567:  type: 'browser_toolset_20260801';\n2785:export interface BetaBrowserTripleClickToolUseBlock {\n2798:  type: 'tool_use';\n2840:export interface BetaBrowserTypeToolUseBlock {\n2852:  type: 'tool_use';\n2894:export interface BetaBrowserWaitToolUseBlock {\n2906:  type: 'tool_use';\n2950:export interface BetaBrowserZoomToolUseBlock {\n2964:  type: 'tool_use';\n2974:  type: 'ephemeral';\n3019:  type: 'messages_changed';\n3037:  type: 'model_changed';\n3051:  type: 'previous_message_not_found';\n3077:  type: 'system_changed';\n3095:  type: 'tools_changed';\n3111:  type: 'unavailable';\n3127:  type: 'char_location';\n3141:  type: 'char_location';\n3148:export interface BetaCitationContentBlockLocation {\n3179:  type: 'content_block_location';\n3182:export interface BetaCitationContentBlockLocationParam {\n3211:  type: 'content_block_location';\n3227:  type: 'page_location';\n3241:  type: 'page_location';\n3283:  type: 'search_result_location';\n3325:  type: 'search_result_location';\n3335:  type: 'web_search_result_location';\n3352:  type: 'citations_delta';\n3362:  type: 'web_search_result_location';\n3368:  type: 'clear_thinking_20251015';\n3391:  type: 'clear_thinking_20251015';\n3395:  type: 'clear_tool_uses_20250919';\n3438:  type: 'clear_tool_uses_20250919';\n3479:export interface BetaCodeExecutionOutputBlock {\n3482:  type: 'code_execution_output';\n3485:export interface BetaCodeExecutionOutputBlockParam {\n3488:  type: 'code_execution_output';\n3491:export interface BetaCodeExecutionResultBlock {\n3500:  type: 'code_execution_result';\n3503:export interface BetaCodeExecutionResultBlockParam {\n3512:  type: 'code_execution_result';\n3523:  type: 'code_execution_20250522';\n3554:  type: 'code_execution_20250825';\n3597:  type: 'code_execution_20260120';\n3631:  type: 'code_execution_20260521';\n3654:export interface BetaCodeExecutionToolResultBlock {\n3659:  type: 'code_execution_tool_result';\n3667:export interface BetaCodeExecutionToolResultBlockP\n…[10275 more characters]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_013xgBMsHhWBa3vwvzV9F3xe",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 5054,
+              "limit": 46
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_013xgBMsHhWBa3vwvzV9F3xe",
+            "is_error": false,
+            "text": "5054\texport type BetaContentBlock =\n5055\t  | BetaTextBlock\n5056\t  | BetaThinkingBlock\n5057\t  | BetaRedactedThinkingBlock\n5058\t  | BetaToolUseBlock\n5059\t  | BetaServerToolUseBlock\n5060\t  | BetaWebSearchToolResultBlock\n5061\t  | BetaWebFetchToolResultBlock\n5062\t  | BetaAdvisorToolResultBlock\n5063\t  | BetaCodeExecutionToolResultBlock\n5064\t  | BetaBashCodeExecutionToolResultBlock\n5065\t  | BetaTextEditorCodeExecutionToolResultBlock\n5066\t  | BetaToolSearchToolResultBlock\n5067\t  | BetaMCPToolUseBlock\n5068\t  | BetaMCPToolResultBlock\n5069\t  | BetaContainerUploadBlock\n5070\t  | BetaCompactionBlock\n5071\t  | BetaFallbackBlock\n5072\t  | BetaMCPToolListingBlock;\n5073\t\n5074\texport type BetaContentBlockParam =\n5075\t  | BetaTextBlockParam\n5076\t  | BetaImageBlockParam\n5077\t  | BetaRequestDocumentBlock\n5078\t  | BetaSearchResultBlockParam\n5079\t  | BetaThinkingBlockParam\n5080\t  | BetaRedactedThinkingBlockParam\n5081\t  | BetaToolUseBlockParam\n5082\t  | BetaToolResultBlockParam\n5083\t  | BetaServerToolUseBlockParam\n5084\t  | BetaWebSearchToolResultBlockParam\n5085\t  | BetaWebFetchToolResultBlockParam\n5086\t  | BetaAdvisorToolResultBlockParam\n5087\t  | BetaCodeExecutionToolResultBlockParam\n5088\t  | BetaBashCodeExecutionToolResultBlockParam\n5089\t  | BetaTextEditorCodeExecutionToolResultBlockParam\n5090\t  | BetaToolSearchToolResultBlockParam\n5091\t  | BetaMCPToolUseBlockParam\n5092\t  | BetaRequestMCPToolResultBlockParam\n5093\t  | BetaContainerUploadBlockParam\n5094\t  | BetaCompactionBlockParam\n5095\t  | BetaRequestToolAdditionBlock\n5096\t  | BetaRequestToolRemovalBlock\n5097\t  | BetaMCPToolListingBlockParam\n5098\t  | BetaFallbackBlockParam;\n5099\t"
+          }
+        ],
+        "stderr_tail": "",
+        "relay_log": [],
+        "lessusage_charged_cents": 0,
+        "lessusage_provider_cents": 0,
+        "lessusage_calls": 0,
+        "tools": {
+          "sequence": [
+            "Grep",
+            "Read"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 1,
+          "read": 1
+        }
+      },
+      "without": {
+        "label": "XL-without-3",
+        "seconds": 13.1,
+        "exit": 0,
+        "cost_usd": 0.0451182,
+        "turns": 4,
+        "usage": {
+          "input": 8,
+          "cache_write": 8904,
+          "cache_read": 85922,
+          "output": 1425
+        },
+        "final_text": "`BetaContentBlock` is defined at `src/messages.ts:5054` and has 18 members. Each bullet gives the interface's line, then its `type` value.\n\n- `BetaTextBlock` (7108): `text`\n- `BetaThinkingBlock` (7279): `thinking`\n- `BetaRedactedThinkingBlock` (6524): `redacted_thinking`\n- `BetaToolUseBlock` (8300): `tool_use`\n- `BetaServerToolUseBlock` (6960): `server_tool_use`\n- `BetaWebSearchToolResultBlock` (9141): `web_search_tool_result`\n- `BetaWebFetchToolResultBlock` (8809): `web_fetch_tool_result`\n- `BetaAdvisorToolResultBlock` (512): `advisor_tool_result`\n- `BetaCodeExecutionToolResultBlock` (3654): `code_execution_tool_result`\n- `BetaBashCodeExecutionToolResultBlock` (626): `bash_code_execution_tool_result`\n- `BetaTextEditorCodeExecutionToolResultBlock` (7196): `text_editor_code_execution_tool_result`\n- `BetaToolSearchToolResultBlock` (8081): `tool_search_tool_result`\n- `BetaMCPToolUseBlock` (5799): `mcp_tool_use`\n- `BetaMCPToolResultBlock` (5789): `mcp_tool_result`\n- `BetaContainerUploadBlock` (5033): `container_upload`\n- `BetaCompactionBlock` (3733): `compaction`\n- `BetaFallbackBlock` (5233): `fallback`\n- `BetaMCPToolListingBlock` (5740): `mcp_tool_listing`\n\nI took each `type` value from the `type:` literal inside the matching interface. I didn't read each interface body in full.",
+        "steps": [
+          {
+            "kind": "tool_use",
+            "id": "toolu_016kymqJpiQLLPZVEDzcNE8Q",
+            "name": "Grep",
+            "input": {
+              "pattern": "BetaContentBlock\\b|^export interface Beta\\w+Block",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content"
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_016kymqJpiQLLPZVEDzcNE8Q",
+            "is_error": false,
+            "text": "402:export interface BetaAdvisorRedactedResultBlock {\n418:export interface BetaAdvisorRedactedResultBlockParam {\n429:export interface BetaAdvisorResultBlock {\n442:export interface BetaAdvisorResultBlockParam {\n512:export interface BetaAdvisorToolResultBlock {\n520:export interface BetaAdvisorToolResultBlockParam {\n590:export interface BetaBashCodeExecutionOutputBlock {\n596:export interface BetaBashCodeExecutionOutputBlockParam {\n602:export interface BetaBashCodeExecutionResultBlock {\n614:export interface BetaBashCodeExecutionResultBlockParam {\n626:export interface BetaBashCodeExecutionToolResultBlock {\n634:export interface BetaBashCodeExecutionToolResultBlockParam {\n723:export interface BetaBrowserCloseTabToolUseBlock {\n801:export interface BetaBrowserDoubleClickToolUseBlock {\n869:export interface BetaBrowserFileUploadToolUseBlock {\n925:export interface BetaBrowserFindToolUseBlock {\n988:export interface BetaBrowserFormInputToolUseBlock {\n1041:export interface BetaBrowserGetPageTextToolUseBlock {\n1102:export interface BetaBrowserHoldKeyToolUseBlock {\n1157:export interface BetaBrowserHoverToolUseBlock {\n1213:export interface BetaBrowserJavascriptExecToolUseBlock {\n1277:export interface BetaBrowserKeyToolUseBlock {\n1359:export interface BetaBrowserLeftClickDragToolUseBlock {\n1401:export interface BetaBrowserLeftClickToolUseBlock {\n1457:export interface BetaBrowserLeftMouseDownToolUseBlock {\n1513:export interface BetaBrowserLeftMouseUpToolUseBlock {\n1557:export interface BetaBrowserListTabsToolUseBlock {\n1721:export interface BetaBrowserMiddleClickToolUseBlock {\n1776:export interface BetaBrowserMouseMoveToolUseBlock {\n1831:export interface BetaBrowserNavigateToolUseBlock {\n1876:export interface BetaBrowserNewTabToolUseBlock {\n1927:export interface BetaBrowserReadConsoleToolUseBlock {\n1980:export interface BetaBrowserReadNetworkToolUseBlock {\n2052:export interface BetaBrowserReadPageToolUseBlock {\n2130:export interface BetaBrowserRightClickToolUseBlock {\n2179:export interface BetaBrowserScreenshotToolUseBlock {\n2278:export interface BetaBrowserScrollToToolUseBlock {\n2299:export interface BetaBrowserScrollToolUseBlock {\n2329:export interface BetaBrowserStateBlockParam {\n2506:export interface BetaBrowserSwitchTabToolUseBlock {\n2785:export interface BetaBrowserTripleClickToolUseBlock {\n2840:export interface BetaBrowserTypeToolUseBlock {\n2894:export interface BetaBrowserWaitToolUseBlock {\n2950:export interface BetaBrowserZoomToolUseBlock {\n3148:export interface BetaCitationContentBlockLocation {\n3182:export interface BetaCitationContentBlockLocationParam {\n3479:export interface BetaCodeExecutionOutputBlock {\n3485:export interface BetaCodeExecutionOutputBlockParam {\n3491:export interface BetaCodeExecutionResultBlock {\n3503:export interface BetaCodeExecutionResultBlockParam {\n3654:export interface BetaCodeExecutionToolResultBlock {\n3667:export interface BetaCodeExecutionToolResultBlockParam {\n3733:export interface BetaCompactionBlock {\n3769:export interface BetaCompactionBlockParam {\n3821:export interface BetaCompactionContentBlockDelta {\n3890:export interface BetaComputerCursorPositionToolUseBlock {\n3946:export interface BetaComputerDoubleClickToolUseBlock {\n4002:export interface BetaComputerHoldKeyToolUseBlock {\n4061:export interface BetaComputerKeyToolUseBlock {\n4143:export interface BetaComputerLeftClickDragToolUseBlock {\n4181:export interface BetaComputerLeftClickToolUseBlock {\n4226:export interface BetaComputerLeftMouseDownToolUseBlock {\n4270:export interface BetaComputerLeftMouseUpToolUseBlock {\n4388:export interface BetaComputerMiddleClickToolUseBlock {\n4439:export interface BetaComputerMouseMoveToolUseBlock {\n4496:export interface BetaComputerRightClickToolUseBlock {\n4541:export interface BetaComputerScreenshotToolUseBlock {\n4607:export interface BetaComputerScrollToolUseBlock {\n4801:export interface BetaComputerTripleClickToolUseBlock {\n4851:export interface BetaComputerTypeToolUseBlock {\n4900:export interface BetaComputerWaitToolUseBlock {\n4951:export interface BetaComputerZoomToolUseBlock {\n5033:export interface BetaContainerUploadBlock {\n5043:export interface BetaContainerUploadBlockParam {\n5054:export type BetaContentBlock =\n5100:export interface BetaContentBlockSource {\n5165:export interface BetaDocumentBlock {\n5192:export interface BetaEncryptedCodeExecutionResultBlock {\n5208:export interface BetaEncryptedCodeExecutionResultBlockParam {\n5233:export interface BetaFallbackBlock {\n5278:export interface BetaFallbackBlockParam {\n5602:export interface BetaImageBlockParam {\n5740:export interface BetaMCPToolListingBlock {\n5754:export interface BetaMCPToolListingBlockParam {\n5789:export interface BetaMCPToolResultBlock {\n5799:export interface BetaMCPToolUseBlock {\n5817:export interface BetaMCPToolUseBlockParam {\n6072:  content: Array<BetaContentBlock>;\n6390:export interface BetaRawContentBlockDeltaEvent {\n6398:export interface BetaRawContentBlockStartEvent {\n6424:export interface BetaRawContentBlockStopEvent {\n6524:export interface BetaRedactedThinkingBlock {\n6542:export interface BetaRedactedThinkingBlockParam {\n6642:export interface BetaRequestDocumentBlock {\n6682:export interface BetaRequestMCPToolResultBlockParam {\n6708:export interface BetaRequestToolAdditionBlock {\n6730:export interface BetaRequestToolRemovalBlock {\n6804:export interface BetaResponseToolAdditionBlock {\n6874:export interface BetaResponseToolRemovalBlock {\n6916:export interface BetaSearchResultBlockParam {\n6960:export interface BetaServerToolUseBlock {\n6980:export interface BetaServerToolUseBlockParam {\n7108:export interface BetaTextBlock {\n7123:export interface BetaTextBlockParam {\n7156:export interface BetaTextEditorCodeExecutionCreateResultBlock {\n7162:export interface BetaTextEditorCodeExecutionCreateResultBlockParam {\n7168:export interface BetaTextEditorCodeExecutionStrReplaceResultBlock {\n7182:export interface BetaTextEditorCodeExecutionStrReplaceResultBlockParam {\n7196:export interface BetaTextEditorCodeExecutionTo\n…[1421 more characters]"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_014vay2wmRN1jFGrY8RRP34D",
+            "name": "Read",
+            "input": {
+              "file_path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "offset": 5054,
+              "limit": 46
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_014vay2wmRN1jFGrY8RRP34D",
+            "is_error": false,
+            "text": "5054\texport type BetaContentBlock =\n5055\t  | BetaTextBlock\n5056\t  | BetaThinkingBlock\n5057\t  | BetaRedactedThinkingBlock\n5058\t  | BetaToolUseBlock\n5059\t  | BetaServerToolUseBlock\n5060\t  | BetaWebSearchToolResultBlock\n5061\t  | BetaWebFetchToolResultBlock\n5062\t  | BetaAdvisorToolResultBlock\n5063\t  | BetaCodeExecutionToolResultBlock\n5064\t  | BetaBashCodeExecutionToolResultBlock\n5065\t  | BetaTextEditorCodeExecutionToolResultBlock\n5066\t  | BetaToolSearchToolResultBlock\n5067\t  | BetaMCPToolUseBlock\n5068\t  | BetaMCPToolResultBlock\n5069\t  | BetaContainerUploadBlock\n5070\t  | BetaCompactionBlock\n5071\t  | BetaFallbackBlock\n5072\t  | BetaMCPToolListingBlock;\n5073\t\n5074\texport type BetaContentBlockParam =\n5075\t  | BetaTextBlockParam\n5076\t  | BetaImageBlockParam\n5077\t  | BetaRequestDocumentBlock\n5078\t  | BetaSearchResultBlockParam\n5079\t  | BetaThinkingBlockParam\n5080\t  | BetaRedactedThinkingBlockParam\n5081\t  | BetaToolUseBlockParam\n5082\t  | BetaToolResultBlockParam\n5083\t  | BetaServerToolUseBlockParam\n5084\t  | BetaWebSearchToolResultBlockParam\n5085\t  | BetaWebFetchToolResultBlockParam\n5086\t  | BetaAdvisorToolResultBlockParam\n5087\t  | BetaCodeExecutionToolResultBlockParam\n5088\t  | BetaBashCodeExecutionToolResultBlockParam\n5089\t  | BetaTextEditorCodeExecutionToolResultBlockParam\n5090\t  | BetaToolSearchToolResultBlockParam\n5091\t  | BetaMCPToolUseBlockParam\n5092\t  | BetaRequestMCPToolResultBlockParam\n5093\t  | BetaContainerUploadBlockParam\n5094\t  | BetaCompactionBlockParam\n5095\t  | BetaRequestToolAdditionBlock\n5096\t  | BetaRequestToolRemovalBlock\n5097\t  | BetaMCPToolListingBlockParam\n5098\t  | BetaFallbackBlockParam;\n5099\t"
+          },
+          {
+            "kind": "tool_use",
+            "id": "toolu_01B5TZ7bDY3aZYbMBg5SbP6Y",
+            "name": "Grep",
+            "input": {
+              "pattern": "^  type: '[a-z_0-9]+';",
+              "path": "/home/user/lds/.dev/proof/work/XL/src/messages.ts",
+              "output_mode": "content",
+              "glob": "messages.ts",
+              "head_limit": 0
+            }
+          },
+          {
+            "kind": "tool_result",
+            "id": "toolu_01B5TZ7bDY3aZYbMBg5SbP6Y",
+            "is_error": false,
+            "text": "399:  type: 'advisor_message';\n415:  type: 'advisor_redacted_result';\n424:  type: 'advisor_redacted_result';\n439:  type: 'advisor_result';\n445:  type: 'advisor_result';\n466:  type: 'advisor_20260301';\n517:  type: 'advisor_tool_result';\n528:  type: 'advisor_tool_result';\n546:  type: 'advisor_tool_result_error';\n559:  type: 'advisor_tool_result_error';\n563:  type: 'all';\n579:  type: 'base64';\n587:  type: 'base64';\n593:  type: 'bash_code_execution_output';\n599:  type: 'bash_code_execution_output';\n611:  type: 'bash_code_execution_result';\n623:  type: 'bash_code_execution_result';\n631:  type: 'bash_code_execution_tool_result';\n639:  type: 'bash_code_execution_tool_result';\n655:  type: 'bash_code_execution_tool_result_error';\n666:  type: 'bash_code_execution_tool_result_error';\n678:  type: 'billing_policy';\n735:  type: 'tool_use';\n749:  type: 'coordinate';\n813:  type: 'tool_use';\n882:  type: 'tool_use';\n938:  type: 'tool_use';\n1001:  type: 'tool_use';\n1054:  type: 'tool_use';\n1115:  type: 'tool_use';\n1169:  type: 'tool_use';\n1227:  type: 'tool_use';\n1292:  type: 'tool_use';\n1371:  type: 'tool_use';\n1413:  type: 'tool_use';\n1470:  type: 'tool_use';\n1525:  type: 'tool_use';\n1569:  type: 'tool_use';\n1733:  type: 'tool_use';\n1788:  type: 'tool_use';\n1844:  type: 'tool_use';\n1888:  type: 'tool_use';\n1941:  type: 'tool_use';\n1994:  type: 'tool_use';\n2067:  type: 'tool_use';\n2088:  type: 'ref';\n2142:  type: 'tool_use';\n2191:  type: 'tool_use';\n2290:  type: 'tool_use';\n2311:  type: 'tool_use';\n2336:  type: 'browser_state';\n2369:  type: 'download_completed';\n2398:  type: 'download_failed';\n2421:  type: 'download_started';\n2443:  type: 'tab_opened';\n2519:  type: 'tool_use';\n2567:  type: 'browser_toolset_20260801';\n2798:  type: 'tool_use';\n2852:  type: 'tool_use';\n2906:  type: 'tool_use';\n2964:  type: 'tool_use';\n2974:  type: 'ephemeral';\n3019:  type: 'messages_changed';\n3037:  type: 'model_changed';\n3051:  type: 'previous_message_not_found';\n3077:  type: 'system_changed';\n3095:  type: 'tools_changed';\n3111:  type: 'unavailable';\n3127:  type: 'char_location';\n3141:  type: 'char_location';\n3179:  type: 'content_block_location';\n3211:  type: 'content_block_location';\n3227:  type: 'page_location';\n3241:  type: 'page_location';\n3283:  type: 'search_result_location';\n3325:  type: 'search_result_location';\n3335:  type: 'web_search_result_location';\n3352:  type: 'citations_delta';\n3362:  type: 'web_search_result_location';\n3368:  type: 'clear_thinking_20251015';\n3391:  type: 'clear_thinking_20251015';\n3395:  type: 'clear_tool_uses_20250919';\n3438:  type: 'clear_tool_uses_20250919';\n3482:  type: 'code_execution_output';\n3488:  type: 'code_execution_output';\n3500:  type: 'code_execution_result';\n3512:  type: 'code_execution_result';\n3523:  type: 'code_execution_20250522';\n3554:  type: 'code_execution_20250825';\n3597:  type: 'code_execution_20260120';\n3631:  type: 'code_execution_20260521';\n3659:  type: 'code_execution_tool_result';\n3672:  type: 'code_execution_tool_result';\n3694:  type: 'code_execution_tool_result_error';\n3700:  type: 'code_execution_tool_result_error';\n3708:  type: 'compact_20260112';\n3744:  type: 'compaction';\n3770:  type: 'compaction';\n3812:  type: 'summarize';\n3829:  type: 'compaction_delta';\n3864:  type: 'compaction';\n3902:  type: 'tool_use';\n3959:  type: 'tool_use';\n4015:  type: 'tool_use';\n4077:  type: 'tool_use';\n4155:  type: 'tool_use';\n4194:  type: 'tool_use';\n4238:  type: 'tool_use';\n4282:  type: 'tool_use';\n4401:  type: 'tool_use';\n4452:  type: 'tool_use';\n4509:  type: 'tool_use';\n4553:  type: 'tool_use';\n4621:  type: 'tool_use';\n4658:  type: 'computer_toolset_20260801';\n4814:  type: 'tool_use';\n4863:  type: 'tool_use';\n4912:  type: 'tool_use';\n4965:  type: 'tool_use';\n5036:  type: 'container_upload';\n5046:  type: 'container_upload';\n5103:  type: 'content';\n5162:  type: 'direct';\n5178:  type: 'document';\n5201:  type: 'encrypted_code_execution_result';\n5217:  type: 'encrypted_code_execution_result';\n5253:  type: 'fallback';\n5289:  type: 'fallback';\n5322:  type: 'not_applied';\n5341:  type: 'redeemed';\n5458:  type: 'fallback_message';\n5575:  type: 'refusal';\n5593:  type: 'file';\n5599:  type: 'file';\n5605:  type: 'image';\n5642:  type: 'input_json_delta';\n5646:  type: 'input_tokens';\n5652:  type: 'input_tokens';\n5702:  type: 'json_schema';\n5745:  type: 'mcp_tool_listing';\n5765:  type: 'mcp_tool_listing';\n5796:  type: 'mcp_tool_result';\n5814:  type: 'mcp_tool_use';\n5829:  type: 'mcp_tool_use';\n5849:  type: 'mcp_toolset';\n5883:  type: 'memory_20250818';\n6142:  type: 'message';\n6301:  type: 'message';\n6379:  type: 'text';\n6395:  type: 'content_block_delta';\n6421:  type: 'content_block_start';\n6427:  type: 'content_block_stop';\n6438:  type: 'message_delta';\n6509:  type: 'message_start';\n6513:  type: 'message_stop';\n6539:  type: 'redacted_thinking';\n6549:  type: 'redacted_thinking';\n6639:  type: 'refusal';\n6650:  type: 'document';\n6673:  type: 'url';\n6685:  type: 'mcp_tool_result';\n6715:  type: 'tool_addition';\n6733:  type: 'tool_removal';\n6815:  type: 'tool_addition';\n6828:  type: 'mcp_tool_reference';\n6838:  type: 'mcp_toolset_reference';\n6850:  type: 'tool_reference';\n6860:  type: 'object';\n6883:  type: 'tool_removal';\n6923:  type: 'search_result';\n6939:  type: 'code_execution_20250825';\n6945:  type: 'code_execution_20260120';\n6975:  type: 'server_tool_use';\n6995:  type: 'server_tool_use';\n7013:  type: 'signature_delta';\n7057:  type: 'summarize';\n7120:  type: 'text';\n7126:  type: 'text';\n7153:  type: 'text_delta';\n7159:  type: 'text_editor_code_execution_create_result';\n7165:  type: 'text_editor_code_execution_create_result';\n7179:  type: 'text_editor_code_execution_str_replace_result';\n7183:  type: 'text_editor_code_execution_str_replace_result';\n7205:  type: 'text_editor_code_execution_tool_result';\n7217:  type: 'text_editor_code_execution_tool_result';\n7235:  type: 'text_editor_code_execution_tool_result_error';\n7246:  type: 'text_editor_code_execution_tool_result_error';\n7262:  type: 't\n…[2373 more characters]"
+          }
+        ],
+        "stderr_tail": "",
+        "tools": {
+          "sequence": [
+            "Grep",
+            "Read",
+            "Grep"
+          ],
+          "used_bulk_read": false,
+          "bulk_read": 0,
+          "grep": 2,
+          "read": 1
+        }
+      }
+    }
+  ],
+  "failopen": {},
+  "codeWrite": null,
+  "spend": {
+    "sessions_usd": 0.3307866
+  },
+  "install": "\n1/3  Copying Less Usage to /home/user/lds/.dev/proof/home/.lessusage\n     Done.\n\n2/3  Adding the commands to /home/user/lds/.dev/proof/home/.local/bin\n     bulk-read, code-write and lessusage are installed.\n\n3/3  Connecting to Claude Code\n     The Less Usage plugin is installed. It takes effect in new Claude Code sessions.\n\nLast step: run `lessusage setup` and paste your access key from your Less Usage dashboard.\n\nAll set. Run `lessusage doctor` at any time to check everything is working.\n",
+  "doctor": "Less Usage 0.1.0: checking this computer\n\n  [ok]   bash 5.2.21(1)-release\n  [ok]   curl 8.5.0\n  [ok]   jq-1.7\n  [ok]   Access key found in /home/user/lds/.dev/proof/home/.config/lessusage/config\n  [ok]   Less Usage service reachable at http://127.0.0.1:34829\n  [info] Files over 350 lines are sent through Less Usage.\n\nEverything looks good.\n",
+  "plugin_list": "Installed plugins:\n\n  ❯ lessusage@lessusage\n    Version: 0.1.0\n    Read from: /home/user/lds/.dev/proof/home/.lessusage/marketplace/plugin\n    Scope: user\n    Status: ✔ enabled\n\nBuilt-in plugins:\n\n  ❯ cc-plugin-agents-md@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-plugin-authoring@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-privacy@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-telemetry@builtin\n    Status: ✔ enabled\n\n  ❯ cc-plugin-verbs@builtin\n    Status: ✔ enabled\n\n",
+  "relay_log": [
+    "Less Usage dev server on http://localhost:34829",
+    "  /v1/delegate -> delegate",
+    "  /v1/health -> health",
+    "GET /v1/health 200 7ms"
+  ],
+  "slow_relay_log": []
+}
