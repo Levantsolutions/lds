@@ -2,7 +2,7 @@
   "name": "lessusage",
   "version": "0.1.0",
   "private": true,
-  "description": "Less Usage \u2014 a token-saving relay for AI coding agents.",
+  "description": "Less Usage — a token-saving relay for AI coding agents.",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
@@ -15,15 +15,20 @@
     "test": "vitest run",
     "test:client": "bats tests/client",
     "lint:sh": "shellcheck -x client/plugin/bin/* client/plugin/lib/*.sh client/plugin/hooks/check-* tests/client/helpers.bash",
-    "check": "npm run typecheck && npm test && npm run test:client && npm run lint:sh"
+    "check": "npm run typecheck && npm test && npm run test:client && npm run lint:sh",
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
+    "@neondatabase/serverless": "1.2.1",
+    "jose": "6.2.18",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@netlify/functions": "6.1.2",
     "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
     "bats": "1.13.0",
     "esbuild": "0.28.2",
     "typescript": "7.0.2",

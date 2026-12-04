@@ -2,7 +2,7 @@
 # Static site is built into dist/; serverless functions live in netlify/functions.
 
 [build]
-  command = "npm run build"
+  command = "npm run db:migrate && npm run build"
   publish = "dist"
 
 [build.environment]

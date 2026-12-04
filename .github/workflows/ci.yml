@@ -11,6 +11,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # Throwaway Postgres for the database tests; each test file makes its own database.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lessusage
+          POSTGRES_PASSWORD: lessusage
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lessusage"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +44,7 @@ jobs:
       - name: Unit, integration and zero-retention tests
         run: npm test
         env:
+          LESSUSAGE_TEST_DATABASE_URL: postgres://lessusage:lessusage@127.0.0.1:5432/postgres
           # Optional. When this repository secret exists, the zero-retention test also
           # sends one real, tiny request to Anthropic (about $0.0001 per run).
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
