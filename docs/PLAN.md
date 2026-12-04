@@ -287,6 +287,9 @@ are refused; existing accounts still sign in.)*
   - Both run in CI with signed synthetic events. They also run once **for real**: a Stripe test clock is
     advanced past the period end, Stripe itself sends the webhook to the deployed site, and I show you the
     result.
+  - *(Built, Phase 1: `tests/integration/item12.test.ts` runs the real `bulk-read` and Read hook over HTTP
+    against the real relay, cancel and webhook handlers on Postgres. Checked to fail if cancelling ends the
+    plan early, or if the period-end event is ignored. The live test-clock run waits for a Stripe test key.)*
 - **Left to Stripe** (per the Admin section): invoices, receipts, payment methods, dunning, refund mechanics,
   coupons. Trial-ending reminder emails are turned on in Stripe's settings, which satisfies the FAQ's "you'll
   get an email before the trial ends".
