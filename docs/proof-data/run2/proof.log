@@ -1,0 +1,18 @@
+  sweep S      628 lines  exit 0  9.31s
+  sweep M     3130 lines  exit 0  4.92s
+  sweep L     5226 lines  exit 0  11.16s
+  sweep XL   10790 lines  exit 0  5.57s
+  sweep XXL  38907 lines  exit 0  8.89s
+  code-write exit 0 7.29s
+  session M #1: with $0.0358116 + LU 0.976¢ [Read Skill bulk-read] / without $0.09562889999999999 [Read Grep Read]
+  session M #2: with $0.0317869 + LU 0.982¢ [Read Skill bulk-read] / without $0.0890272 [Read Grep Read Read]
+  session M #3: with $0.0167283 + LU 0.991¢ [Read bulk-read] / without $0.0806955 [Read Grep Read Read]
+  session L #1: with $0.0557463 + LU 0.000¢ [Grep Grep] / without $0.056195800000000004 [Grep Grep]
+  session L #2: with $0.0478011 + LU 0.000¢ [Grep Grep] / without $0.0363685 [Grep Grep]
+  session L #3: with $0.0340248 + LU 0.000¢ [Grep Grep] / without $0.0508695 [Grep Grep Grep]
+  session XL #1: with $0.0354848 + LU 2.420¢ [Glob Read Skill bulk-read] / without $0.012555700000000001 [Glob]
+  session XL #2: with $0 + LU 0.000¢ [] / without $0 []
+  session XL #3: with $0 + LU 0.000¢ [] / without $0 []
+  fail-open: session exit 1, manual exit 3, wrong key 3, unreachable 3, recovery 3
+
+Raw results: /home/user/lds/.dev/proof/results.json
