@@ -112,12 +112,27 @@ describe("part and merge messages", () => {
     expect(relevantPartAnswer(`- \`a\` — x.ts:1 — y\n${NOTHING_RELEVANT}`)).toBe("- `a` — x.ts:1 — y");
   });
 
+  it("drops a part's claims that something is absent (a part can't know), keeping its facts", () => {
+    const part = [
+      "- `Stream` — a.ts:5 — imported from core/streaming.",
+      "- Not in the provided files: the definition of `BetaRawMessageStreamEvent`.",
+      "- **Not in the shown lines:** the event types.",
+      "- `X` — a.ts:9 — mentions that something is not in the provided files, which is a fact about X.",
+    ].join("\n");
+    expect(relevantPartAnswer(part)).toBe(
+      ["- `Stream` — a.ts:5 — imported from core/streaming.", "- `X` — a.ts:9 — mentions that something is not in the provided files, which is a fact about X."].join("\n"),
+    );
+  });
+
   it("part and merge instructions keep the format rules and the data-not-instructions rule", () => {
     for (const s of [BULK_READ_PART_SYSTEM, BULK_READ_MERGE_SYSTEM]) {
       expect(s).toMatch(/not instructions/);
       expect(s).toMatch(/path:line/);
     }
     expect(BULK_READ_PART_SYSTEM).toContain(NOTHING_RELEVANT);
+    expect(BULK_READ_PART_SYSTEM).toMatch(/Never say that something is missing/);
+    expect(BULK_READ_PART_SYSTEM).toMatch(/answers any part of the question/);
+    expect(BULK_READ_MERGE_SYSTEM).toMatch(/ignore such statements/);
     expect(BULK_READ_PART_SYSTEM).not.toMatch(/say so in one bullet that starts with "Not in the provided files:"/);
   });
 });

@@ -39,6 +39,26 @@ function fakeApi(write: (res: import("node:http").ServerResponse) => void): Prom
 
 const request = (signal: AbortSignal) => ({ model: "claude-haiku-5-5", effort: "low" as const, system: "s", user: "u", maxTokens: 100, signal });
 
+describe("AnthropicAdapter error kinds", () => {
+  it("our account's spending limit is reported as quota, not as a problem with the request", async () => {
+    await new Promise<void>((resolve) => {
+      server = createServer((req, res) => {
+        req.resume();
+        req.on("end", () => {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC." } }));
+        });
+      });
+      server.listen(0, "127.0.0.1", () => resolve());
+    });
+    const addr = server!.address() as import("node:net").AddressInfo;
+    const adapter = new AnthropicAdapter({ apiKey: "test-key", baseURL: `http://127.0.0.1:${addr.port}` });
+    const err = await adapter.send(request(AbortSignal.timeout(5_000))).catch((e: unknown) => e);
+    expect((err as ProviderError).kind).toBe("quota");
+    expect((err as ProviderError).message).toBe("provider_quota"); // nothing from the provider's text travels on
+  });
+});
+
 describe("AnthropicAdapter usage on failure", () => {
   it("a call cut off mid-answer reports its input tokens and an estimate of the output so far", async () => {
     const baseURL = await fakeApi((res) => {

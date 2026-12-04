@@ -83,16 +83,23 @@ const p = (...lines) => out.push(...lines);
 
 const sweep = (run, tier) => run.sweep.find((x) => x.tier === tier);
 const runsFor = (run, tier) => run.sessions.filter((x) => x.tier === tier && x.with && x.without);
+/** A session that really ran: Claude Code exited normally and didn't stop on an API error. */
+const ran = (x) => Boolean(x) && x.exit === 0 && !/^API Error/.test(x.final_text ?? "");
+const apiError = (x) => (/^API Error: (.*)$/m.exec(x?.final_text ?? "")?.[1] ?? "").replace(/ You will regain.*$/, "");
 const totalWith = (x) => (x.cost_usd ?? 0) + (x.lessusage_charged_cents ?? 0) / 100;
 const totalWithout = (x) => x.cost_usd ?? 0;
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 function tierStats(run, tier) {
   const runs = runsFor(run, tier);
+  const withRuns = runs.filter((s) => ran(s.with)).map((s) => s.with);
+  const withoutRuns = runs.filter((s) => ran(s.without)).map((s) => s.without);
   return {
     runs,
-    with: avg(runs.map((s) => totalWith(s.with))),
-    without: avg(runs.map((s) => totalWithout(s.without))),
-    bulkRead: runs.filter((s) => s.with.tools.used_bulk_read).length,
+    withRuns,
+    withoutRuns,
+    with: avg(withRuns.map(totalWith)),
+    without: avg(withoutRuns.map(totalWithout)),
+    bulkRead: withRuns.filter((x) => x.tools.used_bulk_read).length,
   };
 }
 const parts = (k) => `${k} part${k === 1 ? "" : "s"}`;
@@ -121,18 +128,24 @@ const sx1 = sweep(r1, "XL");
 const sx2 = sweep(r, "XL");
 const sxx1 = sweep(r1, "XXL");
 const sxx2 = sweep(r, "XXL");
-const runsNote = (st) => (st.runs.length > 1 ? `average of ${st.runs.length} runs` : "1 run");
+const runsNote = (st) => `${st.withRuns.length === 1 ? "1 run" : `average of ${st.withRuns.length} runs`} with, ${st.withoutRuns.length === 1 ? "1 run" : `${st.withoutRuns.length} runs`} without`;
+/** The second run's "without" figure, or the first run's when the second run has none, labelled. */
+function baseline(st2, st1) {
+  if (st2.withoutRuns.length) return { value: st2.without, note: "" };
+  return { value: st1.without, note: "; the without figure is the first run's, because the second run's was stopped by the spend limit" };
+}
+const xlBase = baseline(xl2, xl1);
 p(`| What was checked | First run | Second run |`);
 p(`|---|---|---|`);
 p(
   `| 10,790-line file: Less Usage's charge for the same question | ${usd(sx1.charged_cents / 100)} (one call, ${n(sx1.relay_input_units)} tokens, above the 100K price step) | ${usd(sx2.charged_cents / 100)} (${parts(sx2.chunks)}${sx2.chunks > 1 ? ", each under 100K" : ""}) |`,
 );
 p(
-  `| 10,790-line file: session total with Less Usage vs without | ${usd(xl1.with)} vs ${usd(xl1.without)} (**${ratio(xl1.with, xl1.without)}**) | ${usd(xl2.with)} vs ${usd(xl2.without)} (**${ratio(xl2.with, xl2.without)}**, ${runsNote(xl2)}) |`,
+  `| 10,790-line file: session total with Less Usage vs without | ${usd(xl1.with)} vs ${usd(xl1.without)} (**${ratio(xl1.with, xl1.without)}**) | ${usd(xl2.with)} vs ${usd(xlBase.value)} (**${ratio(xl2.with, xlBase.value)}**; ${xl2.withRuns.length} run with Less Usage${xlBase.note}) |`,
 );
-p(`| 10,790-line file: Claude used bulk-read | ${xl1.bulkRead} of ${xl1.runs.length} | ${xl2.bulkRead} of ${xl2.runs.length} |`);
-p(`| 3,130-line file: Claude used bulk-read after the block | ${m1.bulkRead} of ${m1.runs.length} | **${m2.bulkRead} of ${m2.runs.length}** |`);
-p(`| 5,226-line file: Claude used bulk-read after the block | ${l1.bulkRead} of ${l1.runs.length} | **${l2.bulkRead} of ${l2.runs.length}** |`);
+p(`| 10,790-line file: Claude used bulk-read | ${xl1.bulkRead} of ${xl1.withRuns.length} | ${xl2.bulkRead} of ${xl2.withRuns.length} |`);
+p(`| 3,130-line file: Claude used bulk-read after the block | ${m1.bulkRead} of ${m1.withRuns.length} | **${m2.bulkRead} of ${m2.withRuns.length}** |`);
+p(`| 5,226-line file: Claude used bulk-read | ${l1.bulkRead} of ${l1.withRuns.length} | **${l2.bulkRead} of ${l2.withRuns.length}** (Claude never tried to Read the file, so nothing was blocked) |`);
 p(`| 3,130-line file: session total with vs without | ${usd(m1.with)} vs ${usd(m1.without)} | ${usd(m2.with)} vs ${usd(m2.without)} (${runsNote(m2)}) |`);
 p(`| 5,226-line file: session total with vs without | ${usd(l1.with)} vs ${usd(l1.without)} | ${usd(l2.with)} vs ${usd(l2.without)} (${runsNote(l2)}) |`);
 p(
@@ -143,13 +156,20 @@ p(
   `| Token estimate in the block message, 10,790-line file (real count ${n(sx2.whole_file_tokens)}) | ${n(Math.floor(sx1.bytes / 4))} (bytes ÷ 4) | ${n(Math.floor((sx2.bytes * 10) / 19))} (bytes ÷ 1.9) |`,
 );
 p("");
+const checksFile = join(RUN2, "checks.txt");
+if (existsSync(checksFile)) {
+  p(`Automated checks in the second run's session, with the real key set (\`npm run check\`):`, "", fence(readFileSync(checksFile, "utf8").trim()), "");
+}
 
 // 1. Hook blocking a real Read.
 p(`## 1. The hook blocking a real Read, and what Claude did next`, "");
 p(`Every session with Less Usage, in order. "Tools" is the sequence of tool calls Claude made.`, "");
 p(`| Size | Lines | Run | Tools Claude used | bulk-read called |`);
 p(`|---|---:|---:|---|:---:|`);
-for (const s of r.sessions.filter((x) => x.with)) p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat} | ${toolsLine(s.with.tools)} | ${s.with.tools.used_bulk_read ? "yes" : "**no**"} |`);
+for (const s of r.sessions.filter((x) => x.with)) {
+  if (!ran(s.with)) p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat} | did not run: ${apiError(s.with) || "Claude Code error"} | – |`);
+  else p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat} | ${toolsLine(s.with.tools)} | ${s.with.tools.used_bulk_read ? "yes" : "**no**"} |`);
+}
 p("");
 const shown = new Set();
 for (const s of r.sessions.filter((x) => x.with)) {
@@ -207,17 +227,21 @@ for (const s of r.sessions) {
     p(`| ${s.tier} | | ${s.repeat} | skipped: ${s.skipped} | | | | | |`);
     continue;
   }
-  p(
-    `| ${s.tier} | ${n(s.lines)} | ${s.repeat} | ${toolsLine(s.with.tools)} | ${usd(s.with.cost_usd)} | ${usd((s.with.lessusage_charged_cents ?? 0) / 100)} | ${usd(totalWith(s.with))} | ${toolsLine(s.without.tools)} | ${usd(totalWithout(s.without))} |`,
-  );
+  const stopped = (x) => `did not run: ${apiError(x) || `Claude Code exited with ${x.exit}`}`;
+  const w = ran(s.with)
+    ? `${toolsLine(s.with.tools)} | ${usd(s.with.cost_usd)} | ${usd((s.with.lessusage_charged_cents ?? 0) / 100)} | ${usd(totalWith(s.with))}`
+    : `${stopped(s.with)} | | |`;
+  const wo = ran(s.without) ? `${toolsLine(s.without.tools)} | ${usd(totalWithout(s.without))}` : `${stopped(s.without)} |`;
+  p(`| ${s.tier} | ${n(s.lines)} | ${s.repeat} | ${w} | ${wo} |`);
 }
 p("");
-p(`| Size | Lines | Runs | Average with (total) | Average without | With ÷ without | bulk-read used |`);
+p(`| Size | Lines | Runs that ran (with / without) | Average with (total) | Average without | With ÷ without | bulk-read used |`);
 p(`|---|---:|---:|---:|---:|---:|---:|`);
 for (const tier of [...new Set(r.sessions.map((s) => s.tier))]) {
   const st = tierStats(r, tier);
   if (!st.runs.length) continue;
-  p(`| ${tier} | ${n(st.runs[0].lines)} | ${st.runs.length} | ${usd(st.with)} | ${usd(st.without)} | ${ratio(st.with, st.without)} | ${st.bulkRead} of ${st.runs.length} |`);
+  const base = st.withoutRuns.length ? { value: st.without, note: "" } : { value: tierStats(r1, tier).without, note: " (first run)" };
+  p(`| ${tier} | ${n(st.runs[0].lines)} | ${st.withRuns.length} / ${st.withoutRuns.length} | ${usd(st.with)} | ${usd(base.value)}${base.note} | ${ratio(st.with, base.value)} | ${st.bulkRead} of ${st.withRuns.length} |`);
 }
 p("");
 
@@ -239,14 +263,29 @@ if (r.codeWrite) {
 }
 p("");
 
-// 5. Fail-open.
-const fo = r.failopen;
+// 5. Fail-open. If the second run's fail-open section was stopped by the provider
+// account's spending limit, show the first run's (same client code) and say so.
+const fo2Stopped = r.failopen?.session && !ran(r.failopen.session);
+const foRun = fo2Stopped ? r1 : r;
+const fo = foRun.failopen;
 p(`## 5. Fail-open with a real, working key`, "");
+if (fo2Stopped) {
+  const slow2 = delegateLines(r.slow_relay_log);
+  const main2 = delegateLines(r.relay_log).filter((l) => l.status !== 200 && l.error_code !== "unauthorized");
+  p(
+    `**Second run:** the Anthropic key reached its account spending limit before this section ran (Anthropic: "${apiError(r.failopen.session)}"), so it could not show a call cut off at the deadline. What it did show is a real provider failure end to end: every request was refused by Anthropic, and the client stepped aside each time with one line and a short pause (exit ${r.failopen.manual_timeout.code}). It also exposed a wrong message: the relay said the files "may be too large", because Anthropic reports a spending limit as an ordinary bad request. That is now fixed: a spending limit is reported as a problem on our side and logged as \`provider_quota\` so it can alert us. Relay log lines (metadata only):`,
+    "",
+    fence([...main2, ...slow2].map((l) => JSON.stringify(l)).join("\n")),
+    "",
+    `The first run's fail-open results follow; the client code they exercise is unchanged.`,
+    "",
+  );
+}
 if (fo.session) {
   const st = fo.session.steps;
   p(`### A real Claude Code session where the model call is cut off`, "");
   p(
-    `A second relay with its deadline forced to 3 s, so the real Anthropic call is aborted part-way through, which is what happens when a time limit is hit. Run ${r.failopen_date ?? r.date}${fo.session_attempts ? `; sessions needed: ${fo.session_attempts.length} (a session in which Claude chose Grep instead of bulk-read doesn't exercise the failure)` : ""}.`,
+    `A second relay with its deadline forced to 3 s, so the real Anthropic call is aborted part-way through, which is what happens when a time limit is hit. Run ${foRun.failopen_date ?? foRun.date}${fo.session_attempts ? `; sessions needed: ${fo.session_attempts.length} (a session in which Claude chose Grep instead of bulk-read doesn't exercise the failure)` : ""}.`,
     "",
   );
   const lines = [];
@@ -310,9 +349,15 @@ p(`## 7. What this shows`, "");
 p(findings ?? "_Findings not written yet: add docs/proof-data/run2/findings.md after reading the results._", "");
 
 p(`## Spend`, "");
-const sweepUsd = (run) => run.sweep.reduce((a, s) => a + (s.charged_cents ?? 0), 0) / 100;
+// What the Anthropic key was charged: the Claude Code sessions, plus the relay's own model calls at provider cost.
+const relayProviderUsd =
+  (r.sweep.reduce((a, s) => a + (s.provider_cost_cents ?? 0), 0) +
+    (r.codeWrite?.charged_cents ?? 0) / 1.25 +
+    r.sessions.filter((s) => s.with).reduce((a, s) => a + (s.with.lessusage_provider_cents ?? (s.with.lessusage_charged_cents ?? 0) / 1.25), 0)) /
+  100;
+const sessionsUsd = r.spend?.sessions_usd ?? 0;
 p(
-  `Second run: Claude Code sessions ${usd(r.spend?.sessions_usd ?? NaN, 2)} (with and without, all repeats) plus Less Usage calls ${usd(sweepUsd(r) + r.sessions.filter((s) => s.with).reduce((a, s) => a + (s.with.lessusage_charged_cents ?? 0), 0) / 100, 2)} at customer prices. First run: about $1.18 in total.`,
+  `Second run, charged to the Anthropic key: Claude Code sessions ${usd(sessionsUsd, 2)} (with and without, all repeats, including the ones the spending limit stopped) plus the relay's model calls ${usd(relayProviderUsd, 2)} at provider cost: about ${usd(sessionsUsd + relayProviderUsd, 2)}. First run: about $1.18. Both runs together: about ${usd(1.18 + sessionsUsd + relayProviderUsd, 2)}, within the ~$5 benchmark budget.`,
   "",
 );
 

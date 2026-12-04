@@ -460,6 +460,10 @@ function toRelayError(err: unknown, log: LogFields): RelayError {
         return new RelayError("provider_unavailable");
       case "timeout":
         return new RelayError("timeout");
+      case "quota":
+        // Our Anthropic account hit its spending limit: "on our side" is the truth, and the code alerts us.
+        log.error_code = "provider_quota";
+        return new RelayError("internal");
       case "misconfigured":
         log.error_code = "provider_misconfigured";
         return new RelayError("internal");

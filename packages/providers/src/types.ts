@@ -51,6 +51,7 @@ export type ProviderFailureKind =
   | "busy" // provider rate limit / overload
   | "unavailable" // network or 5xx
   | "timeout" // deadline reached
+  | "quota" // our provider account reached its spending limit or ran out of credit
   | "misconfigured"; // our credentials or model id are wrong
 
 /**
