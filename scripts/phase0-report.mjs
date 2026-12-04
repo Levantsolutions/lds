@@ -138,6 +138,39 @@ if (c256) {
   spend.push({ label: "256 KB change: Claude sessions on the 10,790-line file", sessions: c256.spend?.sessions_usd ?? 0, relay: relayProviderUsd(c256.relay_log) });
 }
 
+// (a) The bulk-reader skill's description narrowed for files over 256 KB: the same narrow question, sessions
+// with Less Usage only (the without side has no Less Usage installed, so section 8's baseline stands).
+// (b) A broad question on the same file, with and without.
+const loadSessions = (file) => {
+  if (!existsSync(file)) return null;
+  const x = JSON.parse(readFileSync(file, "utf8"));
+  for (const s of x.sessions) {
+    if (s.with) s.with.tools ??= toolSummary(s.with.steps);
+    if (s.without) s.without.tools ??= toolSummary(s.without.steps);
+  }
+  return x;
+};
+const skillNarrow = loadSessions("docs/proof-data/skill-narrow/results.json");
+const broad = loadSessions("docs/proof-data/broad/results.json");
+if (skillNarrow) spend.push({ label: "Skill description change: narrow question, with Less Usage", sessions: skillNarrow.spend?.sessions_usd ?? 0, relay: relayProviderUsd(skillNarrow.relay_log) });
+if (broad) spend.push({ label: "Broad question on the 10,790-line file, with and without", sessions: broad.spend?.sessions_usd ?? 0, relay: relayProviderUsd(broad.relay_log) });
+
+// The broad question's right answer: the 18 members of BetaContentBlock in the 10,790-line file, each with the
+// line of its interface and its type value (read from the file; see docs/proof-data/broad/truth.json).
+const BROAD_TRUTH = existsSync("docs/proof-data/broad/truth.json") ? JSON.parse(readFileSync("docs/proof-data/broad/truth.json", "utf8")) : [];
+/** How many of the 18 an answer names with the right line, and with the right type value. */
+function broadScore(text) {
+  const lines = (text ?? "").split("\n");
+  let line = 0;
+  let type = 0;
+  for (const t of BROAD_TRUTH) {
+    const rows = lines.filter((l) => new RegExp(`\\b${t.name}\\b`).test(l));
+    if (rows.some((l) => new RegExp(`\\b${t.line}\\b`).test(l))) line++;
+    if (rows.some((l) => l.includes(t.type))) type++;
+  }
+  return { line, type, of: BROAD_TRUTH.length };
+}
+
 const findingsFile = join(RUN2, "findings.md");
 const findings = existsSync(findingsFile) ? readFileSync(findingsFile, "utf8").trim() : null;
 
@@ -500,8 +533,48 @@ if (c256) {
   }
 }
 
-// 9. Findings, written after reading the results above.
-p(`## 9. What this shows`, "");
+// 9. (a) The skill's description narrowed for files over 256 KB.
+if (skillNarrow && c256) {
+  const base = tierStats(c256, "XL");
+  const runs = skillNarrow.sessions.filter((x) => x.tier === "XL" && ran(x.with));
+  const withAvg = avg(runs.map((x) => totalWith(x.with)));
+  p(`## 9. The bulk-reader skill's description, narrowed for files over 256 KB`, "");
+  p(
+    `The change: the skill's description, which Claude reads when choosing a skill, now says that when a file is too large to read whole (over 256 KB) and the question is about one or two named things, Grep for them first, and to use bulk-read for that file when the question needs much of it. Then the narrow question from section 8 again, with Less Usage, ${runs.length} times (${skillNarrow.date}). Without Less Usage nothing is installed, so section 8's runs without are the comparison.`,
+    "",
+  );
+  p(`| Run | Tools Claude used | bulk-read | Session total | Answer gives line 6516 |`);
+  p(`|---:|---|:---:|---:|:---:|`);
+  for (const x of runs) p(`| ${x.repeat} | ${toolsLine(x.with.tools)} | ${x.with.tools.used_bulk_read ? "yes" : "no"} | ${usd(totalWith(x.with))} | ${right(x.with.final_text) ? "yes" : "**no**"} |`);
+  p(`| **Average** | | ${runs.filter((x) => x.with.tools.used_bulk_read).length} of ${runs.length} | **${usd(withAvg)}** | ${score(runs.map((x) => x.with.final_text))} |`, "");
+  p(`Against ${usd(base.without)} without (section 8, ${base.withoutRuns.length} runs): **${ratio(withAvg, base.without)}**. Before this change: ${ratio(base.with, base.without)} (section 8).`, "");
+}
+
+// 10. (b) A broad question on the same file.
+if (broad) {
+  const b = tierStats(broad, "XL");
+  const q = broad.sessions[0]?.prompt ?? "";
+  p(`## 10. A broad question on the 10,790-line file`, "");
+  p(`The question needs much of the file: the right answer has ${BROAD_TRUTH.length} items whose definitions are spread from line ${Math.min(...BROAD_TRUTH.map((t) => t.line))} to line ${Math.max(...BROAD_TRUTH.map((t) => t.line))}. With Less Usage and without, ${b.runs.length} times each (${broad.date}), after the changes in sections 8 and 9. The task:`, "");
+  p(fence(q), "");
+  p(`"Right line" and "right type" count the ${BROAD_TRUTH.length} items an answer names with the correct line of its interface, and with its correct type value.`, "");
+  p(`| Run | With Less Usage: tools Claude used | bulk-read | Session total | Right line / right type | Without: tools Claude used | Session total | Right line / right type |`);
+  p(`|---:|---|:---:|---:|:---:|---|---:|:---:|`);
+  const fmt = (s) => `${s.line} / ${s.type} of ${s.of}`;
+  for (const x of b.runs) {
+    p(`| ${x.repeat} | ${toolsLine(x.with.tools)} | ${x.with.tools.used_bulk_read ? "yes" : "no"} | ${usd(totalWith(x.with))} | ${fmt(broadScore(x.with.final_text))} | ${toolsLine(x.without.tools)} | ${usd(totalWithout(x.without))} | ${fmt(broadScore(x.without.final_text))} |`);
+  }
+  p(`| **Average** | | ${b.bulkRead} of ${b.withRuns.length} | **${usd(b.with)}** | | | **${usd(b.without)}** | |`, "");
+  p(`With Less Usage the session cost **${ratio(b.with, b.without)}** the cost without.`, "");
+  for (const x of b.runs) {
+    p(`<details><summary>Final answers, run ${x.repeat}</summary>`, "");
+    p(`With Less Usage:`, "", fence(x.with.final_text ?? "(none)"), "", `Without:`, "", fence(x.without.final_text ?? "(none)"), "");
+    p(`</details>`, "");
+  }
+}
+
+// 11. Findings, written after reading the results above.
+p(`## 11. What this shows`, "");
 p(findings ?? "_Findings not written yet: add docs/proof-data/run2/findings.md after reading the results._", "");
 
 p(`## Spend`, "");

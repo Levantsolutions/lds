@@ -1,0 +1,92 @@
+[
+  {
+    "name": "BetaTextBlock",
+    "line": 7108,
+    "type": "text"
+  },
+  {
+    "name": "BetaThinkingBlock",
+    "line": 7279,
+    "type": "thinking"
+  },
+  {
+    "name": "BetaRedactedThinkingBlock",
+    "line": 6524,
+    "type": "redacted_thinking"
+  },
+  {
+    "name": "BetaToolUseBlock",
+    "line": 8300,
+    "type": "tool_use"
+  },
+  {
+    "name": "BetaServerToolUseBlock",
+    "line": 6960,
+    "type": "server_tool_use"
+  },
+  {
+    "name": "BetaWebSearchToolResultBlock",
+    "line": 9141,
+    "type": "web_search_tool_result"
+  },
+  {
+    "name": "BetaWebFetchToolResultBlock",
+    "line": 8809,
+    "type": "web_fetch_tool_result"
+  },
+  {
+    "name": "BetaAdvisorToolResultBlock",
+    "line": 512,
+    "type": "advisor_tool_result"
+  },
+  {
+    "name": "BetaCodeExecutionToolResultBlock",
+    "line": 3654,
+    "type": "code_execution_tool_result"
+  },
+  {
+    "name": "BetaBashCodeExecutionToolResultBlock",
+    "line": 626,
+    "type": "bash_code_execution_tool_result"
+  },
+  {
+    "name": "BetaTextEditorCodeExecutionToolResultBlock",
+    "line": 7196,
+    "type": "text_editor_code_execution_tool_result"
+  },
+  {
+    "name": "BetaToolSearchToolResultBlock",
+    "line": 8081,
+    "type": "tool_search_tool_result"
+  },
+  {
+    "name": "BetaMCPToolUseBlock",
+    "line": 5799,
+    "type": "mcp_tool_use"
+  },
+  {
+    "name": "BetaMCPToolResultBlock",
+    "line": 5789,
+    "type": "mcp_tool_result"
+  },
+  {
+    "name": "BetaContainerUploadBlock",
+    "line": 5033,
+    "type": "container_upload"
+  },
+  {
+    "name": "BetaCompactionBlock",
+    "line": 3733,
+    "type": "compaction"
+  },
+  {
+    "name": "BetaFallbackBlock",
+    "line": 5233,
+    "type": "fallback"
+  },
+  {
+    "name": "BetaMCPToolListingBlock",
+    "line": 5740,
+    "type": "mcp_tool_listing"
+  }
+]

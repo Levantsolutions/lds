@@ -588,7 +588,10 @@ approve each one in a prompt.
   open the file whole, so its alternative is searching. The hook lets that whole-file Read through, so Claude Code's
   own refusal sends Claude to Grep, which is cheapest for a narrow question (blocking it cost 1.76× on the
   10,790-line file). A read of more than 350 lines of such a file is still blocked; that message says Grep is
-  cheapest for one exact name and bulk-read is for questions that need much of the file.
+  cheapest for one exact name and bulk-read is for questions that need much of the file. The bulk-reader skill's
+  description says the same, because Claude reads it when choosing a skill: with the earlier wording, Claude chose
+  bulk-read on its own for a narrow question about the 10,790-line file in 2 of 3 sessions, at about twice the cost
+  of searching.
 - **Metering failed and cut-off calls.** Every model call is priced, including one that failed part-way or was
   cut off at the deadline (usage reported so far, or an estimate of the input read, flagged `estimated_cost`).
   Customers pay only for calls that finished, and nothing for a request that failed. Phase 1's usage events

@@ -1,6 +1,6 @@
 ---
 name: bulk-reader
-description: Answer questions about large files, or many files at once, without reading them into context. Use it instead of reading, or grepping and reading in pieces, any file over about 350 lines you need to understand (how something works, where something happens, a list of endpoints, callers or config keys), when exploring an unfamiliar codebase, and whenever Less Usage blocks a Read. Grep stays the better tool only for finding one exact name or string.
+description: Answer questions about large files, or many files at once, without reading them into context. Use it instead of reading, or grepping and reading in pieces, any file over about 350 lines you need to understand (how something works, where something happens, a list of endpoints, callers or config keys), when exploring an unfamiliar codebase, and whenever Less Usage blocks a Read. Grep is the better tool for finding one exact name or string. When a file is too large to read whole (over 256 KB) and the question is about one or two named things, Grep for them first; use bulk-read for that file when the question needs much of it.
 ---
 
 # Reading large files with bulk-read
@@ -24,9 +24,9 @@ bulk-read --question "<what you need to know>" --paths <file> [<file> ...]
 ## When Grep is better
 
 - To find one exact name or string, Grep is cheaper.
-- A file over 256 KB is too large to read whole anyway. Grep it for specific names. Use
-  bulk-read when the question needs much of the file: how something works across it,
-  or a complete list of something.
+- A file over 256 KB is too large to read whole anyway. For a question about one or two
+  named things in it, Grep for them first. Use bulk-read when the question needs much of
+  the file: how something works across it, or a complete list of something.
 
 ## How to ask
 

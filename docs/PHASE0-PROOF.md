@@ -917,7 +917,20 @@ Without:
 
 </details>
 
-## 9. What this shows
+## 9. The bulk-reader skill's description, narrowed for files over 256 KB
+
+The change: the skill's description, which Claude reads when choosing a skill, now says that when a file is too large to read whole (over 256 KB) and the question is about one or two named things, Grep for them first, and to use bulk-read for that file when the question needs much of it. Then the narrow question from section 8 again, with Less Usage, 3 times (2026-12-04T13:27:03.085Z). Without Less Usage nothing is installed, so section 8's runs without are the comparison.
+
+| Run | Tools Claude used | bulk-read | Session total | Answer gives line 6516 |
+|---:|---|:---:|---:|:---:|
+| 1 | Glob → Read → Grep | no | $0.0364 | yes |
+| 2 | Glob → Grep → Bash | no | $0.0274 | yes |
+| 3 | Read → Grep | no | $0.0191 | yes |
+| **Average** | | 0 of 3 | **$0.0276** | 3 of 3 |
+
+Against $0.0327 without (section 8, 3 runs): **0.85×**. Before this change: 1.64× (section 8).
+
+## 11. What this shows
 
 1. **Large reads now cost what they should, and finish well inside the time limit.** Split into parts under Haiku 5.5's 100,000-token price step, Less Usage's charge for the 10,790-line file fell from $0.115 to $0.024, and for the 38,907-line file from $0.472 to $0.098. The 38,907-line file now answers in 8.8 s (was 27.5 s). Every size answered within the 25 s deadline, the slowest in 11.1 s.
 2. **3,130-line file: Claude called bulk-read in 3 of 3 runs** after the block (0 of 1 before the rewording). With Less Usage the session cost 57% less on average ($0.038 against $0.089).
@@ -973,6 +986,7 @@ Charged to the Anthropic key: the Claude Code sessions, plus the relay's own mod
 | Split-read check, parts at medium effort | $0.00 | $0.18 | $0.18 |
 | Split-read check, six direct calls to find the cause | $0.00 | $0.04 | $0.04 |
 | 256 KB change: Claude sessions on the 10,790-line file | $0.21 | $0.04 | $0.25 |
+| Skill description change: narrow question, with Less Usage | $0.08 | $0.00 | $0.08 |
 | First run | | | about $1.18 |
-| **All proof runs** | | | **about $2.98** (within the ~$5 benchmark budget) |
+| **All proof runs** | | | **about $3.06** (within the ~$5 benchmark budget) |
 
