@@ -36,14 +36,14 @@ export function planSummary(me: Me): PlanSummary {
   return { title: "Plan", detail: p.status.replaceAll("_", " "), tone: "info", live: false };
 }
 
-function readPref(key: string): string | null {
+export function readPref(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
-function writePref(key: string, value: string): void {
+export function writePref(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {

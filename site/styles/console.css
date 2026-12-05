@@ -1147,3 +1147,45 @@ code.details {
   background: var(--accent-soft);
   font-weight: 600;
 }
+
+/* The first saving, on the Overview */
+.first-saving {
+  margin-bottom: 20px;
+  display: grid;
+  gap: 16px;
+  border-color: var(--good-line, #a7e3c6);
+  background: var(--good-soft, #ecfdf5);
+}
+.fs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fs-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+}
+.fs-num {
+  font-size: 28px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.fs-num.good {
+  color: var(--good, #047857);
+}
+.fs-label {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.fs-arrow {
+  color: var(--ink-3);
+  font-size: 22px;
+}
+.first-saving p {
+  margin: 0;
+  color: var(--ink-2);
+}

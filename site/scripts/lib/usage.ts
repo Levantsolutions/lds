@@ -50,7 +50,7 @@ const MODELS: Record<string, string> = {
 };
 export const modelName = (m: string | null) => (m ? (MODELS[m] ?? m) : "—");
 
-const REASONS: Record<string, string> = {
+export const REASONS: Record<string, string> = {
   provider_busy: "AI model busy",
   provider_unavailable: "AI model unreachable",
   provider_declined: "Declined by the AI model",

@@ -582,7 +582,7 @@ visitor analytics. Built as static `/admin/*.html` pages in the same shell, over
   with `[TO CONFIRM: …]` where the owner or a lawyer must decide (legal name and address, contact email,
   governing law, credit expiry, record-keeping period, GDPR/CCPA wording). Terms §8 is the No-refunds notice
   word for word (tested). They appear in the footer once published from the admin area.
-- Still to do in Phase 3: the two-minute onboarding's "see your first saving" moment in the console.
+- **First saving** on the Overview: while the welcome checklist is up, the page checks every 8 s (only while in view, up to 30 min); the first request swaps in an "It works: your first saving" card (tokens read, tokens returned, % fewer, cost) until dismissed. A stepped-aside first request shows why instead.
 
 ## 13. Phase 4 — additional agents · Phase 5 — MCP connector
 
