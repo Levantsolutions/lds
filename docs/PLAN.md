@@ -32,6 +32,26 @@ one-click chat connector gets real priority**, not "optional" treatment.
 
 Product: **Less Usage** · lessusage.com — a token-saving relay for AI coding agents.
 
+### Change of direction, 2026-12-05 (overrides the phase order below)
+
+The owner tried the install and it failed: no installer was published, the client pointed at a domain that
+isn't live, and it needed `jq` and a terminal. New requirements, in the owner's words: *"100% user friendly …
+0 codes or technical steps … 2–3 UI clicks and everything is connected … don't hardcode it to Claude … the user
+chooses through a dropdown menu the LLM of their choice and their model and effort."*
+
+| # | Decision (owner, 2026-12-05) |
+| --- | --- |
+| 12 | **Providers:** Anthropic, OpenAI and Google, all **hosted** and resold from prepaid credit at provider cost +25%. The owner opens OpenAI and Google API accounts with spending limits; their keys go into Netlify's environment only. |
+| 13 | **Model choice:** the console has three dropdowns (provider, model, effort), saved per account. The relay uses that choice. Each model lists only the effort levels its provider accepts. |
+| 14 | **Connecting apps, free route first:** (a) a Claude desktop add-on (`.mcpb`); (b) one editor extension for VS Code, Grok Build (ex-Cursor) and Devin Desktop (ex-Windsurf) that also connects Claude Code, Codex and Gemini/Antigravity CLI on the same computer. No paid code-signing and no standalone desktop app for now. |
+| 15 | **Connecting is one click, with no copying of keys.** The app opens the console; the customer clicks **Allow**; the app receives its own key. |
+
+What is honestly out of reach: Claude **chat on the web** (claude.ai) has no access to files on the customer's
+computer, so there is nothing for Less Usage to read there. The Claude *desktop* app is covered by (a).
+
+New order (before Phase 1.5): provider and model dropdowns → one-click connect → Claude desktop add-on → editor
+extension. The research behind each app's setup is in `docs/research/agents-and-providers.md`.
+
 ---
 
 ## 1. Decisions taken without asking (framework, layout, naming)
