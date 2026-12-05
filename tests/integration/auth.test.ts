@@ -100,12 +100,12 @@ async function count(sql: string, params: unknown[] = []): Promise<number> {
 }
 
 describe("sign-up and sign-in", () => {
-  it("Google, first time: creates the account with its trial, starts a session, lands on the home page", async () => {
+  it("Google, first time: creates the account with its trial, starts a session, lands in the console", async () => {
     const b = new Browser();
     const user = google();
     const res = await signInAs(b, user);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe("/app/");
 
     // One-click Google: the login sent the connection, PKCE and a nonce.
     expect(idp.lastAuthorize!.get("connection")).toBe("google-oauth2");
@@ -142,7 +142,7 @@ describe("sign-up and sign-in", () => {
     await signInAs(new Browser(), user);
     const users = await count("users");
     const b = new Browser();
-    expect((await signInAs(b, user)).headers.get("location")).toBe("/");
+    expect((await signInAs(b, user)).headers.get("location")).toBe("/app/");
     expect(await count("users")).toBe(users);
     expect((await b.me()).email).toBe(user.email);
   });
@@ -152,7 +152,7 @@ describe("sign-up and sign-in", () => {
     const email = `p-${randomBytes(4).toString("hex")}@example.test`;
     const user = { sub: `auth0|${randomBytes(8).toString("hex")}`, email, email_verified: true };
     const res = await signInAs(b, user, `screen_hint=signup&login_hint=${encodeURIComponent(email)}`);
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe("/app/");
     expect(idp.lastAuthorize!.get("login_hint")).toBe(email);
     expect(idp.lastAuthorize!.get("screen_hint")).toBe("signup");
     expect(idp.lastAuthorize!.has("connection")).toBe(false);
@@ -194,7 +194,7 @@ describe("sign-up and sign-in", () => {
     await signInAs(new Browser("198.51.100.9"), existing);
     await t.db.query("INSERT INTO ip_blocklist (ip_hash, reason) VALUES ($1, 'test')", [hashIp("198.51.100.9", TEST_PEPPER)]);
     expect((await signInAs(new Browser("198.51.100.9"), google())).headers.get("location")).toBe("/?auth=blocked");
-    expect((await signInAs(new Browser("198.51.100.9"), existing)).headers.get("location")).toBe("/");
+    expect((await signInAs(new Browser("198.51.100.9"), existing)).headers.get("location")).toBe("/app/");
   });
 
   it("records a second factor when Auth0 reports one", async () => {
@@ -245,7 +245,7 @@ describe("refusals: a forged, replayed or tampered sign-in never starts a sessio
     const b = new Browser();
     const callback = idp.authorize(await startSignIn(b), google());
     const sealed = b.jar.get(SIGNIN_COOKIE)!;
-    expect((await b.go(routes.callback, callback)).headers.get("location")).toBe("/");
+    expect((await b.go(routes.callback, callback)).headers.get("location")).toBe("/app/");
     const replay = new Browser();
     replay.jar.set(SIGNIN_COOKIE, sealed);
     expect((await replay.go(routes.callback, callback)).headers.get("location")).toBe("/?auth=failed");
@@ -280,10 +280,10 @@ describe("refusals: a forged, replayed or tampered sign-in never starts a sessio
   it("only same-site paths are returned to after sign-in", async () => {
     expect(safeReturnTo("/app/keys.html")).toBe("/app/keys.html");
     for (const bad of ["https://evil.test/", "//evil.test", "/\\evil.test", "javascript:alert(1)", "/api/auth/logout", "app", null]) {
-      expect(safeReturnTo(bad)).toBe("/");
+      expect(safeReturnTo(bad)).toBe("/app/");
     }
     const b = new Browser();
-    expect((await signInAs(b, google(), "return_to=%2F%2Fevil.test")).headers.get("location")).toBe("/");
+    expect((await signInAs(b, google(), "return_to=%2F%2Fevil.test")).headers.get("location")).toBe("/app/");
     const b2 = new Browser();
     expect((await signInAs(b2, google(), "return_to=%2Fapp%2F")).headers.get("location")).toBe("/app/");
   });

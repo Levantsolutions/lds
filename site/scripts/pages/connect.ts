@@ -79,7 +79,10 @@ async function main(): Promise<void> {
       const also = [...document.querySelectorAll<HTMLInputElement>('input[name="also"]:checked')].map((b) => b.value);
       await postJSON("/api/connect/decide", { code, allow: yes, also: yes ? also : [] });
       const more = yes && also.length ? ` It also turns on Less Usage for ${offered.filter((o) => also.includes(o.id)).map((o) => o.label.replace(/ \(.*\)$/, "")).join(" and ")}: start a new session there to begin saving.` : "";
-      if (yes) finish(`${info.app_label} is connected`, `Go back to ${info.app_label}. It finishes setting up by itself in a few seconds, and you can close this tab.${more}`);
+      if (yes) {
+        finish(`${info.app_label} is connected`, `Go back to ${info.app_label}: it finishes setting up by itself in a few seconds.${more}`);
+        $("#done-next").hidden = false;
+      }
       else finish("Not connected", `${info.app_label} was not given access. You can close this tab.`);
     } catch (err) {
       $("#page-msg").replaceChildren(notice("bad", yes ? "Couldn’t connect" : "Couldn’t record that", errorText(err)));

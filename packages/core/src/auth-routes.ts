@@ -67,9 +67,11 @@ export function loadAuthConfig(env: Record<string, string | undefined> = process
 }
 
 /** A same-site path to return to after sign-in; anything else becomes "/". */
+/** Where to go after signing in: a page of ours that was asked for, else straight into the console. */
 export function safeReturnTo(value: string | null): string {
-  if (!value || value.length > 200) return "/";
-  if (!/^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]*$/.test(value) || value.startsWith("/api/")) return "/";
+  const CONSOLE = "/app/";
+  if (!value || value.length > 200 || value === "/") return CONSOLE;
+  if (!/^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]*$/.test(value) || value.startsWith("/api/")) return CONSOLE;
   return value;
 }
 

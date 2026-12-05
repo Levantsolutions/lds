@@ -1,4 +1,4 @@
-/** Access keys: list, create (shown once), switch off. */
+/** Connected apps: the apps allowed to use Less Usage (one key each), disconnect, and a hand-made key for command-line setups. */
 import { ApiError, getJSON, postJSON } from "../lib/api";
 import { $, h, notice, toast } from "../lib/dom";
 import { copyText } from "../lib/copy";
@@ -29,27 +29,27 @@ async function main(): Promise<void> {
   let revoking: Key | null = null;
 
   function render(): void {
-    $("#keys-count").textContent = `${keys.length} of ${MAX} in use.`;
+    $("#keys-count").textContent = keys.length ? `${keys.length} connected (up to ${MAX}).` : "None yet.";
     newBtn.disabled = keys.length >= MAX;
     newBtn.title = keys.length >= MAX ? "You have 10 keys. Switch one off to create another." : "";
     if (keys.length === 0) {
-      list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "No access keys yet"), "Create one for each computer you use with Less Usage."));
+      list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "No apps connected yet"), h("span", {}, "Add Less Usage to Claude or your code editor, then click Allow. ", h("a", { href: "/app/install.html" }, "Show me how"))));
       return;
     }
     list.replaceChildren(
       h(
         "table",
         { class: "table" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Name"), h("th", { scope: "col" }, "Key"), h("th", { scope: "col" }, "Created"), h("th", { scope: "col" }, "Last used"), h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Actions")))),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "App"), h("th", { scope: "col" }, "Key"), h("th", { scope: "col" }, "Connected"), h("th", { scope: "col" }, "Last used"), h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Actions")))),
         h(
           "tbody",
           {},
           ...keys.map((k) => {
-            const btn = h("button", { class: "btn btn-danger btn-sm", type: "button" }, "Switch off");
-            btn.setAttribute("aria-label", `Switch off ${k.name}`);
+            const btn = h("button", { class: "btn btn-danger btn-sm", type: "button" }, "Disconnect");
+            btn.setAttribute("aria-label", `Disconnect ${k.name}`);
             btn.addEventListener("click", () => {
               revoking = k;
-              $("#revoke-text").textContent = `“${k.name}” (${k.prefix}…) stops working straight away. A coding tool still using it carries on as normal, just without Less Usage, until you give it a new key.`;
+              $("#revoke-text").textContent = `“${k.name}” (${k.prefix}…) stops using Less Usage straight away. The app itself carries on as normal. To use Less Usage there again, connect it again.`;
               $("#revoke-error").replaceChildren();
               revokeDialog.showModal();
             });

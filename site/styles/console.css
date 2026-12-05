@@ -1098,3 +1098,52 @@ code.details {
   display: grid;
   gap: 6px;
 }
+
+/* Welcome checklist on the Overview */
+.gs-steps {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gs-step {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.gs-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 750;
+}
+.gs-step.done .gs-mark {
+  background: var(--good-soft, #e3f6ec);
+  color: var(--good, #157a4a);
+}
+.gs-step.done .gs-body p {
+  color: var(--ink-3);
+}
+.gs-body {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.gs-body p {
+  margin: 0;
+}
+
+.example {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-weight: 600;
+}
