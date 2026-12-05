@@ -11,6 +11,7 @@ const PATTERNS = [
   ["Stripe webhook secret", /\bwhsec_[0-9A-Za-z]{10,}/],
   ["Anthropic API key", /\bsk-ant-[0-9A-Za-z_-]{10,}/],
   ["OpenAI API key", /\bsk-(proj-)?[0-9A-Za-z]{32,}/],
+  ["Google API key", /\bAIza[0-9A-Za-z_-]{35}/],
   ["Private key block", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ["Database URL with password", /postgres(ql)?:\/\/[^\s'"/:]+:[^\s'"@]+@/],
   ["Less Usage API key", /\blu_(live|test|dev)_[0-9A-Za-z]{30,}/],

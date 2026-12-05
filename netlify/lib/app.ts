@@ -12,6 +12,7 @@ import {
   apiError,
   createAuthRoutes,
   createBillingRoutes,
+  createConnectRoutes,
   createConsoleRoutes,
   createLogger,
   createOidcClient,
@@ -35,6 +36,7 @@ export interface App {
   db: Db;
   auth: ReturnType<typeof createAuthRoutes>;
   console: ReturnType<typeof createConsoleRoutes>;
+  connect: ReturnType<typeof createConnectRoutes>;
   /** Null until Stripe test keys are configured. */
   billing: Billing | null;
 }
@@ -66,6 +68,7 @@ async function build(): Promise<App> {
     db,
     billing,
     auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),
+    connect: createConnectRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test" }),
     console: createConsoleRoutes({
       db,
       siteUrl: config.siteUrl,

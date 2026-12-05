@@ -17,3 +17,4 @@ export * from "./api";
 export * from "./billing";
 export * from "./billing-routes";
 export * from "./console-routes";
+export * from "./connect";

@@ -20,6 +20,7 @@ const REVIEWED: Record<string, string[]> = {
   admin_users: ["user_id", "role", "created_at"],
   api_keys: ["id", "user_id", "name", "prefix", "key_hash", "created_at", "last_used_at", "revoked_at"],
   audit_log: ["id", "ts", "actor_user_id", "action", "target_user_id", "details"],
+  connect_codes: ["id", "device_hash", "user_code", "app", "platform", "ip_hash", "created_at", "expires_at", "decided_by", "decided_at", "allowed", "claimed_at", "api_key_id"],
   credits: ["id", "user_id", "ts", "delta_micros", "kind", "ref", "actor_user_id"],
   install_codes: ["code_hash", "user_id", "created_at", "expires_at", "used_at"],
   invoices: ["id", "user_id", "amount_micros", "currency", "paid_at", "period_start", "period_end"],

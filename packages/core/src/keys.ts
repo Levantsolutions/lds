@@ -8,7 +8,7 @@
  */
 import { createHmac, randomInt } from "node:crypto";
 import { bearerToken, type Authenticator } from "./auth";
-import type { Db } from "./db";
+import type { Db, Queryable } from "./db";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 const KEY_FORMAT = /^lu_(live|test|dev)_[A-Za-z0-9]{20,100}$/;
@@ -16,6 +16,9 @@ export const KEY_BODY_LENGTH = 40;
 export const PREFIX_LENGTH = 12;
 
 export type KeyEnv = "live" | "test";
+
+/** Most active keys an account can have at once. */
+export const MAX_ACTIVE_KEYS = 10;
 
 export function generateKey(env: KeyEnv): string {
   let body = "";
@@ -47,7 +50,7 @@ export interface CreatedKey {
   createdAt: string;
 }
 
-export async function createApiKey(db: Db, userId: string, opts: { name?: string; env: KeyEnv; pepper: Buffer }): Promise<CreatedKey> {
+export async function createApiKey(db: Queryable, userId: string, opts: { name?: string; env: KeyEnv; pepper: Buffer }): Promise<CreatedKey> {
   const key = generateKey(opts.env);
   const prefix = key.slice(0, PREFIX_LENGTH);
   const name = (opts.name ?? "").trim().slice(0, 60) || "Access key";

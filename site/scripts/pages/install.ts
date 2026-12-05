@@ -1,21 +1,24 @@
-/** Install: three steps, and whether a key exists yet. */
+/** Connect apps: download the Claude desktop add-on; it connects itself with one click on Allow. */
 import { getJSON } from "../lib/api";
-import { $, h, notice } from "../lib/dom";
-import { wireCopyButtons } from "../lib/copy";
+import { $, notice } from "../lib/dom";
 import { startShell } from "../lib/shell";
+
+interface Key {
+  name: string;
+}
 
 async function main(): Promise<void> {
   await startShell();
-  wireCopyButtons();
   try {
-    const { keys } = await getJSON<{ keys: unknown[] }>("/api/keys");
-    $("#key-state").replaceChildren(
-      keys.length === 0
-        ? notice("info", "Start with step 1", h("p", {}, "You don't have an access key yet. ", h("a", { href: "/app/keys.html" }, "Create one")))
-        : notice("good", `You have ${keys.length} access key${keys.length === 1 ? "" : "s"}`, "Use a new key for each computer, so you can switch one off on its own."),
-    );
+    const { keys } = await getJSON<{ keys: Key[] }>("/api/keys");
+    const desktop = keys.filter((k) => k.name.startsWith("Claude desktop"));
+    if (desktop.length) {
+      $("#state").replaceChildren(
+        notice("good", "Claude desktop is connected", `${desktop.map((k) => k.name).join(", ")}. To connect another computer, install the add-on there too.`),
+      );
+    }
   } catch {
-    /* the steps still read fine without this */
+    /* the steps read fine without this */
   }
 }
 

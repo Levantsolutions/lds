@@ -23,14 +23,14 @@ import {
 import { apiError, requirePost } from "./api";
 import type { Db } from "./db";
 import { json, readBodyLimited } from "./http";
-import { createApiKey, listApiKeys, revokeApiKey, type KeyEnv } from "./keys";
+import { MAX_ACTIVE_KEYS, createApiKey, listApiKeys, revokeApiKey, type KeyEnv } from "./keys";
 import { effectiveChoice, isEffort, type ModelChoice } from "./routing";
 import { readSession, type Session } from "./sessions";
 
 /** The model a customer's coding agent would otherwise have used to read the files; its list input price values the savings. */
 export const DEFAULT_AGENT_MODEL = "claude-opus-5-5";
 const MAX_DAYS = 366;
-const MAX_KEYS = 10;
+const MAX_KEYS = MAX_ACTIVE_KEYS;
 const MAX_LISTED = 200;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

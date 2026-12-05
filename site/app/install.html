@@ -3,43 +3,50 @@
 <head>
   <!-- @include head-console -->
   <meta name="lu-page" content="install">
-  <meta name="lu-title" content="Install">
-  <title>Install · Less Usage</title>
+  <meta name="lu-title" content="Connect apps">
+  <title>Connect apps · Less Usage</title>
   <script type="module" src="/scripts/install.js"></script>
 </head>
 <body>
 <!-- @include console-start -->
       <div class="page-head">
         <div>
-          <h1>Install</h1>
-          <p>Connect Less Usage to Claude Code on your computer. It takes about two minutes.</p>
+          <h1>Connect apps</h1>
+          <p>Add Less Usage to the AI app you use. Three clicks, and nothing to copy or type.</p>
         </div>
       </div>
 
       <div class="stack">
-        <div id="key-state"></div>
+        <div id="state"></div>
+        <section class="card card-pad stack-sm" aria-labelledby="desktop-title">
+          <h2 id="desktop-title">Claude desktop app</h2>
+          <p class="hint">For Mac and Windows. Claude can then answer questions about files on your computer without filling your chats with them.</p>
+        </section>
         <ol class="steps-list">
           <li class="card card-pad">
-            <h2>Create an access key</h2>
-            <p>One key per computer. You’ll paste it into the installer in step 2.</p>
-            <div><a class="btn btn-secondary btn-sm" href="/app/keys.html">Go to Access keys</a></div>
+            <h2>Download the add-on</h2>
+            <div><a class="btn btn-primary" id="download" href="/downloads/less-usage.mcpb" download>Download for Claude desktop</a></div>
           </li>
           <li class="card card-pad">
-            <h2>Run the installer</h2>
-            <p>While Less Usage is being tested, we send you the installer directly. Open a terminal in the folder it came in and run:</p>
-            <div class="copy"><code id="cmd-install">bash install.sh</code><button type="button" data-copy="cmd-install">Copy</button></div>
-            <p class="hint">It adds Less Usage to Claude Code and asks for your access key. A one-line install command arrives before launch.</p>
+            <h2>Open it and click Install</h2>
+            <p>Open the downloaded file. Claude asks whether to install Less Usage and which folders it may read (your home folder unless you change it). Click <strong>Install</strong>.</p>
+            <p class="hint">While we’re testing, Claude may say the add-on isn’t from a verified developer. That’s expected.</p>
           </li>
           <li class="card card-pad">
-            <h2>Check it works</h2>
-            <p>This checks the key and the connection, without sending any of your files:</p>
-            <div class="copy"><code id="cmd-doctor">lessusage doctor</code><button type="button" data-copy="cmd-doctor">Copy</button></div>
-            <p class="hint">Then use Claude Code as usual. When it reaches for a big file, Less Usage reads it instead, and the save shows on your <a href="/app/">Overview</a>.</p>
+            <h2>Click Allow</h2>
+            <p>Your browser opens a Less Usage page. Click <strong>Allow</strong>, and you’re done.</p>
+            <p class="hint">Then just ask Claude about your files, for example: “Use Less Usage to explain how sign-in works in my shop project.” Each answer shows how many tokens stayed out of the chat.</p>
           </li>
         </ol>
+
+        <section class="card card-pad stack-sm" aria-labelledby="next-title">
+          <h2 id="next-title">Coming next</h2>
+          <p class="hint">One extension that connects Claude Code, VS Code, Grok Build (Cursor), Devin Desktop (Windsurf), Codex and Gemini CLI on the same computer.</p>
+        </section>
+
         <section class="notice notice-info" aria-labelledby="safe-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-          <div><strong id="safe-title">If anything goes wrong, nothing breaks</strong>Whenever Less Usage can’t help (no credit, no connection, a file it can’t read), Claude Code simply reads the file itself, exactly as it would without Less Usage.</div>
+          <div><strong id="safe-title">Your files pass through and are never kept</strong>Less Usage reads only the folders you allow, never password or key files, and keeps no copy of anything it reads. <a href="/privacy.html">How your files are handled</a></div>
         </section>
       </div>
 <!-- @include console-end -->

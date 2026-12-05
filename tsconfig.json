@@ -23,6 +23,7 @@
   },
   "include": [
     "packages/**/*.ts",
+    "client/**/*.ts",
     "netlify/**/*.mts",
     "tests/**/*.ts",
     "vitest.config.ts"

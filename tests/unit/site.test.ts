@@ -36,7 +36,7 @@ const csp = (html: string) => /<meta http-equiv="Content-Security-Policy" conten
 describe("the built site", () => {
   it("has every console page, the home page and checkout", () => {
     expect(Object.keys(pages).sort()).toEqual(
-      ["app/billing.html", "app/index.html", "app/install.html", "app/keys.html", "app/models.html", "app/settings.html", "app/usage.html", "app/wallet.html", "checkout/index.html", "index.html"].sort(),
+      ["app/billing.html", "app/connect.html", "app/index.html", "app/install.html", "app/keys.html", "app/models.html", "app/settings.html", "app/usage.html", "app/wallet.html", "checkout/index.html", "index.html", "privacy.html"].sort(),
     );
     for (const [name, html] of Object.entries(pages)) {
       expect(html, name).not.toContain("<!-- @include");
