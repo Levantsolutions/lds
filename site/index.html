@@ -67,14 +67,127 @@
     </div>
   </div>
   <main class="wrap">
-    <section class="steps" aria-label="How it works">
-      <article class="card step"><div class="step-num">1</div><h3>Your agent reaches for a big file</h3><p>Instead of reading thousands of lines into its own context, it asks Less Usage.</p></article>
-      <article class="card step"><div class="step-num">2</div><h3>A smaller model reads it</h3><p>Less Usage sends the file to a cheaper model and keeps nothing afterwards: no copy, no log of what was in it.</p></article>
-      <article class="card step"><div class="step-num">3</div><h3>Your agent gets the answer</h3><p>Just the lines and names it needs, with file and line numbers. If anything goes wrong, your agent simply reads the file itself.</p></article>
+    <section class="section" id="how" aria-labelledby="how-title">
+      <div class="section-head">
+        <h2 id="how-title">How it works</h2>
+        <p>Your AI coding agent pays for every line it reads. Less Usage gives it a cheaper way to read big files and write routine ones.</p>
+      </div>
+      <div class="steps">
+        <article class="card step"><div class="step-num">1</div><h3>Your agent reaches for a big file</h3><p>Instead of reading thousands of lines into its own chat, it asks Less Usage a question about the file.</p></article>
+        <article class="card step"><div class="step-num">2</div><h3>A smaller model reads it</h3><p>Less Usage sends the file to a cheaper model you choose and keeps nothing afterwards: no copy, no log of what was in it.</p></article>
+        <article class="card step"><div class="step-num">3</div><h3>Your agent gets the answer</h3><p>Just the lines and names it needs, with file and line numbers. If anything goes wrong, your agent simply reads the file itself.</p></article>
+      </div>
     </section>
-    <section id="self-host" class="card card-pad">
+
+    <section class="section" id="savings" aria-labelledby="savings-title">
+      <div class="section-head">
+        <h2 id="savings-title">What it saves, measured</h2>
+        <p>We gave an AI coding agent {{bench.tasks}} real tasks on the code of {{bench.packages}}: questions about large files, and new files to write. Then we counted the tokens in its chat with and without Less Usage.</p>
+      </div>
+      <div class="stats">
+        <div class="card stat"><div class="stat-num">{{bench.median}}</div><div class="stat-label">fewer tokens in the agent’s chat (median; {{bench.min}} to {{bench.max}})</div></div>
+        <div class="card stat"><div class="stat-num">{{bench.correct}} of {{bench.tasks}}</div><div class="stat-label">answers checked correct against the code</div></div>
+        <div class="card stat"><div class="stat-num">{{bench.seconds}} s</div><div class="stat-label">typical wait for an answer</div></div>
+        <div class="card stat"><div class="stat-num">{{bench.lu_cost}}</div><div class="stat-label">for Less Usage’s AI work on all {{bench.tasks}} tasks, instead of {{bench.agent_saved}} of {{bench.agent}} tokens</div></div>
+      </div>
+      <details class="card card-pad method">
+        <summary>How we measured, and every task</summary>
+        <ul class="bullets">
+          <li><strong>Without Less Usage,</strong> the agent reads each whole file into its chat, line by line, the way its file-reading tool shows it. To write a new file, it reads an example file and writes every line itself.</li>
+          <li><strong>With Less Usage,</strong> the agent’s chat holds only its question (or a short description of the new file) and Less Usage’s answer, exactly as the add-on shows it.</li>
+          <li>Tokens were counted with Anthropic’s own token counter for {{bench.agent}}. Less Usage used its standard model choice. Every answer was checked for facts that are in the code; new files had to be valid code. Run in {{bench.date}}.</li>
+          <li>Each file is counted once. In a real session your agent re-reads its whole chat at every step, so the saving over a session is usually larger.</li>
+        </ul>
+        <div class="table-scroll">
+          <table class="bench-table">
+            <thead><tr><th scope="col">Task</th><th scope="col">Kind</th><th scope="col" class="num">Tokens without</th><th scope="col" class="num">Tokens with</th><th scope="col" class="num">Saved</th><th scope="col">Correct</th></tr></thead>
+            <tbody>
+{{bench.rows}}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="section" id="apps" aria-labelledby="apps-title">
+      <div class="section-head">
+        <h2 id="apps-title">Works where you already code</h2>
+        <p>Add Less Usage from your app’s own extension store, then click <strong>Allow</strong> in your account. No terminal, no copying keys.</p>
+      </div>
+      <ul class="chips" aria-label="Supported apps">
+        <li>Claude desktop</li><li>Claude Code</li><li>VS Code</li><li>Cursor</li><li>Windsurf</li><li>OpenAI Codex</li><li>Gemini CLI</li>
+      </ul>
+      <p class="hint">Choose the AI that does the reading: Anthropic, OpenAI or Google, and the model and effort, from a menu in your account.</p>
+    </section>
+
+    <section class="section" id="safe" aria-labelledby="safe-title">
+      <div class="section-head">
+        <h2 id="safe-title">Why it’s safe to use</h2>
+        <p>Less Usage is built so we can’t see your code, and an automated test checks that on every change.</p>
+      </div>
+      <div class="steps">
+        <article class="card step"><h3>Nothing is kept</h3><p>Your files, questions and answers are never written to a log, a file or a database. They exist in memory for the few seconds the AI takes to answer.</p></article>
+        <article class="card step"><h3>You choose what it can read</h3><p>The add-on reads only the folders you allow, and never files that usually hold passwords or keys, such as <code>.env</code> files.</p></article>
+        <article class="card step"><h3>It never gets in the way</h3><p>If Less Usage is unavailable or your credit runs out, your agent carries on reading files itself, exactly as before.</p></article>
+      </div>
+      <p class="more"><a href="/privacy.html">How your files are handled, step by step</a></p>
+    </section>
+
+    <section class="section" id="compare" aria-labelledby="compare-title">
+      <div class="section-head">
+        <h2 id="compare-title">With and without Less Usage</h2>
+      </div>
+      <div class="table-scroll card">
+        <table class="compare">
+          <thead><tr><th scope="col"></th><th scope="col">Your agent reads files itself</th><th scope="col">With Less Usage</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">A 2,000-line file</th><td>Thousands of tokens in the chat, every time it’s read</td><td>A short answer with the lines that matter</td></tr>
+            <tr><th scope="row">Your chat</th><td>Fills up fast and gets summarised or cut</td><td>Stays small, so the agent remembers more of your work</td></tr>
+            <tr><th scope="row">Who reads the file</th><td>Your main, most expensive model</td><td>A smaller, cheaper model you choose</td></tr>
+            <tr><th scope="row">Routine new files</th><td>Written line by line by the main model</td><td>Written by the smaller model, then checked</td></tr>
+            <tr><th scope="row">Your code</th><td>Goes to your AI provider</td><td>Goes to your AI provider; nothing is kept by us</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="pricing" aria-labelledby="pricing-title">
+      <div class="section-head">
+        <h2 id="pricing-title">Simple pricing</h2>
+      </div>
+      <div class="card card-pad price-card">
+        <div class="price-main"><span class="price" data-tpl="{price}">$3</span> <span class="per">a month</span></div>
+        <ul class="terms">
+          <li data-if-trial><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-tpl="Free for the first {trial}. No card needed to start.">Free for the first 3 months. No card needed to start.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-tpl="AI work is paid as you go from prepaid credit, at the AI provider’s price + {margin}. Top up from {topup_min}.">AI work is paid as you go from prepaid credit, at the AI provider’s price + 25%. Top up from $5.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Or use your own AI key, and your AI provider bills you directly. Included in the plan.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Cancel any time from your account.</span></li>
+        </ul>
+        <a class="btn btn-primary" href="#start">Start now</a>
+        <div class="fine"><!-- @include no-refunds --></div>
+      </div>
+    </section>
+
+    <section id="self-host" class="section">
+      <div class="card card-pad">
       <h2>Use your own AI key</h2>
       <p class="hint">Prefer to keep everything between you and your AI provider? Add your own Anthropic, OpenAI or Google key in the extension: your files go from your computer straight to your provider, never through our servers, and your provider bills you for the AI work directly. It’s included in the plan.</p>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">Questions and answers</h2>
+      </div>
+      <div class="faq">
+        <details class="card"><summary>Do I need to be technical?</summary><p>No. You add Less Usage from your app’s extension store, sign in, and click Allow. There’s nothing to type or copy.</p></details>
+        <details class="card"><summary>Will the answers be as good?</summary><p>For questions about a file (where something is defined, what a function does, which settings exist), a smaller model gives the same facts, with line numbers so your agent can check. In our test, {{bench.correct}} of {{bench.tasks}} answers were correct. Your agent can still read any file itself whenever it needs to.</p></details>
+        <details class="card"><summary>Do you store my code?</summary><p>No. Your files, questions and answers are never written to a log, a file or a database. The AI provider you choose receives the file to answer, under its own data policy. With your own AI key, your files don’t reach our servers at all.</p></details>
+        <details class="card"><summary>Which AI models can I use?</summary><p>Anthropic, OpenAI or Google models, chosen from a menu in your account, with the effort level. You can change it at any time.</p></details>
+        <details class="card"><summary data-tpl="What does it cost?">What does it cost?</summary><p data-tpl="Less Usage is free for {trial}, then {price} a month. The AI work is paid from prepaid credit at the AI provider’s price + {margin}, or by your AI provider directly if you use your own key.">Less Usage is free for 3 months, then $3 a month. The AI work is paid from prepaid credit at the AI provider’s price + 25%, or by your AI provider directly if you use your own key.</p></details>
+        <details class="card"><summary>What if Less Usage is down or my credit runs out?</summary><p>Your agent carries on reading files itself, as it did before, and tells you why. Nothing breaks.</p></details>
+        <details class="card"><summary>How do I turn it off?</summary><p>Disconnect any app at once on the Connected apps page in your account, or remove the extension from your app. Cancel your plan from Plan &amp; billing.</p></details>
+      </div>
     </section>
   </main>
   <footer class="wrap site-foot"><span data-foot-text>© 2026 Less Usage. Payments run in Stripe’s test mode while we build; no real money moves.</span></footer>

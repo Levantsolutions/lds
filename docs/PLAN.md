@@ -564,6 +564,26 @@ visitor analytics. Built as static `/admin/*.html` pages in the same shell, over
 
 ---
 
+**Done 2026-12-05 (Phase 3, first part):**
+- **Benchmark** (`bench/run.mjs`, tasks in `bench/tasks.mjs`, results in `bench/RESULTS.md` and
+  `bench/results/latest.json`): 21 fixed tasks (18 questions about large files, 3 new files) on Express 5.1.0,
+  Commander 14.0.0 and Axios 1.10.0 from the npm registry, through the relay's own code with its default model
+  choice. Tokens counted with Anthropic's token counter for Claude Opus 5.5; every answer checked against facts
+  in the code. Result: 21/21 correct, median 96% fewer tokens in the agent's chat (87% to 99%), median 3.5 s,
+  $0.18 of AI work against $1.39 of Opus tokens. Total spend on runs: about $0.60. The site build fills the
+  home page's figures from `latest.json`, so a new run updates the website on the next deploy.
+- The run found the small model sometimes wrote a wrong path prefix (`src/adapters/http.js`); the relay now
+  puts the real path back (`fixAnswerPaths`), and the rerun had none.
+- **Storefront** (`site/index.html`): how it works, measured savings with the method and every task, supported
+  apps, why it's safe, with/without comparison, pricing (from the admin pricing settings), own AI key, FAQ.
+  Spotify is not named.
+- **Legal drafts** (migration 0011): Terms of Service, Privacy Policy and Acceptable Use Policy as
+  **unpublished** Website pages (`/p/terms`, `/p/privacy-policy`, `/p/acceptable-use`), each marked as a draft
+  with `[TO CONFIRM: …]` where the owner or a lawyer must decide (legal name and address, contact email,
+  governing law, credit expiry, record-keeping period, GDPR/CCPA wording). Terms §8 is the No-refunds notice
+  word for word (tested). They appear in the footer once published from the admin area.
+- Still to do in Phase 3: the two-minute onboarding's "see your first saving" moment in the console.
+
 ## 13. Phase 4 — additional agents · Phase 5 — MCP connector
 
 - **Phase 4.**

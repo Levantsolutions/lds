@@ -56,6 +56,42 @@ function walk(dir, out = []) {
   return out;
 }
 
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const MODEL_NAMES = { "claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-haiku-5-5": "Claude Haiku 5.5" };
+
+/** The savings benchmark's published figures (bench/run.mjs), as {{bench.*}} values for the pages. */
+let benchValues = null;
+function bench() {
+  if (benchValues) return benchValues;
+  const { summary: s, rows } = JSON.parse(readFileSync("bench/results/latest.json", "utf8"));
+  const pct = (n) => `${Math.round(n)}%`;
+  const usd = (n) => `$${n.toFixed(2)}`;
+  const names = s.packages.map((p) => p.replace(/^(.)(.*)@(.*)$/, (_, a, b, v) => `${a.toUpperCase()}${b} ${v}`));
+  benchValues = {
+    median: pct(s.saved_pct.median),
+    min: pct(s.saved_pct.min),
+    max: pct(s.saved_pct.max),
+    overall: pct(s.overall_saved_pct),
+    tasks: String(s.tasks),
+    correct: String(s.correct),
+    seconds: String(s.median_seconds),
+    date: new Date(s.run_at).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }),
+    packages: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`,
+    agent: MODEL_NAMES[s.agent_model] ?? s.agent_model,
+    tokens_without: s.tokens_without.toLocaleString("en-US"),
+    tokens_with: s.tokens_with.toLocaleString("en-US"),
+    lu_cost: usd(s.less_usage_cost_usd),
+    agent_saved: usd(s.agent_cost_saved_usd),
+    rows: rows
+      .map(
+        (r) =>
+          `<tr><td>${esc(r.question)}</td><td>${esc(r.kind === "write" ? "Write a file" : "Read")}</td><td class="num">${r.tokens_without.toLocaleString("en-US")}</td><td class="num">${r.tokens_with.toLocaleString("en-US")}</td><td class="num">${pct(r.saved_pct)}</td><td>${r.correct ? "Yes" : "No"}</td></tr>`,
+      )
+      .join("\n"),
+  };
+  return benchValues;
+}
+
 function renderHtml(file) {
   let html = readFileSync(file, "utf8");
   for (let i = 0; i < 3 && html.includes("<!-- @include "); i++) {
@@ -63,6 +99,13 @@ function renderHtml(file) {
   }
   const title = /<meta name="lu-title" content="([^"<>]+)">/.exec(html)?.[1] ?? "";
   html = html.replaceAll("{{title}}", title);
+  if (html.includes("{{bench.")) {
+    html = html.replace(/\{\{bench\.([a-z_]+)\}\}/g, (m, key) => {
+      const v = bench()[key];
+      if (v === undefined) throw new Error(`${file}: unknown benchmark value ${m}`);
+      return key === "rows" ? v : esc(v);
+    });
+  }
   const page = /<meta name="lu-page" content="([a-z0-9-]+)">/.exec(html)?.[1];
   if (page) html = html.replace(`data-nav="${page}"`, `data-nav="${page}" aria-current="page"`);
   const kind = /<meta name="lu-csp" content="([a-z]+)">/.exec(html)?.[1] ?? "default";

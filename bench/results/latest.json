@@ -1,0 +1,408 @@
+{
+  "summary": {
+    "run_at": "2026-12-05T21:43:56.598Z",
+    "agent_model": "claude-opus-5-5",
+    "packages": [
+      "express@5.1.0",
+      "commander@14.0.0",
+      "axios@1.10.0"
+    ],
+    "tasks": 21,
+    "correct": 21,
+    "saved_pct": {
+      "min": 86.9,
+      "median": 95.7,
+      "max": 99,
+      "p25": 92.8,
+      "p75": 97.8
+    },
+    "overall_saved_pct": 96.5,
+    "tokens_without": 357444,
+    "tokens_with": 12574,
+    "less_usage_cost_usd": 0.1815,
+    "agent_cost_saved_usd": 1.3874,
+    "median_seconds": 3.5,
+    "margin_pct": 25
+  },
+  "rows": [
+    {
+      "id": "express-defaults",
+      "kind": "read",
+      "files": [
+        "express/lib/application.js"
+      ],
+      "lines": 632,
+      "question": "Which settings does the default configuration set, and to what values?",
+      "tokens_without": 7562,
+      "tokens_with": 577,
+      "saved_pct": 92.4,
+      "correct": true,
+      "seconds": 3.8,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0015287500000000002,
+      "agent_cost_saved_usd": 0.02794,
+      "answer": "- `app.settings['x-powered-by']` — express/lib/application.js:94 — enabled to `true` via `this.enable('x-powered-by')`.\n- `app.settings['etag']` — express/lib/application.js:95 — set to `'weak'`.\n- `app.settings['env']` — express/lib/application.js:96 — set to `process.env.NODE_ENV || 'development'` (line 91).\n- `app.settings['query parser']` — express/lib/application.js:97 — set to `'simple'`.\n- `app.settings['subdomain offset']` — express/lib/application.js:98 — set to `2`.\n- `app.settings['trust proxy']` — express/lib/application.js:99 — set to `false`.\n- `app.settings['view']` — express/lib/application.js:134 — set to `View`.\n- `app.settings['views']` — express/lib/application.js:135 — set to `resolve('views')`.\n- `app.settings['jsonp callback name']` — express/lib/application.js:136 — set to `'callback'`.\n- `app.settings['view cache']` — express/lib/application.js:139 — enabled to `true` only when env is `'production'` (line 138).\n- `app.settings['etag fn']`, `app.settings['query parser fn']`, `app.settings['trust proxy fn']` — express/lib/application.js:365, 368, 371 — derived values set by `app.set()` as side effects of the `etag`, `query parser`, and `trust proxy` settings, holding compiled functions."
+    },
+    {
+      "id": "express-listen",
+      "kind": "read",
+      "files": [
+        "express/lib/application.js"
+      ],
+      "lines": 632,
+      "question": "What does app.listen() do, and what does it return?",
+      "tokens_without": 7562,
+      "tokens_with": 335,
+      "saved_pct": 95.6,
+      "correct": true,
+      "seconds": 1.5,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0011849999999999999,
+      "agent_cost_saved_usd": 0.028908,
+      "answer": "- `app.listen` — express/lib/application.js:598-606 — creates a node HTTP server with `http.createServer(this)`, so the app itself is the request callback.\n- `app.listen` — express/lib/application.js:600-604 — if the last argument is a function, it wraps it with `once(...)`, replaces it in the argument list, and registers it as a one-time `'error'` listener on the server.\n- `app.listen` — express/lib/application.js:605 — calls `server.listen.apply(server, args)` with the remaining arguments, so the server starts listening.\n- `app.listen` — express/lib/application.js:598-606 — returns the value of `server.listen(...)`, which is the `http.Server` (inferred from Node's `server.listen` behavior; the file itself does not state the return type)."
+    },
+    {
+      "id": "express-mount",
+      "kind": "read",
+      "files": [
+        "express/lib/application.js"
+      ],
+      "lines": 632,
+      "question": "When another Express app is passed to app.use(), what happens? Which properties are set and which event is emitted?",
+      "tokens_without": 7562,
+      "tokens_with": 694,
+      "saved_pct": 90.8,
+      "correct": true,
+      "seconds": 2.6,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0014000000000000002,
+      "agent_cost_saved_usd": 0.027472,
+      "answer": "- `app.use(path, fn)` — express/lib/application.js:190-244 — when `fn` has `handle` and `set` (an Express app), the branch at lines 221-241 runs instead of `router.use(path, fn)`.\n- `fn.mountpath` — express/lib/application.js:226 — set to the mount `path` (defaults to `'/'`, line 192).\n- `fn.parent` — express/lib/application.js:227 — set to `this`, the parent app.\n- `router.use(path, mounted_app)` — express/lib/application.js:230-237 — registers a wrapper that calls `fn.handle(req, res, ...)` with a callback that restores `req` and `res` prototypes to `orig.request` and `orig.response` (where `orig = req.app`), then calls `next(err)`.\n- `fn.emit('mount', this)` — express/lib/application.js:240 — emits the `'mount'` event on the sub-app with the parent as argument.\n- `'mount'` listener — express/lib/application.js:109-122 — registered in `defaultConfiguration`; when fired on the sub-app it:\n  - deletes the sub-app's `trust proxy` and `trust proxy fn` settings if the default-inherit flag is still set and the parent has a `trust proxy fn` function (lines 111-115);\n  - sets the prototype of the sub-app's `request` to `parent.request` (line 118);\n  - sets the prototype of its `response` to `parent.response` (line 119);\n  - sets the prototype of its `engines` to `parent.engines` (line 120);\n  - sets the prototype of its `settings` to `parent.settings` (line 121).\n- `app.use` returns `this` (line 243), and the loop passes `this` as the `forEach` context (line 241), so `fn.parent` refers to the parent app."
+    },
+    {
+      "id": "express-send-etag",
+      "kind": "read",
+      "files": [
+        "express/lib/response.js"
+      ],
+      "lines": 1040,
+      "question": "In res.send, when is an ETag generated, and when is Content-Length calculated without one?",
+      "tokens_without": 13265,
+      "tokens_with": 575,
+      "saved_pct": 95.7,
+      "correct": true,
+      "seconds": 2.8,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.00204125,
+      "agent_cost_saved_usd": 0.05076,
+      "answer": "- `res.send` — express/lib/response.js:123-223 — ETag generation is gated by `generateETag`, set at line 167 as `!this.get('ETag') && typeof etagFn === 'function'`, where `etagFn` is `app.get('etag fn')`.\n- `res.send` — express/lib/response.js:171-186 — Content-Length is only populated when `chunk !== undefined`.\n- `res.send` — express/lib/response.js:172-173 — if the chunk is a Buffer, `len` is `chunk.length`.\n- `res.send` — express/lib/response.js:175-177 — if `!generateETag && chunk.length < 1000`, `len` is `Buffer.byteLength(chunk, encoding)` and the chunk stays a string (no conversion to Buffer).\n- `res.send` — express/lib/response.js:178-183 — otherwise (ETag wanted, or chunk length ≥ 1000), the chunk is converted with `Buffer.from(chunk, encoding)`, `encoding` is set to `undefined`, and `len` is the Buffer length.\n- `res.send` — express/lib/response.js:190-194 — the ETag is computed only when `generateETag && len !== undefined`, via `etagFn(chunk, encoding)`, and set only if the function returns a truthy value.\n- Not in the provided files: the default `etag fn` implementation and where it is registered, since this file only reads it through `app.get('etag fn')`."
+    },
+    {
+      "id": "express-redirect",
+      "kind": "read",
+      "files": [
+        "express/lib/response.js"
+      ],
+      "lines": 1040,
+      "question": "What status code does res.redirect use by default, and what body does it send for HTML and plain-text clients?",
+      "tokens_without": 13265,
+      "tokens_with": 481,
+      "saved_pct": 96.4,
+      "correct": true,
+      "seconds": 2.1,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.00198125,
+      "agent_cost_saved_usd": 0.051136,
+      "answer": "- `res.redirect` — express/lib/response.js:817-856 — defaults `status` to 302 (`var status = 302;` at line 820), and uses a different status only when called with two arguments (status, url).\n- `res.redirect` — express/lib/response.js:832-845 — calls `this.format` with `text`, `html`, and `default` callbacks; `format` selects by the request's Accept header.\n- `res.redirect` text branch — express/lib/response.js:833-835 — body is `statuses.message[status] + '. Redirecting to ' + address` (for 302, \"Found. Redirecting to <location>\").\n- `res.redirect` html branch — express/lib/response.js:837-840 — body is `'<p>' + statuses.message[status] + '. Redirecting to ' + u + '</p>'`, where `u` is `escapeHtml(address)`.\n- `res.redirect` default branch — express/lib/response.js:842-844 — body is an empty string for clients that accept neither text nor HTML.\n- `res.redirect` — express/lib/response.js:849-855 — sets Content-Length to the body's byte length and ends the response with the body, or with no body for HEAD requests."
+    },
+    {
+      "id": "express-clearcookie",
+      "kind": "read",
+      "files": [
+        "express/lib/response.js"
+      ],
+      "lines": 1040,
+      "question": "How does res.clearCookie make the browser delete a cookie, and what does it do with a maxAge option?",
+      "tokens_without": 13265,
+      "tokens_with": 593,
+      "saved_pct": 95.5,
+      "correct": true,
+      "seconds": 2.6,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.00205,
+      "agent_cost_saved_usd": 0.050688,
+      "answer": "- `res.clearCookie(name, options)` — express/lib/response.js:714-721 — builds `opts` as `{ path: '/', ...options, expires: new Date(1) }`, so the cookie's expiry is forced to the Unix epoch plus 1 ms (a past date), which makes the browser discard it.\n- `res.clearCookie` — express/lib/response.js:714-721 — the `expires` key is set after the spread, so any `expires` the caller passes is overwritten.\n- `res.clearCookie` — express/lib/response.js:714-721 — `path` defaults to `'/'` but a caller-supplied `path` in `options` overrides it.\n- `res.clearCookie` — express/lib/response.js:718 — `delete opts.maxAge` removes any `maxAge` option, so it is never passed on; the code comment says \"ensure maxAge is not passed\".\n- `res.clearCookie` — express/lib/response.js:720 — calls `this.cookie(name, '', opts)` with an empty-string value.\n- `res.cookie` — express/lib/response.js:747-780 — receives the cleared options; since `maxAge` was deleted, the `maxAge` branch at lines 764-771 is skipped and the `expires` date is serialized via `cookie.serialize` and appended to `Set-Cookie` at line 777.\n- Not in the provided files: how `cookie.serialize` renders the `Date(1)` expiry as a header string, and how browsers process it (general knowledge, not shown here)."
+    },
+    {
+      "id": "express-both",
+      "kind": "read",
+      "files": [
+        "express/lib/application.js",
+        "express/lib/response.js"
+      ],
+      "lines": 1672,
+      "question": "List every method these two files add to the app and to the response objects, as two lists.",
+      "tokens_without": 20827,
+      "tokens_with": 1002,
+      "saved_pct": 95.2,
+      "correct": true,
+      "seconds": 6,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.00368375,
+      "agent_cost_saved_usd": 0.0793,
+      "answer": "**app (express/lib/application.js)**\n- `app.init` — express/lib/application.js:59-83\n- `app.defaultConfiguration` — express/lib/application.js:90-141\n- `app.handle` — express/lib/application.js:152-178\n- `app.use` — express/lib/application.js:190-244\n- `app.route` — express/lib/application.js:256-258\n- `app.engine` — express/lib/application.js:294-308\n- `app.param` — express/lib/application.js:322-334\n- `app.set` — express/lib/application.js:351-383\n- `app.path` — express/lib/application.js:399-403\n- `app.enabled` — express/lib/application.js:420-422\n- `app.disabled` — express/lib/application.js:439-441\n- `app.enable` — express/lib/application.js:451-453\n- `app.disable` — express/lib/application.js:463-465\n- `app[method]` (one per HTTP verb, generated in a loop over `methods` from ./utils, including `app.get`) — express/lib/application.js:471-482\n- `app.all` — express/lib/application.js:494-503\n- `app.render` — express/lib/application.js:522-575\n- `app.listen` — express/lib/application.js:598-606\n\n**response (express/lib/response.js)**\n- `res.status` — express/lib/response.js:62-74\n- `res.links` — express/lib/response.js:95-108\n- `res.send` — express/lib/response.js:123-223\n- `res.json` — express/lib/response.js:237-251\n- `res.jsonp` — express/lib/response.js:265-309\n- `res.sendStatus` — express/lib/response.js:326-333\n- `res.sendFile` — express/lib/response.js:376-418\n- `res.download` — express/lib/response.js:438-487\n- `res.contentType` (alias of `res.type`) — express/lib/response.js:508-515\n- `res.type` — express/lib/response.js:509-515\n- `res.format` — express/lib/response.js:574-599\n- `res.attachment` — express/lib/response.js:609-617\n- `res.append` — express/lib/response.js:634-646\n- `res.set` (alias `res.header`) — express/lib/response.js:669-691\n- `res.header` (alias of `res.set`) — express/lib/response.js:669-691\n- `res.get` — express/lib/response.js:701-703\n- `res.clearCookie` — express/lib/response.js:714-721\n- `res.cookie` — express/lib/response.js:747-780\n- `res.location` — express/lib/response.js:799-801\n- `res.redirect` — express/lib/response.js:817-856\n- `res.vary` — express/lib/response.js:867-871\n- `res.render` — express/lib/response.js:886-910"
+    },
+    {
+      "id": "commander-env",
+      "kind": "read",
+      "files": [
+        "commander/lib/command.js"
+      ],
+      "lines": 2779,
+      "question": "How are option values read from environment variables, and when does an environment variable NOT override a value?",
+      "tokens_without": 42718,
+      "tokens_with": 716,
+      "saved_pct": 98.3,
+      "correct": true,
+      "seconds": 3.5,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0058112500000000004,
+      "agent_cost_saved_usd": 0.168008,
+      "answer": "- `Command._parseOptionsEnv()` — commander/lib/command.js:1967-1990 — the entry point; for each option with an `envVar` that is present in `process.env`, it emits `optionEnv:<name>` with the env string (if the option takes a value) or with no value (boolean option).\n- `_parseOptionsEnv` is called from `_parseCommand` after `parseOptions(unknown)` — commander/lib/command.js:1553 — so CLI values are parsed before env values, so parseArg is not called for both.\n- Env value handling: the `optionEnv:` listener is registered in `addOption` — commander/lib/command.js:726-731 — and calls `handleOptionValue(val, invalidValueMessage, 'env')`, which stores the value with source `'env'`.\n- Env is skipped when `getOptionValue(attributeName)` is not `undefined` and the current source is not one of `default`, `config`, `env` — commander/lib/command.js:1972-1977. In other words, a value from the CLI or from client code (any other source) is not overwritten by the environment variable.\n- Env overrides a previous env value or a default value (sources `default`, `config`, `env`) — commander/lib/command.js:1974-1975.\n- Boolean vs value options: `option.required || option.optional` gets the env string; otherwise only the presence of the variable matters, not its value — commander/lib/command.js:1978-1986.\n- Invalid-value error text for env values mentions the variable name — commander/lib/command.js:728 (`from env '${option.envVar}'`).\n- Conflict messages report an env source as `environment variable '<envVar>'` — commander/lib/command.js:2098-2099.\n- `option.envVar` itself is set by the Option class, which is not in the provided files. Not in the provided files: how `envVar` is assigned (e.g. the `.env()` method or Option constructor in option.js)."
+    },
+    {
+      "id": "commander-exit",
+      "kind": "read",
+      "files": [
+        "commander/lib/command.js"
+      ],
+      "lines": 2779,
+      "question": "How does exitOverride change what happens when the program would exit?",
+      "tokens_without": 42718,
+      "tokens_with": 944,
+      "saved_pct": 97.8,
+      "correct": true,
+      "seconds": 3.7,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0059575,
+      "agent_cost_saved_usd": 0.167096,
+      "answer": "- `Command.exitOverride(fn)` — commander/lib/command.js:509-522 — with no argument, sets `_exitCallback` to a function that rethrows the error unless `err.code` is `'commander.executeSubCommandAsync'`, in which case it does nothing.\n- `Command.exitOverride(fn)` — commander/lib/command.js:509-512 — with a function argument, stores that function as `_exitCallback`.\n- `Command._exit(exitCode, code, message)` — commander/lib/command.js:534-540 — if `_exitCallback` is set, calls it with a `new CommanderError(exitCode, code, message)`; `process.exit(exitCode)` is only reached if the callback returns (the code comment says this line is not expected to be reached).\n- `Command._exit` — commander/lib/command.js:534-540 — without `exitOverride`, `_exitCallback` is null, so `process.exit(exitCode)` is called directly.\n- `Command.help(contextOptions)` — commander/lib/command.js:2622-2635 — calls `_exit` with code `'commander.help'`, so help-triggered exits also go through the override.\n- `Command._outputHelpIfRequested(args)` — commander/lib/command.js:2687-2695 — calls `_exit(0, 'commander.helpDisplayed', ...)`, so help-flag exits also go through the override.\n- `Command.version(str, flags, description)` — commander/lib/command.js:2196-2210 — the version handler calls `_exit(0, 'commander.version', str)`, so version exits also go through the override.\n- `Command.error(message, errorOptions)` — commander/lib/command.js:1941-1959 — prints the message and help (if configured) to stderr, then calls `_exit` with `exitCode` (default 1) and `code` (default `'commander.error'`).\n- `Command._executeSubCommand` — commander/lib/command.js:1305-1342 — captures `this._exitCallback` at spawn time; on subprocess `close`, calls the callback with `CommanderError(code, 'commander.executeSubCommandAsync', '(close)')` instead of `process.exit(code)`; on `error`, calls it with a wrapped error carrying `nestedError` instead of `process.exit(1)`.\n- Not in the provided files: the definition of `CommanderError` (its fields beyond construction arguments) and the `exitOverride` behavior of subcommands created via `.command()`, beyond what `copyInheritedSettings` copies at commander/lib/command.js:104 (`_exitCallback` is copied from the source command)."
+    },
+    {
+      "id": "commander-unknown",
+      "kind": "read",
+      "files": [
+        "commander/lib/command.js"
+      ],
+      "lines": 2779,
+      "question": "When a user types an unknown option, how does Commander suggest a similar one?",
+      "tokens_without": 42718,
+      "tokens_with": 578,
+      "saved_pct": 98.6,
+      "correct": true,
+      "seconds": 3.1,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0057262500000000004,
+      "agent_cost_saved_usd": 0.16856,
+      "answer": "- `Command.unknownOption(flag)` — commander/lib/command.js:2115-2138 — returns early if `_allowUnknownOption` is set; otherwise, when `flag` starts with `--` and `_showSuggestionAfterError` is true, it collects long flags from visible options.\n- `Command.unknownOption(flag)` — commander/lib/command.js:2124-2132 — loops from the current command up through `parent` (stopping after a command with `_enablePositionalOptions`), calling `command.createHelp().visibleOptions(command)`, keeping options that have a `long` flag, and concatenating their `long` values into `candidateFlags`.\n- `Command.unknownOption(flag)` — commander/lib/command.js:2133 — sets `suggestion = suggestSimilar(flag, candidateFlags)`.\n- `Command.unknownOption(flag)` — commander/lib/command.js:2136-2137 — builds `error: unknown option '<flag>'` plus the suggestion text and calls `this.error(message, { code: 'commander.unknownOption' })`.\n- Single-dash flags (e.g. `-x`) get no suggestion: the suggestion block runs only when `flag.startsWith('--')` (commander/lib/command.js:2119).\n- `suggestSimilar` — commander/lib/suggestSimilar.js — imported at commander/lib/command.js:11; its implementation is not in the provided files, so how it ranks or filters matches is not shown."
+    },
+    {
+      "id": "commander-methods",
+      "kind": "read",
+      "files": [
+        "commander/lib/command.js"
+      ],
+      "lines": 2779,
+      "question": "List the public methods for configuring how options are parsed and stored (not the private ones starting with an underscore), with their line numbers.",
+      "tokens_without": 42718,
+      "tokens_with": 441,
+      "saved_pct": 99,
+      "correct": true,
+      "seconds": 4.1,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.00592375,
+      "agent_cost_saved_usd": 0.169108,
+      "answer": "- `Command.combineFlagAndOptionalValue(combine)` — commander/lib/command.js:827-830 — sets whether `-f80` is treated like `--flag=80` for short flags with optional values (default true).\n- `Command.allowUnknownOption(allowUnknown)` — commander/lib/command.js:838-841 — when true, unknown options do not raise an error.\n- `Command.enablePositionalOptions(positional)` — commander/lib/command.js:862-865 — when true, global options must appear before subcommands.\n- `Command.passThroughOptions(passThrough)` — commander/lib/command.js:876-880 — when true, options after the first command-argument are passed through rather than parsed; it throws via `_checkForBrokenPassThrough` if the parent lacks positional options.\n- `Command.storeOptionsAsProperties(storeAsProperties)` — commander/lib/command.js:906-917 — stores option values as properties on the command object instead of in `_optionValues`; throws if options were already added or values already set."
+    },
+    {
+      "id": "commander-help-extra",
+      "kind": "read",
+      "files": [
+        "commander/lib/help.js"
+      ],
+      "lines": 748,
+      "question": "What extra details does the help text add after an option's description?",
+      "tokens_without": 10705,
+      "tokens_with": 399,
+      "saved_pct": 96.3,
+      "correct": true,
+      "seconds": 3,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0017637500000000001,
+      "agent_cost_saved_usd": 0.041224,
+      "answer": "- `Help.optionDescription(option)` — commander/lib/help.js:325-363 — builds the extra text. Written as `(...)` after the description with a space between them. If there is no description, only the parenthetical is returned. If there are no extras, the bare description is returned.\n- Choices: `choices: ` plus each `argChoices` value as JSON, joined by `, ` — commander/lib/help.js:328-333.\n- Default: `default: ` plus `defaultValueDescription` or the JSON-stringified `defaultValue`. Shown only when `option.required`, `option.optional`, or the option is boolean with a boolean default — commander/lib/help.js:334-346.\n- Preset: `preset: ` plus the JSON-stringified `presetArg`. Shown only when `presetArg` is defined and `option.optional` is true — commander/lib/help.js:348-350.\n- Environment variable: `env: ` plus `envVar` — commander/lib/help.js:351-353."
+    },
+    {
+      "id": "commander-help-sort",
+      "kind": "read",
+      "files": [
+        "commander/lib/help.js"
+      ],
+      "lines": 748,
+      "question": "How are options sorted in the help when sorting is turned on?",
+      "tokens_without": 10705,
+      "tokens_with": 448,
+      "saved_pct": 95.8,
+      "correct": true,
+      "seconds": 2,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0016462500000000001,
+      "agent_cost_saved_usd": 0.041028,
+      "answer": "- `Help.visibleOptions(cmd)` — commander/lib/help.js:79-103 — when `this.sortOptions` is true, sorts the visible options with `visibleOptions.sort(this.compareOptions)` (line 99-101), after the built-in help option has been appended.\n- `Help.compareOptions(a, b)` — commander/lib/help.js:62-70 — sort key is the short flag without its leading `-` if present, otherwise the long flag without its leading `--`; keys are compared with `localeCompare`. Negated options get no special handling.\n- `Help.visibleGlobalOptions(cmd)` — commander/lib/help.js:126-128 — when `this.sortOptions` is true, global options are sorted with `this.compareOptions` as well.\n- `Help.sortOptions` — commander/lib/help.js:17 — defaults to `false`, so no sorting occurs unless enabled.\n- Not in the provided files: the code that sets `sortOptions` to true (for example via `configureHelp()`), and any use of `helpGroupHeading` ordering beyond what `groupItems` does."
+    },
+    {
+      "id": "axios-decompress",
+      "kind": "read",
+      "files": [
+        "axios/lib/adapters/http.js"
+      ],
+      "lines": 696,
+      "question": "Which response content encodings does the Node HTTP adapter decompress, and how can that be switched off?",
+      "tokens_without": 10789,
+      "tokens_with": 465,
+      "saved_pct": 95.7,
+      "correct": true,
+      "seconds": 1.8,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0016587500000000003,
+      "agent_cost_saved_usd": 0.041296,
+      "answer": "- `httpAdapter` (dispatchHttpRequest) — axios/lib/adapters/http.js:494-528 — decompresses when `config.decompress !== false` and a `content-encoding` header is present.\n- Decompressed encodings (switch on lowercased `content-encoding`):\n  - `gzip`, `x-gzip`, `compress`, `x-compress` — zlib unzip (line 503-512).\n  - `deflate` — ZlibHeaderTransformStream plus zlib unzip (line 513-521).\n  - `br` — Brotli decompress, only when `isBrotliSupported` is true (line 522-526).\n- Other encodings are not decompressed and the header is left in place.\n- Switching off: set `config.decompress` to `false` (line 494), which skips all decompression.\n- `Accept-Encoding` request header is set to `'gzip, compress, deflate'` plus `', br'` if Brotli is supported (line 407-410). This is independent of the `decompress` setting.\n- `HEAD` requests and 204 responses have `content-encoding` deleted without decompression (line 497-499)."
+    },
+    {
+      "id": "axios-limits",
+      "kind": "read",
+      "files": [
+        "axios/lib/adapters/http.js"
+      ],
+      "lines": 696,
+      "question": "How are maxContentLength, maxBodyLength and maxRedirects enforced?",
+      "tokens_without": 10789,
+      "tokens_with": 777,
+      "saved_pct": 92.8,
+      "correct": true,
+      "seconds": 5.8,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0022325,
+      "agent_cost_saved_usd": 0.040048,
+      "answer": "- `config.maxContentLength` — axios/lib/adapters/http.js:556-563 — checked in the `'data'` handler of the buffered response path. Once `totalResponseBytes` exceeds the limit, it sets `rejected = true`, destroys `responseStream`, and rejects with an `AxiosError` (`ERR_BAD_RESPONSE`) saying `maxContentLength size of N exceeded`.\n- `config.maxContentLength` — axios/lib/adapters/http.js:545-547 — not enforced when `responseType === 'stream'`; the stream is returned without the byte check.\n- `config.maxBodyLength` (request check) — axios/lib/adapters/http.js:339-345 — for string, Buffer, and ArrayBuffer bodies, `data.length` is compared against the limit before sending, and an `AxiosError` (`ERR_BAD_REQUEST`) is rejected with `Request body larger than maxBodyLength limit`. Stream and FormData bodies skip this check.\n- `config.maxBodyLength` (transport) — axios/lib/adapters/http.js:452-457 — copied to `options.maxBodyLength` when it is greater than -1; otherwise set to `Infinity`. The comment at line 455 says follow-redirects does not skip the comparison. Enforcement for stream bodies therefore appears to rely on the transport (inferred).\n- `config.maxRedirects` — axios/lib/adapters/http.js:440-445 — when it equals `0`, the plain `http`/`https` module is used, so redirects are not followed. Otherwise, when it is truthy, it is copied to `options.maxRedirects` and the `follow-redirects` transport is used (line 449).\n- `config.transport` — axios/lib/adapters/http.js:438-439 — when set, it replaces the transport choice, so the `maxRedirects` branch is bypassed.\n- Not in the provided files: the actual redirect-count limit and its error. It is implemented inside `follow-redirects`, which this file imports but does not contain."
+    },
+    {
+      "id": "axios-proxy",
+      "kind": "read",
+      "files": [
+        "axios/lib/adapters/http.js"
+      ],
+      "lines": 696,
+      "question": "How is the proxy chosen for a request, and how are proxy credentials sent?",
+      "tokens_without": 10789,
+      "tokens_with": 789,
+      "saved_pct": 92.7,
+      "correct": true,
+      "seconds": 6.2,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.00231625,
+      "agent_cost_saved_usd": 0.04,
+      "answer": "- `httpAdapter` — axios/lib/adapters/http.js:427-433 — skips proxy setup entirely when `config.socketPath` is set; otherwise calls `setProxy(options, config.proxy, <full target URL>)`.\n- `setProxy(options, configProxy, location)` — axios/lib/adapters/http.js:83-90 — uses `configProxy` if it is truthy. If it is `undefined` (not `false`), it falls back to `proxyFromEnv.getProxyForUrl(location)` and parses the result with `new URL`. If it is `false`, no proxy is used.\n- `setProxy` — axios/lib/adapters/http.js:93-95 — if the proxy has `username`, builds `proxy.auth` as `username:password`.\n- `setProxy` — axios/lib/adapters/http.js:97-106 — if `proxy.auth` exists, accepts an object form `{username, password}` (lines 99-101), then base64-encodes it and sets the `Proxy-Authorization: Basic <base64>` header on `options.headers` (lines 102-105).\n- `setProxy` — axios/lib/adapters/http.js:108-117 — sets `Host` to the target host, points `hostname`/`host`/`port` at the proxy, sets `options.path` to the full target URL, and sets `protocol` from the proxy.\n- `setProxy` — axios/lib/adapters/http.js:120-124 — stores a `beforeRedirects.proxy` hook that re-runs `setProxy` on each redirect with the original `configProxy` and `redirectOptions.href`.\n- `dispatchBeforeRedirect` — axios/lib/adapters/http.js:65-72 — invokes `options.beforeRedirects.proxy` (line 66-68) and `options.beforeRedirects.config` when present.\n- `__setProxy` — axios/lib/adapters/http.js:695 — exports `setProxy` as a named export.\n- Not in the provided files: the source of `proxyFromEnv.getProxyForUrl`, so which environment variables it reads is unknown."
+    },
+    {
+      "id": "axios-merge",
+      "kind": "read",
+      "files": [
+        "axios/lib/utils.js"
+      ],
+      "lines": 745,
+      "question": "How does utils.merge combine objects? What happens to nested plain objects and to arrays, and what does the caseless option do?",
+      "tokens_without": 10145,
+      "tokens_with": 891,
+      "saved_pct": 91.2,
+      "correct": true,
+      "seconds": 3.5,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0018425,
+      "agent_cost_saved_usd": 0.037016,
+      "answer": "- `merge(/* obj1, obj2, ... */)` — axios/lib/utils.js:313-333 — variadic; creates a fresh `result = {}` and copies each non-falsy argument into it via `forEach(arguments[i], assignValue)`, so later arguments overwrite earlier keys.\n- `assignValue(val, key)` — axios/lib/utils.js:316-327 — the per-property logic, with these branches in order:\n  - If both `result[targetKey]` and `val` are plain objects, recurses: `result[targetKey] = merge(result[targetKey], val)` (nested plain objects are deep-merged).\n  - Else if only `val` is a plain object, stores a deep copy: `result[targetKey] = merge({}, val)`.\n  - Else if `val` is an array, stores a shallow copy: `result[targetKey] = val.slice()`.\n  - Otherwise assigns `val` directly (primitives, functions, class instances, and other non-plain objects are copied by reference).\n- Arrays: `val.slice()` replaces any previous value rather than concatenating; the array is not merged element-wise, and its elements are not cloned (shallow copy only).\n- `isPlainObject` determines \"plain\": axios/lib/utils.js:130-137 — requires `kindOf(val) === 'object'`, a null or `Object.prototype` (or one-level-up root) prototype, and no `Symbol.toStringTag` or `Symbol.iterator` property.\n- `caseless` option — axios/lib/utils.js:314 — read from `this`: `const {caseless} = isContextDefined(this) && this || {};`. It is enabled only when merge is invoked with a context object that has a truthy `caseless` property (the invocation site that sets `this` is not in the provided files).\n- When `caseless` is set, axios/lib/utils.js:317 — `const targetKey = caseless && findKey(result, key) || key;` — the key is matched case-insensitively against existing keys in `result` (via `findKey`, axios/lib/utils.js:273-285), so a later `Content-Type` overwrites an earlier `content-type` under the existing spelling. Otherwise keys are matched exactly.\n- Note: the recursive calls to `merge(...)` at lines 319 and 321 do not pass `this`, so the caseless behavior applies only at the top level of the call (inferred from the code)."
+    },
+    {
+      "id": "axios-type-checks",
+      "kind": "read",
+      "files": [
+        "axios/lib/utils.js"
+      ],
+      "lines": 745,
+      "question": "List the type-checking helpers this file defines (isString, isFormData and so on).",
+      "tokens_without": 10145,
+      "tokens_with": 1332,
+      "saved_pct": 86.9,
+      "correct": true,
+      "seconds": 6.2,
+      "model": "claude-haiku-5-5",
+      "less_usage_cost_usd": 0.0024275000000000004,
+      "agent_cost_saved_usd": 0.035252,
+      "answer": "- `isArray` — axios/lib/utils.js:30 — alias of `Array.isArray`, destructured from `Array`.\n- `isUndefined` — axios/lib/utils.js:39 — `typeof` check for `'undefined'`.\n- `isBuffer` — axios/lib/utils.js:48-51 — true if the value's constructor has an `isBuffer` function that returns true for it.\n- `isArrayBuffer` — axios/lib/utils.js:60 — `kindOfTest('ArrayBuffer')`.\n- `isArrayBufferView` — axios/lib/utils.js:70-78 — uses `ArrayBuffer.isView` when available, otherwise checks `val.buffer`.\n- `isString` — axios/lib/utils.js:87 — `typeOfTest('string')`.\n- `isFunction` — axios/lib/utils.js:95 — `typeOfTest('function')`.\n- `isNumber` — axios/lib/utils.js:104 — `typeOfTest('number')`.\n- `isObject` — axios/lib/utils.js:113 — non-null and `typeof` `'object'`.\n- `isBoolean` — axios/lib/utils.js:121 — strictly `true` or `false`.\n- `isPlainObject` — axios/lib/utils.js:130-137 — `kindOf` is `'object'` and prototype is null, `Object.prototype`, or one level up; also rejects objects with `toStringTag` or `iterator`.\n- `isDate` — axios/lib/utils.js:146 — `kindOfTest('Date')`.\n- `isFile` — axios/lib/utils.js:155 — `kindOfTest('File')`.\n- `isBlob` — axios/lib/utils.js:164 — `kindOfTest('Blob')`.\n- `isFileList` — axios/lib/utils.js:173 — `kindOfTest('FileList')`.\n- `isStream` — axios/lib/utils.js:182 — object with a `pipe` function.\n- `isFormData` — axios/lib/utils.js:191-202 — `instanceof FormData`, or has an `append` function and kind `'formdata'` or a `[object FormData]` string.\n- `isURLSearchParams` — axios/lib/utils.js:211 — `kindOfTest('URLSearchParams')`.\n- `isReadableStream`, `isRequest`, `isResponse`, `isHeaders` — axios/lib/utils.js:213 — each from `kindOfTest` on `'ReadableStream'`, `'Request'`, `'Response'`, `'Headers'`.\n- `isTypedArray` — axios/lib/utils.js:471-476 — `instanceof` the `Uint8Array` prototype's constructor (the shared TypedArray base).\n- `isHTMLForm` — axios/lib/utils.js:519 — `kindOfTest('HTMLFormElement')`.\n- `isRegExp` — axios/lib/utils.js:539 — `kindOfTest('RegExp')`.\n- `isSpecCompliantForm` — axios/lib/utils.js:613-615 — has `append`, `Symbol.toStringTag` equal to `'FormData'`, and an iterator.\n- `isAsyncFn` — axios/lib/utils.js:648 — `kindOfTest('AsyncFunction')`.\n- `isThenable` — axios/lib/utils.js:650-651 — object or function with both `then` and `catch` functions.\n- `isIterable` — axios/lib/utils.js:684 — non-null with a function at `Symbol.iterator`.\n- `isContextDefined` — axios/lib/utils.js:293 — true if the context is defined and is not the global object."
+    },
+    {
+      "id": "express-router-test",
+      "kind": "write",
+      "files": [
+        "express/lib/application.js"
+      ],
+      "lines": 48,
+      "question": "Write a Node test file (node:test and node:assert) that checks app.enable, app.disable, app.enabled and app.disabled on a new express() app, one test each. Require express from '../'.",
+      "tokens_without": 8020,
+      "tokens_with": 174,
+      "saved_pct": 97.8,
+      "correct": true,
+      "seconds": 5.7,
+      "model": "claude-sonnet-5-5",
+      "less_usage_cost_usd": 0.037904999999999994,
+      "agent_cost_saved_usd": 0.037208,
+      "answer": "'use strict';\n\nvar test = require('node:test');\nvar assert = require('node:assert');\nvar express = require('../');\n\ntest('app.enable(setting) should set the setting to true and return the app', function () {\n  var app = express();\n\n  var ret = app.enable('foo');\n\n  assert.strictEqual(ret, app);\n  assert.strictEqual(app.get('foo'), true);\n});\n\ntest('app.disable(setting) should set the setting to false and return the app', function () {\n  var app = express();\n\n  var ret = app.disable('foo');\n\n  assert.strictEqual(ret, app);\n  assert.strictEqual(app.get('foo'), false);\n});\n\ntest('app.enabled(setting) should return true only when the setting is truthy', function () {\n  var app = express();\n\n  assert.strictEqual(app.enabled('foo'), false);\n\n  app.enable('foo');\n  assert.strictEqual(app.enabled('foo'), true);\n\n  app.disable('foo');\n  assert.strictEqual(app.enabled('foo'), false);\n});\n\ntest('app.disabled(setting) should return true only when the setting is falsy', function () {\n  var app = express();\n\n  assert.strictEqual(app.disabled('foo'), true);\n\n  app.enable('foo');\n  assert.strictEqual(app.disabled('foo'), false);\n\n  app.disable('foo');\n  assert.strictEqual(app.disabled('foo'), true);\n});\n"
+    },
+    {
+      "id": "commander-example",
+      "kind": "write",
+      "files": [
+        "commander/lib/help.js"
+      ],
+      "lines": 20,
+      "question": "Write a small example program using commander that sets up three options and turns on sorted options in help via configureHelp({ sortOptions: true }). Require commander with require('commander').",
+      "tokens_without": 10897,
+      "tokens_with": 167,
+      "saved_pct": 98.5,
+      "correct": true,
+      "seconds": 6.2,
+      "model": "claude-sonnet-5-5",
+      "less_usage_cost_usd": 0.04800499999999999,
+      "agent_cost_saved_usd": 0.0446,
+      "answer": "#!/usr/bin/env node\n\n// This is used as an example in the README for:\n//    Custom help: sort options in help\n\n// const { Command } = require('commander'); // (normal include)\nconst { Command } = require('commander'); // include commander in git clone of commander repo\nconst program = new Command();\n\nprogram\n  .configureHelp({ sortOptions: true })\n  .option('-b, --bar', 'bar option')\n  .option('-f, --foo', 'foo option')\n  .option('-a, --alpha', 'alpha option');\n\nprogram.parse();\n\n// Try the following:\n//    node sorted-help.js --help\n"
+    },
+    {
+      "id": "axios-helper",
+      "kind": "write",
+      "files": [
+        "axios/lib/utils.js"
+      ],
+      "lines": 15,
+      "question": "Write a helper module in the same style as this file that exports a default function isNonEmptyString(value): true for strings with at least one non-whitespace character. Import utils from '../utils.js' and use utils.isString.",
+      "tokens_without": 10280,
+      "tokens_with": 196,
+      "saved_pct": 98.1,
+      "correct": true,
+      "seconds": 3.6,
+      "model": "claude-sonnet-5-5",
+      "less_usage_cost_usd": 0.04436999999999999,
+      "agent_cost_saved_usd": 0.040752,
+      "answer": "'use strict';\n\nimport utils from '../utils.js';\n\n/**\n * Determine if a value is a string containing at least one non-whitespace character\n *\n * @param {*} value The value to test\n *\n * @returns {boolean} True if value is a non-empty string, otherwise false\n */\nexport default function isNonEmptyString(value) {\n  return utils.isString(value) && utils.trim(value).length > 0;\n}\n"
+    }
+  ]
+}

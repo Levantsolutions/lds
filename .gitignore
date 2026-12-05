@@ -16,3 +16,4 @@ coverage/
 # Benchmark working copies (public OSS clones) and raw outputs
 bench/repos/
 bench/out/
+bench/.cache/

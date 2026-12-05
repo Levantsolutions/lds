@@ -63,7 +63,7 @@ async function ensureKey(ctx: ToolContext): Promise<KeyOrResult> {
 function footer(reply: DelegateReply, what: string): string {
   const saved = Math.max(0, (reply.usage?.input_units ?? 0) - (reply.usage?.output_units ?? 0));
   const own = reply.usage?.provider_cost_cents;
-  const cost = own !== undefined ? `about ${dollars(own)}, billed by your own AI provider (Self-host)` : dollars(reply.usage?.cost_cents ?? 0);
+  const cost = own !== undefined ? `about ${dollars(own)}, billed by your own AI provider` : dollars(reply.usage?.cost_cents ?? 0);
   return `Less Usage ${what}. About ${commas(saved)} tokens stayed out of this chat (estimated). Cost: ${cost}.`;
 }
 

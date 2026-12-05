@@ -28,6 +28,7 @@ import {
   describePart,
   estimateFileTokens,
   extractFileContent,
+  fixAnswerPaths,
   planBulkReadParts,
   relevantPartAnswer,
   type BulkReadPart,
@@ -508,6 +509,8 @@ export function createDelegateHandler(deps: DelegateDeps) {
         retryCents,
       };
       outcome = body.mode === "bulk-read" ? await runBulkRead(body, parts!, ctx) : await runCodeWrite(body, ctx);
+      // A file path the model got wrong would send the agent looking for a file that doesn't exist.
+      if (body.mode === "bulk-read") outcome.answer = fixAnswerPaths(outcome.answer, body.files.map((f) => f.path));
       succeeded = true;
 
       Object.assign(log, {

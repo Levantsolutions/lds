@@ -365,3 +365,23 @@ export function extractFileContent(reply: string): string {
   if (fenced?.[1] !== undefined) body = fenced[1];
   return body.endsWith("\n") ? body : `${body}\n`;
 }
+
+/**
+ * Puts the real path back where the model wrote a file's path wrongly (for
+ * example `src/adapters/http.js` for `axios/lib/adapters/http.js`), so the agent
+ * never looks for a file that doesn't exist. A path that isn't one of the
+ * files given is replaced only when it clearly means exactly one of them: it is
+ * the end of that file's path, or failing that, has the same file name.
+ */
+export function fixAnswerPaths(answer: string, paths: string[]): string {
+  const given = new Set(paths);
+  const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+  return answer.replace(/(?<![\w./:@-])(?:[\w.@-]+\/)+[\w@-][\w.@-]*\.[A-Za-z0-9]+(?![\w/])/g, (found) => {
+    if (given.has(found)) return found;
+    const bySuffix = paths.filter((p) => p.endsWith(`/${found}`));
+    if (bySuffix.length === 1) return bySuffix[0]!;
+    if (bySuffix.length > 1) return found;
+    const byName = paths.filter((p) => base(p) === base(found));
+    return byName.length === 1 ? byName[0]! : found;
+  });
+}

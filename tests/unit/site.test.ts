@@ -59,7 +59,16 @@ describe("the built site", () => {
     for (const [name, html] of Object.entries(pages)) {
       expect(html, name).not.toContain("<!-- @include");
       expect(html, name).not.toContain("{{title}}");
+      expect(html, name).not.toContain("{{bench.");
     }
+  });
+
+  it("the home page shows the published benchmark's own figures", async () => {
+    const { summary } = JSON.parse(readFileSync("bench/results/latest.json", "utf8"));
+    const home = pages["index.html"]!;
+    expect(home).toContain(`<div class="stat-num">${Math.round(summary.saved_pct.median)}%</div>`);
+    expect(home).toContain(`${summary.correct} of ${summary.tasks}`);
+    expect((home.match(/<tr><td>/g) ?? []).length).toBe(summary.tasks);
   });
 
   it("shows the no-refunds notice word for word as the server and Stripe's form state it", () => {
