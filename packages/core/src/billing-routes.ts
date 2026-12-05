@@ -127,7 +127,7 @@ export function createBillingRoutes(deps: BillingDeps) {
         return apiError(400, "acknowledgement_required", "Please tick the box to confirm you've read the no-refunds notice.");
       }
       const ackAt = new Date().toISOString();
-      const returnPage = body.purpose === "topup" ? "wallet" : "billing";
+      const returnPage = body.purpose === "topup" ? "wallet" : body.purpose === "selfhost" ? "selfhost" : "billing";
       const returnUrl = `${siteUrl}/app/${returnPage}.html?checkout={CHECKOUT_SESSION_ID}`;
 
       let session: { id: string; clientSecret: string };
@@ -151,6 +151,11 @@ export function createBillingRoutes(deps: BillingDeps) {
         }
         const customerId = await ensureCustomer(s.userId);
         session = await gateway.createCheckoutSession({ purpose: "plan", customerId, userId: s.userId, ackAt, returnUrl });
+      } else if (body.purpose === "selfhost") {
+        const { rows } = await db.query<{ status: string }>("SELECT status FROM subscriptions WHERE user_id = $1 AND plan = 'self_host'", [s.userId]);
+        if (rows[0] && LIVE.has(rows[0].status)) return apiError(409, "plan_active", "Your Self-host plan is already active.");
+        const customerId = await ensureCustomer(s.userId);
+        session = await gateway.createCheckoutSession({ purpose: "selfhost", customerId, userId: s.userId, ackAt, returnUrl });
       } else {
         return apiError(400, "invalid_request", "Something was wrong with that request. Please reload the page and try again.");
       }

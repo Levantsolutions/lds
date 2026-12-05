@@ -526,6 +526,8 @@ export function createDelegateHandler(deps: DelegateDeps) {
             input_units: outcome.inputUnits,
             output_units: outcome.outputUnits,
             cost_cents: Number(charged(true).toFixed(4)),
+            // Without accounts (self-host) nobody is charged: this is what the provider bills for the calls.
+            ...(deps.accounts ? {} : { provider_cost_cents: Number(ledger.providerCents().toFixed(4)) }),
           },
           prompt_version: PROMPT_VERSION,
           request_id: meta.requestId,

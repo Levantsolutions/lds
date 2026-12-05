@@ -66,7 +66,7 @@ export type CheckoutRequest = {
   /** When the person ticked "I've read the no-refunds notice" (ISO time). */
   ackAt: string;
   returnUrl: string;
-} & ({ purpose: "card"; subscriptionId: string } | { purpose: "plan" } | { purpose: "topup"; amountCents: number });
+} & ({ purpose: "card"; subscriptionId: string } | { purpose: "plan" } | { purpose: "selfhost" } | { purpose: "topup"; amountCents: number });
 
 export interface BillingGateway {
   createCustomer(userId: string, email: string): Promise<string>;
@@ -171,12 +171,13 @@ export function createStripeGateway(cfg: StripeGatewayConfig): BillingGateway {
           allowed_payment_method_types: ["card"],
           setup_intent_data: { metadata: { ...metadata, subscription_id: r.subscriptionId } },
         };
-      } else if (r.purpose === "plan") {
+      } else if (r.purpose === "plan" || r.purpose === "selfhost") {
+        const plan = r.purpose === "plan" ? "hosted" : "self_host";
         params = {
           ...common,
           mode: "subscription",
-          line_items: [{ price: await priceId("hosted"), quantity: 1 }],
-          subscription_data: { metadata: { user_id: r.userId, plan: "hosted" } },
+          line_items: [{ price: await priceId(plan), quantity: 1 }],
+          subscription_data: { metadata: { user_id: r.userId, plan } },
         };
       } else {
         params = {

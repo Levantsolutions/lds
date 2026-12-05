@@ -7,7 +7,7 @@ import { ApiError, getJSON, postJSON, type Me } from "../lib/api";
 import { $, h, notice } from "../lib/dom";
 import { date, money } from "../lib/format";
 
-type Purpose = "card" | "plan" | "topup";
+type Purpose = "card" | "plan" | "selfhost" | "topup";
 
 interface StripeLike {
   createEmbeddedCheckoutPage(o: { clientSecret: string }): Promise<{ mount(el: HTMLElement): void; destroy(): void }>;
@@ -39,7 +39,7 @@ function kv(rows: Array<[string, string]>): Node[] {
 function readParams(): { purpose: Purpose; cents: number } | null {
   const q = new URLSearchParams(location.search);
   const purpose = q.get("purpose");
-  if (purpose === "card" || purpose === "plan") return { purpose, cents: 0 };
+  if (purpose === "card" || purpose === "plan" || purpose === "selfhost") return { purpose, cents: 0 };
   if (purpose === "topup") {
     const cents = Number(q.get("amount"));
     return Number.isInteger(cents) && cents >= 500 && cents <= 50_000 ? { purpose, cents } : null;
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
   }
   const { purpose, cents } = params;
   const trialEnd = me.plan?.trial_ends_at ?? null;
-  $("#back").setAttribute("href", purpose === "topup" ? "/app/wallet.html" : "/app/billing.html");
+  $("#back").setAttribute("href", purpose === "topup" ? "/app/wallet.html" : purpose === "selfhost" ? "/app/selfhost.html" : "/app/billing.html");
 
   if (purpose === "card") {
     $("#co-title").textContent = "Add a card for after your trial";
@@ -96,6 +96,17 @@ async function main(): Promise<void> {
         ["Charged today", "$2.00"],
         ["Then", "$2.00 a month, until you cancel"],
         ["AI usage", "Separate, from prepaid credit you add"],
+      ]),
+    );
+  } else if (purpose === "selfhost") {
+    $("#co-title").textContent = "Start the Self-host plan";
+    $("#co-lede").textContent = "Charged today, then every month until you cancel. Your files go from your computer straight to your own AI provider, who bills you for the AI usage directly.";
+    $("#summary").replaceChildren(
+      ...kv([
+        ["Plan", "Less Usage Self-host"],
+        ["Charged today", "$3.00"],
+        ["Then", "$3.00 a month, until you cancel"],
+        ["AI usage", "Billed by your own AI provider (Anthropic, OpenAI or Google)"],
       ]),
     );
   } else {

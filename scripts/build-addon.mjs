@@ -45,7 +45,11 @@ export function addonManifest(site, version) {
     server: {
       type: "node",
       entry_point: "server/index.js",
-      mcp_config: { command: "node", args: ["${__dirname}/server/index.js", "${user_config.allowed_folders}"] },
+      mcp_config: {
+        command: "node",
+        args: ["${__dirname}/server/index.js", "${user_config.allowed_folders}"],
+        env: { LESSUSAGE_PROVIDER_KEY: "${user_config.provider_key}" },
+      },
     },
     tools: tools.map(([name, description]) => ({ name, description })),
     keywords: ["files", "tokens", "usage", "code"],
@@ -59,6 +63,14 @@ export function addonManifest(site, version) {
         multiple: true,
         required: true,
         default: ["${HOME}"],
+      },
+      provider_key: {
+        type: "string",
+        title: "Your own AI provider key (Self-host only)",
+        description:
+          "Leave empty unless you have the Self-host plan. An Anthropic, OpenAI or Google (Gemini) API key: files then go straight from this computer to that provider, and Less Usage never sees them.",
+        sensitive: true,
+        required: false,
       },
     },
   };

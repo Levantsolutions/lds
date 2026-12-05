@@ -12,6 +12,11 @@ import path from "node:path";
 export interface ClientConfig {
   apiKey?: string;
   endpoint?: string;
+  /**
+   * Self-host: the customer's own AI provider key. When set, files go from this
+   * computer straight to that provider instead of through Less Usage.
+   */
+  providerKey?: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -44,12 +49,19 @@ function parse(lines: string[]): Map<string, string> {
 }
 
 const KEY_FORMAT = /^lu_(live|test)_[A-Za-z0-9]{40}$/;
+const PROVIDER_KEY_FORMAT = /^[A-Za-z0-9_-]{20,300}$/;
 
 export function readConfig(env: Env = process.env): ClientConfig {
   const values = parse(readLines(configFile(env)));
   const apiKey = env.LESSUSAGE_API_KEY || values.get("api_key") || undefined;
   const endpoint = env.LESSUSAGE_ENDPOINT || values.get("endpoint") || undefined;
-  return { apiKey: apiKey && KEY_FORMAT.test(apiKey) ? apiKey : undefined, endpoint: endpoint?.replace(/\/+$/, "") };
+  // An app may pass an empty or unfilled setting (Claude desktop's "${user_config.provider_key}"): only a key-shaped value counts.
+  const keyShaped = (v: string | undefined) => (v && PROVIDER_KEY_FORMAT.test(v.trim()) ? v.trim() : undefined);
+  return {
+    apiKey: apiKey && KEY_FORMAT.test(apiKey) ? apiKey : undefined,
+    endpoint: endpoint?.replace(/\/+$/, ""),
+    providerKey: keyShaped(env.LESSUSAGE_PROVIDER_KEY) ?? keyShaped(values.get("provider_key")),
+  };
 }
 
 /** Sets or removes keys, keeping every other line as it was. Written atomically, owner-only. */

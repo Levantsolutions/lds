@@ -19,7 +19,9 @@
     "commands": [
       { "command": "lessUsage.connect", "title": "Connect", "category": "Less Usage" },
       { "command": "lessUsage.menu", "title": "Show options", "category": "Less Usage" },
-      { "command": "lessUsage.turnOffOtherApps", "title": "Turn off in other apps", "category": "Less Usage" }
+      { "command": "lessUsage.turnOffOtherApps", "title": "Turn off in other apps", "category": "Less Usage" },
+      { "command": "lessUsage.ownKey", "title": "Use my own AI provider key (Self-host)", "category": "Less Usage" },
+      { "command": "lessUsage.forgetOwnKey", "title": "Stop using my own AI provider key", "category": "Less Usage" }
     ],
     "mcpServerDefinitionProviders": [{ "id": "lessUsage", "label": "Less Usage" }]
   },

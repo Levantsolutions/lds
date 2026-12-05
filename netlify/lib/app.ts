@@ -23,6 +23,8 @@ import {
   createConnectRoutes,
   createConsoleRoutes,
   createLogger,
+  createLicenseRoutes,
+  loadLicenseKeys,
   createOidcClient,
   createStripeGateway,
   json,
@@ -52,6 +54,7 @@ export interface App {
   support: ReturnType<typeof createSupportRoutes>;
   site: ReturnType<typeof createSiteRoutes>;
   collect: ReturnType<typeof createCollector>;
+  license: ReturnType<typeof createLicenseRoutes>;
 }
 
 let app: Promise<App> | null = null;
@@ -103,6 +106,7 @@ async function build(): Promise<App> {
     support: createSupportRoutes({ db, siteUrl: config.siteUrl, mailer, teamEmails: owners }),
     site: createSiteRoutes({ db }),
     collect: createCollector({ db, siteUrl: config.siteUrl }),
+    license: createLicenseRoutes({ db, pepper, keys: loadLicenseKeys(), logger }),
     auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),
     connect: createConnectRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test" }),
     console: createConsoleRoutes({

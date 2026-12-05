@@ -12,7 +12,8 @@ import { readConfig, updateConfig, type ClientConfig } from "./config";
 import type { Connector } from "./connect";
 import { FileError, Folders, LARGE_BYTES, LARGE_LINES, collect, countLines, displayPath, expandHome, isBinary, isSecretPath, readText, walk } from "./files";
 import { recordFailure, recordSuccess } from "./guard";
-import { commas, delegate, dollars, type DelegateReply } from "./relay";
+import { commas, delegate, dollars, type DelegateReply, type RelayResult } from "./relay";
+import { delegateLocally, ensureLicense, forgetLicense } from "./selfhost";
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -61,7 +62,8 @@ async function ensureKey(ctx: ToolContext): Promise<KeyOrResult> {
 
 function footer(reply: DelegateReply, what: string): string {
   const saved = Math.max(0, (reply.usage?.input_units ?? 0) - (reply.usage?.output_units ?? 0));
-  const cost = dollars(reply.usage?.cost_cents ?? 0);
+  const own = reply.usage?.provider_cost_cents;
+  const cost = own !== undefined ? `about ${dollars(own)}, billed by your own AI provider (Self-host)` : dollars(reply.usage?.cost_cents ?? 0);
   return `Less Usage ${what}. About ${commas(saved)} tokens stayed out of this chat (estimated). Cost: ${cost}.`;
 }
 
@@ -74,7 +76,17 @@ function asked(inputs: string[], ctx: ToolContext): string[] {
 async function callRelay(ctx: ToolContext, body: Parameters<typeof delegate>[2], fallback: string, paths: string[]): Promise<{ reply: DelegateReply } | ToolResult> {
   const k = await ensureKey(ctx);
   if (!("key" in k)) return k;
-  const r = await delegate(ctx.endpoint, k.key, body, { userAgent: ctx.userAgent, fetch: ctx.fetch });
+  const providerKey = (ctx.readConfig ?? readConfig)().providerKey;
+  let r: RelayResult;
+  if (providerKey) {
+    // Self-host: check the licence, then read on this computer with the customer's own AI key.
+    const lic = await ensureLicense(ctx.endpoint, k.key, { userAgent: ctx.userAgent, fetch: ctx.fetch });
+    r = lic.ok
+      ? await delegateLocally(providerKey, body, { choice: lic.cached.choice, fetch: ctx.fetch })
+      : { ok: false, code: lic.code === "unauthorized" ? "unauthorized" : "self_host_license", status: 0, message: `${lic.message} Nothing was sent anywhere.` };
+  } else {
+    r = await delegate(ctx.endpoint, k.key, body, { userAgent: ctx.userAgent, fetch: ctx.fetch });
+  }
   if (r.ok) {
     recordSuccess();
     return { reply: r.reply };
@@ -84,6 +96,7 @@ async function callRelay(ctx: ToolContext, body: Parameters<typeof delegate>[2],
     // The key was switched off (or belongs to an old setup): forget it, so the next ask reconnects.
     (ctx.forgetKey ?? (() => updateConfig({ api_key: null })))();
     ctx.connector.forget();
+    forgetLicense();
     return fail("This computer's Less Usage key was switched off or isn't valid any more. Ask again to reconnect: a browser window will open to approve it.");
   }
   return fail(`Less Usage couldn't help this time: ${r.message} ${fallback}`);
@@ -92,7 +105,9 @@ async function callRelay(ctx: ToolContext, body: Parameters<typeof delegate>[2],
 export async function connectionStatus(ctx: ToolContext): Promise<ToolResult> {
   const k = await ensureKey(ctx);
   if (!("key" in k)) return k;
-  return { text: `Less Usage is connected on this computer. It may read these folders: ${ctx.folders.describe()}.` };
+  const own = (ctx.readConfig ?? readConfig)().providerKey;
+  const how = own ? " Self-host is on: files go straight to your own AI provider with your own key." : "";
+  return { text: `Less Usage is connected on this computer.${how} It may read these folders: ${ctx.folders.describe()}.` };
 }
 
 export async function listFiles(ctx: ToolContext, args: { folder: string; depth?: number }): Promise<ToolResult> {

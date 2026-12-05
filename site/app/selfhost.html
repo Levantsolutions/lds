@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="selfhost">
+  <meta name="lu-title" content="Self-host">
+  <title>Self-host · Less Usage</title>
+  <script type="module" src="/scripts/selfhost.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Self-host</h1>
+          <p>For maximum privacy: your files go from your computer straight to your own AI provider, using your own key. Less Usage never sees them.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div id="page-msg"></div>
+        <section class="card" aria-labelledby="sh-title">
+          <div class="card-head">
+            <div>
+              <h2 id="sh-title">Your Self-host plan</h2>
+              <p>Less Usage Self-host, $3 a month. AI usage is billed by your own provider.</p>
+            </div>
+            <span class="badge" id="sh-badge">—</span>
+          </div>
+          <div class="card-pad stack-sm">
+            <div class="plan-headline" id="sh-headline">Loading…</div>
+            <p id="sh-detail"></p>
+            <div class="actions" id="sh-actions"></div>
+          </div>
+        </section>
+
+        <section class="card card-pad stack-sm" aria-labelledby="steps-title">
+          <h2 id="steps-title">Set it up in 3 steps</h2>
+          <ol class="steps-list">
+            <li><strong>Start the Self-host plan</strong> with the button above.</li>
+            <li><strong>Get an API key</strong> from your AI provider: Anthropic (Claude), OpenAI or Google (Gemini). The model choice on your <a href="/app/models.html">AI model</a> page applies when it’s for the same provider.</li>
+            <li><strong>Add the key on your computer</strong>, once:
+              <ul>
+                <li><strong>Claude desktop:</strong> Settings → Extensions → Less Usage → Configure → “Your own AI provider key”.</li>
+                <li><strong>VS Code, Cursor or Windsurf:</strong> click Less Usage in the status bar → “Use my own AI key (Self-host)”. This also covers Claude Code, Codex and Gemini CLI on that computer.</li>
+              </ul>
+            </li>
+          </ol>
+          <p class="hint">Your key stays in your computer’s Less Usage settings file, readable only by you. Less Usage checks your plan about once a day (only your Less Usage key is sent), and keeps working offline until your licence date. If the plan ends, Less Usage stops and your AI app reads files the usual way.</p>
+        </section>
+
+        <section class="card card-pad stack-sm" aria-labelledby="policy-title">
+          <h2 id="policy-title">Refunds</h2>
+          <!-- @include no-refunds -->
+        </section>
+      </div>
+<!-- @include console-end -->
+</body>
+</html>

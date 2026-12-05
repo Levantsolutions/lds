@@ -245,10 +245,17 @@ export function createAuthRoutes(deps: AuthDeps) {
       cancel_at_period_end: boolean | null;
       has_payment_method: boolean | null;
       balance_micros: string | null;
+      sh_status: string | null;
+      sh_period_end: Date | null;
+      sh_cancel: boolean | null;
+      sh_license_until: Date | null;
     }>(
-      `SELECT s.status, s.trial_ends_at, s.current_period_end, s.cancel_at_period_end, s.has_payment_method, w.balance_micros
+      `SELECT s.status, s.trial_ends_at, s.current_period_end, s.cancel_at_period_end, s.has_payment_method, w.balance_micros,
+              sh.status AS sh_status, sh.current_period_end AS sh_period_end, sh.cancel_at_period_end AS sh_cancel,
+              (SELECT max(expires_at) FROM self_host_licenses l WHERE l.user_id = u.id) AS sh_license_until
          FROM users u
          LEFT JOIN subscriptions s ON s.user_id = u.id AND s.plan = 'hosted'
+         LEFT JOIN subscriptions sh ON sh.user_id = u.id AND sh.plan = 'self_host'
          LEFT JOIN wallets w ON w.user_id = u.id
         WHERE u.id = $1`,
       [session.userId],
@@ -267,6 +274,14 @@ export function createAuthRoutes(deps: AuthDeps) {
           }
         : null,
       wallet: { balance_micros: Number(r?.balance_micros ?? 0) },
+      self_host: r?.sh_status
+        ? {
+            status: r.sh_status,
+            current_period_end: r.sh_period_end?.toISOString() ?? null,
+            cancel_at_period_end: r.sh_cancel ?? false,
+            license_until: r.sh_license_until?.toISOString() ?? null,
+          }
+        : null,
       // Live Stripe keys are refused at start-up, so payments are always in test mode in this build.
       stripe_test_mode: true,
     });

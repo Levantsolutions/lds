@@ -17,7 +17,8 @@ export interface DelegateReply {
   answer: string;
   model?: string;
   check?: { passed: boolean; issues: string[] };
-  usage?: { input_units?: number; output_units?: number; cost_cents?: number };
+  /** provider_cost_cents: Self-host only, what the customer's own AI provider bills for the calls. */
+  usage?: { input_units?: number; output_units?: number; cost_cents?: number; provider_cost_cents?: number };
 }
 
 export type RelayResult = { ok: true; reply: DelegateReply } | { ok: false; code: string; message: string; status: number };

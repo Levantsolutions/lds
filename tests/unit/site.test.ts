@@ -46,6 +46,7 @@ describe("the built site", () => {
         "app/install.html",
         "app/keys.html",
         "app/models.html",
+        "app/selfhost.html",
         "app/settings.html",
         "app/usage.html",
         "app/wallet.html",
