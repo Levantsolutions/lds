@@ -12,9 +12,11 @@
 // Prepaid credit top-ups need no setup: each Checkout session carries its amount.
 //
 // Not done here, on purpose (do these in the Stripe Dashboard, test mode):
-//   - the webhook endpoint <site>/api/stripe/webhook; its signing secret goes
-//     straight into Netlify's environment as STRIPE_WEBHOOK_SECRET, never into chat
-//     or this repository;
+//   - the webhook endpoint <site>/api/stripe/webhook, listening to events from
+//     "Your account" (not "Connected accounts", which never sees our own payments);
+//     its signing secret goes straight into Netlify's environment as
+//     STRIPE_WEBHOOK_SECRET, never into chat or this repository. With
+//     LESSUSAGE_SITE_URL set, this script checks that endpoint;
 //   - Settings → Billing → Subscriptions and emails: turn on trial-ending reminders.
 // Prints ids and settings only, never a key.
 import Stripe from "stripe";
@@ -86,11 +88,52 @@ async function ensurePortal() {
   console.log(`  created  Customer Portal: ${created.id}${created.is_default ? " (default)" : ""}`);
 }
 
+const WEBHOOK_EVENTS = [
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "invoice.paid",
+  "invoice.payment_failed",
+];
+
+/** Checks only; the endpoint (and its secret) is made in the Dashboard. Returns whether it's right. */
+async function checkWebhook() {
+  if (!site) return true;
+  const url = `${site}/api/stripe/webhook`;
+  const { data } = await stripe.webhookEndpoints.list({ limit: 100 });
+  const mine = data.filter((w) => w.url === url && w.status === "enabled");
+  if (mine.length === 0) {
+    console.log(`  missing  webhook endpoint for ${url}`);
+    return false;
+  }
+  let ok = true;
+  for (const w of mine) {
+    const dest = await stripe.v2.core.eventDestinations.retrieve(w.id);
+    const fromSelf = (dest.events_from ?? ["@self"]).includes("@self");
+    const missing = WEBHOOK_EVENTS.filter((e) => !w.enabled_events.includes(e) && !w.enabled_events.includes("*"));
+    if (fromSelf && missing.length === 0) {
+      console.log(`  ok       webhook ${w.id}: your account's events, all ${WEBHOOK_EVENTS.length} needed`);
+      continue;
+    }
+    ok = false;
+    if (!fromSelf) console.log(`  WRONG    webhook ${w.id} listens to connected accounts only, so it never sees Less Usage's own payments. Make a new one for "Your account".`);
+    if (missing.length) console.log(`  WRONG    webhook ${w.id} is missing: ${missing.join(", ")}`);
+  }
+  return ok;
+}
+
 try {
   console.log("Stripe setup (test mode):");
   for (const plan of PLANS) await ensurePrice(plan);
   await ensurePortal();
-  console.log("Done. Remaining Dashboard steps (test mode): add the webhook endpoint and turn on trial-ending reminder emails; see the top of this script.");
+  const webhookOk = await checkWebhook();
+  console.log(
+    webhookOk
+      ? "Done. Remaining Dashboard step (test mode): turn on trial-ending reminder emails; see the top of this script."
+      : "Done, except the webhook (above). Remaining Dashboard steps (test mode): fix the webhook endpoint and turn on trial-ending reminder emails; see the top of this script.",
+  );
 } catch (err) {
   // Stripe's error message names the parameter at fault, not a secret.
   console.error(`Stripe setup failed: ${err?.message ?? err}`);
