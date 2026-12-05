@@ -37,7 +37,9 @@ export class AnthropicAdapter implements ProviderAdapter {
   }
 
   async send(req: DelegationRequest): Promise<DelegationResult> {
-    const outputConfig: Anthropic.OutputConfig = { effort: req.effort };
+    // Claude's lowest setting is "low"; the catalog never offers it less, but a stray value must not fail the call.
+    const effort = req.effort === "none" || req.effort === "minimal" ? "low" : req.effort;
+    const outputConfig: Anthropic.OutputConfig = { effort };
     if (req.jsonSchema) outputConfig.format = { type: "json_schema", schema: req.jsonSchema };
 
     // Kept so that, if the call fails part-way, the usage reported so far can still be metered.

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="models">
+  <meta name="lu-title" content="AI model">
+  <title>AI model · Less Usage</title>
+  <script type="module" src="/scripts/models.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>AI model</h1>
+          <p>Choose which AI does the work Less Usage takes off your coding tool. Pick a provider and we fill in the settings we recommend. Change them if you like.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div id="page-msg"></div>
+        <form class="card card-pad stack" id="model-form" novalidate>
+          <div class="field">
+            <label for="provider">Provider</label>
+            <select class="input" id="provider" disabled><option>Loading…</option></select>
+            <span class="hint" id="provider-hint"></span>
+          </div>
+
+          <div class="stack-sm">
+            <h2>Reading files</h2>
+            <p class="hint">When your coding tool needs to look through big files, this model reads them and sends back only what matters.</p>
+            <div class="grid-2">
+              <div class="field">
+                <label for="read-model">Model</label>
+                <select class="input" id="read-model" disabled></select>
+                <span class="hint" id="read-about"></span>
+              </div>
+              <div class="field">
+                <label for="read-effort">Effort</label>
+                <select class="input" id="read-effort" disabled></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack-sm">
+            <h2>Writing code</h2>
+            <p class="hint">When your coding tool hands off writing a file, this model writes it, then a quick automatic check reviews it.</p>
+            <div class="grid-2">
+              <div class="field">
+                <label for="write-model">Model</label>
+                <select class="input" id="write-model" disabled></select>
+                <span class="hint" id="write-about"></span>
+              </div>
+              <div class="field">
+                <label for="write-effort">Effort</label>
+                <select class="input" id="write-effort" disabled></select>
+              </div>
+            </div>
+          </div>
+
+          <p class="hint" id="effort-hint">Effort is how long the model thinks before it answers. Higher effort can do better on hard work, but it’s slower and costs more.</p>
+
+          <div class="actions">
+            <button class="btn btn-primary" type="submit" id="save" disabled>Save</button>
+            <button class="btn btn-ghost" type="button" id="recommended" disabled>Use recommended settings</button>
+            <span class="hint" id="save-status" aria-live="polite"></span>
+          </div>
+        </form>
+      </div>
+<!-- @include console-end -->
+</body>
+</html>

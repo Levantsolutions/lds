@@ -12,7 +12,7 @@ let t: TestDb;
 let routes: ReturnType<typeof createConsoleRoutes>;
 beforeAll(async () => {
   t = await freshDb();
-  routes = createConsoleRoutes({ db: t.db, siteUrl: SITE, pepper: TEST_PEPPER, keyEnv: "test" });
+  routes = createConsoleRoutes({ db: t.db, siteUrl: SITE, pepper: TEST_PEPPER, keyEnv: "test", availableProviders: ["anthropic", "openai"], deadlineSeconds: 25 });
 });
 afterAll(async () => {
   await t?.drop();

@@ -52,6 +52,13 @@ computer, so there is nothing for Less Usage to read there. The Claude *desktop*
 New order (before Phase 1.5): provider and model dropdowns → one-click connect → Claude desktop add-on → editor
 extension. The research behind each app's setup is in `docs/research/agents-and-providers.md`.
 
+**Done 2026-12-05: provider and model dropdowns.** Console page *AI model* (`/app/models.html`, `GET/POST
+/api/models`); the catalog with each model's efforts and prices (`packages/providers/src/catalog.ts`); OpenAI
+(Responses API) and Google (Interactions API) adapters, both with `store: false`; the relay routes each request by
+the account's saved choice (migration 0005). A provider becomes selectable once its server key
+(`OPENAI_API_KEY`, `GEMINI_API_KEY`) is set in Netlify. Not yet tried against the real OpenAI and Google APIs: that
+needs those keys.
+
 ---
 
 ## 1. Decisions taken without asking (framework, layout, naming)
@@ -94,7 +101,7 @@ lds/
 ├── packages/
 │   ├── core/                      # db, closed-schema logger, sessions, api keys, wallet (holds),
 │   │                              # pricing, subscription gate, rate limit, typed errors
-│   ├── providers/                 # ProviderAdapter interface + anthropic.ts (openai.ts later)
+│   ├── providers/                 # ProviderAdapter interface, catalog.ts, anthropic.ts, openai.ts, google.ts
 │   ├── prompts/                   # ONE source of truth for bulk-read / code-write / self-check
 │   │                              # instructions, used by the relay AND baked into the self-host client
 │   └── mcp-server/                # Phase 5

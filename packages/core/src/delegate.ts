@@ -37,6 +37,7 @@ import { ProviderError, isPriced, priceCall, type DelegationResult, type Partial
 import type { Accounts, Reservation } from "./accounts";
 import type { AuthContext, Authenticator } from "./auth";
 import type { ModeConfig, RelayConfig } from "./config";
+import { resolveRoute, type ProviderSet, type Route } from "./routing";
 import { RelayError } from "./errors";
 import { errorResponse, json, readBodyLimited } from "./http";
 import type { LogFields, Logger } from "./logger";
@@ -95,7 +96,13 @@ export function validateBody(input: unknown): DelegateBody {
 }
 
 export interface DelegateDeps {
+  /** The service default provider, used with `config`'s models. */
   provider: ProviderAdapter;
+  /**
+   * Every provider this server has a key for, by id (the default included).
+   * A customer's AI model choice picks from these.
+   */
+  providers?: ProviderSet;
   authenticate: Authenticator;
   logger: Logger;
   config: RelayConfig;
@@ -146,6 +153,8 @@ interface Timing {
 }
 
 interface RunContext {
+  /** Provider and models for this request. */
+  route: Route;
   signal: AbortSignal;
   deadlineAt: number;
   timing: Timing;
@@ -213,10 +222,10 @@ export function createDelegateHandler(deps: DelegateDeps) {
   const cfg = deps.config;
 
   /** Instruction tokens, so input_units reflects the files rather than our own instructions. */
-  async function instructionTokens(model: string, system: string): Promise<number> {
+  async function instructionTokens(provider: ProviderAdapter, model: string, system: string): Promise<number> {
     const fallback = estimateTokens(system);
-    if (!deps.provider.countSystemTokens) return fallback;
-    const counted = deps.provider.countSystemTokens(model, system).catch(() => fallback);
+    if (!provider.countSystemTokens) return fallback;
+    const counted = provider.countSystemTokens(model, system).catch(() => fallback);
     const timeout = new Promise<number>((resolve) => setTimeout(() => resolve(fallback), 2_000).unref?.());
     return Promise.race([counted, timeout]);
   }
@@ -237,7 +246,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
     const t = ctx.timing;
     if (t.inFlight++ === 0) t.since = now();
     try {
-      const r = await deps.provider.send({ model: mode.model, effort: mode.effort, system, user, maxTokens: mode.maxTokens, jsonSchema: opts.jsonSchema, signal });
+      const r = await ctx.route.provider.send({ model: mode.model, effort: mode.effort, system, user, maxTokens: mode.maxTokens, jsonSchema: opts.jsonSchema, signal });
       ctx.ledger.calls.push({ ...price(r, mode.model), completed: true, estimated: false });
       return r;
     } catch (err) {
@@ -263,7 +272,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
    * account hold is taken for this before any call, so a request can't spend
    * money the account doesn't have, even with other requests running at once.
    */
-  function costCeiling(body: DelegateBody, parts: BulkReadPart[] | null): { requiredCents: number; retryCents: number } {
+  function costCeiling(body: DelegateBody, parts: BulkReadPart[] | null, route: Route): { requiredCents: number; retryCents: number } {
     const est = (s: string | undefined) => estimateTokens(s ?? "");
     const ceiling = (mode: ModeConfig, inputTokens: number) =>
       priceCall(mode.model, { inputTokens: Math.ceil(inputTokens * INPUT_SAFETY), cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: mode.maxTokens }).chargedCents;
@@ -271,29 +280,29 @@ export function createDelegateHandler(deps: DelegateDeps) {
     const files = estimateFileTokens(body.files) + paths;
     if (body.mode === "bulk-read") {
       const q = est(body.question);
-      if (!parts || parts.length <= 1) return { requiredCents: ceiling(cfg.bulkRead, files + q + est(BULK_READ_SYSTEM)), retryCents: 0 };
+      if (!parts || parts.length <= 1) return { requiredCents: ceiling(route.bulkRead, files + q + est(BULK_READ_SYSTEM)), retryCents: 0 };
       let cents = 0;
       let mergeInput = q + est(BULK_READ_MERGE_SYSTEM);
       for (const p of parts) {
         const partPaths = p.pieces.reduce((n, piece) => n + est(piece.path), 0);
-        cents += ceiling(cfg.bulkReadPart, p.estimatedTokens + partPaths + q + est(BULK_READ_PART_SYSTEM) + PART_FRAME_TOKENS);
-        mergeInput += cfg.bulkReadPart.maxTokens + est(describePart(p)) + PART_FRAME_TOKENS;
+        cents += ceiling(route.bulkReadPart, p.estimatedTokens + partPaths + q + est(BULK_READ_PART_SYSTEM) + PART_FRAME_TOKENS);
+        mergeInput += route.bulkReadPart.maxTokens + est(describePart(p)) + PART_FRAME_TOKENS;
       }
-      return { requiredCents: cents + ceiling(cfg.bulkRead, mergeInput), retryCents: 0 };
+      return { requiredCents: cents + ceiling(route.bulkRead, mergeInput), retryCents: 0 };
     }
     const context = files + est(body.spec) + est(body.target);
-    const generate = ceiling(cfg.codeWrite, context + est(CODE_WRITE_SYSTEM));
-    const check = ceiling(cfg.selfCheck, context + cfg.codeWrite.maxTokens + est(SELF_CHECK_SYSTEM));
-    const regenerate = ceiling(cfg.codeWrite, context + est(CODE_WRITE_SYSTEM) + cfg.selfCheck.maxTokens);
+    const generate = ceiling(route.codeWrite, context + est(CODE_WRITE_SYSTEM));
+    const check = ceiling(route.selfCheck, context + route.codeWrite.maxTokens + est(SELF_CHECK_SYSTEM));
+    const regenerate = ceiling(route.codeWrite, context + est(CODE_WRITE_SYSTEM) + route.selfCheck.maxTokens);
     return { requiredCents: generate + check, retryCents: regenerate + check };
   }
 
   async function runBulkRead(body: DelegateBody, parts: BulkReadPart[], ctx: RunContext): Promise<Outcome> {
-    const mode = cfg.bulkRead;
+    const mode = ctx.route.bulkRead;
     const question = body.question ?? "";
     if (parts.length > 1) return runSplitBulkRead(body, parts, ctx);
 
-    const overhead = instructionTokens(mode.model, BULK_READ_SYSTEM);
+    const overhead = instructionTokens(ctx.route.provider, mode.model, BULK_READ_SYSTEM);
     const r = await call(mode, BULK_READ_SYSTEM, buildBulkReadUser(body.files, question), ctx);
     let answer = r.text.trim();
     if (!answer) throw new ProviderError("unavailable");
@@ -315,10 +324,10 @@ export function createDelegateHandler(deps: DelegateDeps) {
    * mislead the agent.
    */
   async function runSplitBulkRead(body: DelegateBody, parts: BulkReadPart[], ctx: RunContext): Promise<Outcome> {
-    const mode = cfg.bulkRead;
-    const partMode = cfg.bulkReadPart;
+    const mode = ctx.route.bulkRead;
+    const partMode = ctx.route.bulkReadPart;
     const question = body.question ?? "";
-    const overhead = instructionTokens(partMode.model, BULK_READ_PART_SYSTEM);
+    const overhead = instructionTokens(ctx.route.provider, partMode.model, BULK_READ_PART_SYSTEM);
     const cancel = new AbortController();
     const partSignal = AbortSignal.any([ctx.signal, cancel.signal]);
 
@@ -371,7 +380,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
 
   async function selfCheck(input: CodeWriteInput, content: string, ctx: RunContext): Promise<{ passed: boolean; issues: string[] }> {
     try {
-      const r = await call(cfg.selfCheck, SELF_CHECK_SYSTEM, buildSelfCheckUser(input, content), ctx, { jsonSchema: SELF_CHECK_SCHEMA as unknown as Record<string, unknown> });
+      const r = await call(ctx.route.selfCheck, SELF_CHECK_SYSTEM, buildSelfCheckUser(input, content), ctx, { jsonSchema: SELF_CHECK_SCHEMA as unknown as Record<string, unknown> });
       const parsed = z.object({ passed: z.boolean(), issues: z.array(z.string()) }).safeParse(JSON.parse(r.text));
       if (parsed.success) return parsed.data;
       return { passed: false, issues: ["The automatic check returned a result Less Usage couldn't read, so the file wasn't verified."] };
@@ -387,9 +396,9 @@ export function createDelegateHandler(deps: DelegateDeps) {
   }
 
   async function runCodeWrite(body: DelegateBody, ctx: RunContext): Promise<Outcome> {
-    const mode = cfg.codeWrite;
+    const mode = ctx.route.codeWrite;
     const input: CodeWriteInput = { files: body.files, spec: body.spec ?? "", reference: body.reference, target: body.target };
-    const overhead = instructionTokens(mode.model, CODE_WRITE_SYSTEM);
+    const overhead = instructionTokens(ctx.route.provider, mode.model, CODE_WRITE_SYSTEM);
 
     let gen = await call(mode, CODE_WRITE_SYSTEM, buildCodeWriteUser(input), ctx);
     if (gen.truncated) throw new RelayError("output_too_long");
@@ -430,6 +439,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
     let body: DelegateBody | undefined;
     let outcome: Outcome | undefined;
     let reservation: Reservation | null = null;
+    let route: Route = resolveRoute(cfg, deps.provider, deps.providers ?? {}, null);
     const log: LogFields = { request_id: meta.requestId, provider: deps.provider.id, prompt_version: PROMPT_VERSION };
 
     /** What the customer pays, in cents: finished calls of a successful request, never more than the hold. */
@@ -449,6 +459,8 @@ export function createDelegateHandler(deps: DelegateDeps) {
       if (!auth) throw new RelayError("unauthorized");
       log.key_id = auth.keyId;
       log.user_id = auth.userId;
+      route = resolveRoute(cfg, deps.provider, deps.providers ?? {}, auth.choice);
+      log.provider = route.provider.id;
 
       const raw = await readBodyLimited(req, cfg.maxBodyBytes);
       log.bytes_in = Buffer.byteLength(raw);
@@ -466,7 +478,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
       // Plan, rate limit and money, before any model call.
       let retryCents = 0;
       if (deps.accounts && auth.userId) {
-        const ceiling = costCeiling(body, parts);
+        const ceiling = costCeiling(body, parts, route);
         retryCents = ceiling.retryCents;
         const userId = auth.userId;
         reservation = await deps.accounts
@@ -482,6 +494,7 @@ export function createDelegateHandler(deps: DelegateDeps) {
       // The deadline counts from the request's arrival, not from here.
       const deadlineAt = started + cfg.deadlineMs;
       const ctx: RunContext = {
+        route,
         signal: AbortSignal.timeout(Math.max(1, Math.round(deadlineAt - now()))),
         deadlineAt,
         timing,
@@ -540,8 +553,8 @@ export function createDelegateHandler(deps: DelegateDeps) {
           await deps.accounts.finish(reservation, {
             apiKeyId: auth?.keyId ?? null,
             mode: body.mode === "bulk-read" ? "bulk_read" : "code_write",
-            provider: deps.provider.id,
-            model: outcome?.model ?? (body.mode === "bulk-read" ? cfg.bulkRead.model : cfg.codeWrite.model),
+            provider: route.provider.id,
+            model: outcome?.model ?? (body.mode === "bulk-read" ? route.bulkRead.model : route.codeWrite.model),
             status: Number(log.status ?? 500),
             errorCode: typeof log.error_code === "string" ? log.error_code : null,
             inputUnits: outcome?.inputUnits ?? 0,

@@ -6,10 +6,13 @@
  * Phase 1 replaces this with per-user keys in Postgres (HMAC-peppered hashes).
  */
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { ModelChoice } from "./routing";
 
 export interface AuthContext {
   keyId: string;
   userId: string | null;
+  /** The account's AI model choice, when it has one. */
+  choice?: ModelChoice | null;
 }
 
 export type Authenticator = (req: Request) => Promise<AuthContext | null>;

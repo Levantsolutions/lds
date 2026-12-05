@@ -24,7 +24,7 @@ const REVIEWED: Record<string, string[]> = {
   install_codes: ["code_hash", "user_id", "created_at", "expires_at", "used_at"],
   invoices: ["id", "user_id", "amount_micros", "currency", "paid_at", "period_start", "period_end"],
   ip_blocklist: ["ip_hash", "reason", "created_at"],
-  provider_configs: ["user_id", "provider", "bulk_read_model", "code_write_model", "updated_at"],
+  provider_configs: ["user_id", "provider", "bulk_read_model", "code_write_model", "updated_at", "bulk_read_effort", "code_write_effort"],
   rate_limits: ["key", "tokens", "updated_at"],
   schema_migrations: ["version", "applied_at"],
   self_host_licenses: ["id", "user_id", "signed_license", "issued_at", "expires_at"],

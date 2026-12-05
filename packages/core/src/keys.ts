@@ -90,15 +90,29 @@ export function dbAuthenticator(db: Db, pepper: Buffer): Authenticator {
   return async (req) => {
     const token = bearerToken(req);
     if (!token || !isKeyShaped(token)) return null;
-    const { rows } = await db.query<{ id: string; user_id: string }>("SELECT id, user_id FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL", [
-      hashKey(token, pepper),
-    ]);
+    const { rows } = await db.query<{
+      id: string;
+      user_id: string;
+      provider: string | null;
+      bulk_read_model: string | null;
+      bulk_read_effort: string | null;
+      code_write_model: string | null;
+      code_write_effort: string | null;
+    }>(
+      `SELECT k.id, k.user_id, p.provider, p.bulk_read_model, p.bulk_read_effort, p.code_write_model, p.code_write_effort
+         FROM api_keys k LEFT JOIN provider_configs p ON p.user_id = k.user_id
+        WHERE k.key_hash = $1 AND k.revoked_at IS NULL`,
+      [hashKey(token, pepper)],
+    );
     const row = rows[0];
     if (!row) return null;
     // Recorded at most once a minute per key, without holding up the request.
     void db
       .query("UPDATE api_keys SET last_used_at = now() WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')", [row.id])
       .catch(() => {});
-    return { keyId: row.id, userId: row.user_id };
+    const choice = row.provider
+      ? { provider: row.provider, readModel: row.bulk_read_model, readEffort: row.bulk_read_effort, writeModel: row.code_write_model, writeEffort: row.code_write_effort }
+      : null;
+    return { keyId: row.id, userId: row.user_id, choice };
   };
 }

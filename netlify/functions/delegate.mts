@@ -2,6 +2,9 @@
  * Netlify Function: POST /v1/delegate
  * Thin wiring only. All relay logic lives in packages/core (runtime-agnostic).
  *
+ * The provider, model and effort come from the account's AI model choice
+ * (console), among the providers with a server key set.
+ *
  * With LESSUSAGE_DATABASE_URL set, keys are per-user keys from the database and
  * every request goes through the account checks (plan, rate limit, trial
  * allowance, prepaid credit) and is metered. Without it (Phase 0), the single
@@ -21,8 +24,9 @@ import {
   phase0Authenticator,
   refuseLiveStripeKeys,
   sharedDb,
+  type ProviderSet,
 } from "../../packages/core/src/index";
-import { AnthropicAdapter } from "../../packages/providers/src/index";
+import { AnthropicAdapter, GoogleAdapter, OpenAIAdapter } from "../../packages/providers/src/index";
 
 type Handler = ReturnType<typeof createDelegateHandler>;
 
@@ -31,8 +35,14 @@ let handler: Promise<Handler> | null = null;
 
 async function build(): Promise<Handler> {
   refuseLiveStripeKeys();
+  // Anthropic is the service default. OpenAI and Google can be chosen once their server key is set.
+  const anthropic = new AnthropicAdapter({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const providers: ProviderSet = { anthropic };
+  if (process.env.OPENAI_API_KEY) providers.openai = new OpenAIAdapter({ apiKey: process.env.OPENAI_API_KEY });
+  if (process.env.GEMINI_API_KEY) providers.google = new GoogleAdapter({ apiKey: process.env.GEMINI_API_KEY });
   const base = {
-    provider: new AnthropicAdapter({ apiKey: process.env.ANTHROPIC_API_KEY }),
+    provider: anthropic,
+    providers,
     logger,
     config: loadRelayConfig(),
   };

@@ -1,10 +1,20 @@
 /**
  * Provider adapter contract. The relay talks only to this interface, so adding a
- * second provider (OpenAI, etc.) means one new file, not a relay change.
+ * provider means one new file, not a relay change.
  */
 
-export type ProviderId = "anthropic" | "mock";
-export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+/** Providers Less Usage hosts and resells. */
+export type HostedProviderId = "anthropic" | "openai" | "google";
+export type ProviderId = HostedProviderId | "mock";
+
+/**
+ * How hard the model thinks before answering. Each model accepts only some of
+ * these (see catalog.ts): "none" is OpenAI-only, "minimal" Google-only.
+ */
+export type Effort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
+/** Every effort, least to most. */
+export const EFFORT_ORDER: readonly Effort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 export interface DelegationRequest {
   model: string;

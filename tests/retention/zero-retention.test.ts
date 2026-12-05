@@ -26,7 +26,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BULK_READ_MERGE_SYSTEM, CODE_WRITE_SYSTEM } from "../../packages/prompts/src/index";
-import { MockAdapter, ProviderError } from "../../packages/providers/src/index";
+import { GoogleAdapter, MockAdapter, OpenAIAdapter, ProviderError } from "../../packages/providers/src/index";
 import { createDelegateHandler, createLogger, loadRelayConfig, phase0Authenticator, sha256Hex } from "../../packages/core/src/index";
 import { canary, variants } from "../helpers/canary";
 
@@ -221,6 +221,73 @@ if (!hasKey) {
   // Visible in the test output so a skipped real-provider run is never mistaken for a pass.
   process.stdout.write("\n[zero-retention] No Anthropic key (ANTHROPIC_API_KEY or LESSUSAGE_ANTHROPIC_API_KEY): the real-provider leak test is SKIPPED.\n\n");
 }
+
+describe("zero retention: OpenAI and Google adapters, provider HTTP stood in for", () => {
+  const c = {
+    path: canary("PATH"),
+    content: canary("CONTENT"),
+    question: canary("QUESTION"),
+    answer: canary("ANSWER"),
+    error: canary("ERROR"),
+  };
+  const fileContent = `export const token = "${c.content}";\n`;
+  const body = { mode: "bulk-read", question: `What is ${c.question}?`, files: [{ path: `src/${c.path}.ts`, content: fileContent }] };
+  const none = { readModel: null, readEffort: null, writeModel: null, writeEffort: null };
+
+  const openaiReply = (text: string) => ({
+    status: "completed",
+    model: "gpt-6-luna",
+    output: [{ type: "message", content: [{ type: "output_text", text }] }],
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  const googleReply = (text: string) => ({
+    status: "completed",
+    model: "gemini-3.5-flash-lite",
+    steps: [{ type: "model_output", content: [{ type: "text", text }] }],
+    usage: { total_input_tokens: 100, total_output_tokens: 20, total_thought_tokens: 5 },
+  });
+
+  function relay(provider: "openai" | "google", status: number, reply: unknown) {
+    const fetch = async () => new Response(JSON.stringify(reply), { status, headers: { "content-type": "application/json" } });
+    const adapter = provider === "openai" ? new OpenAIAdapter({ apiKey: "sk-test", fetch }) : new GoogleAdapter({ apiKey: "g-test", fetch });
+    const fallback = new MockAdapter(() => "- unused", { id: "anthropic" });
+    return createDelegateHandler({
+      provider: fallback,
+      providers: { anthropic: fallback, [provider]: adapter },
+      authenticate: async () => ({ keyId: "k-test", userId: null, choice: { provider, ...none } }),
+      logger: createLogger(),
+      config: loadRelayConfig({}),
+    });
+  }
+
+  for (const provider of ["openai", "google"] as const) {
+    it(`${provider}: a real answer flows through, and nothing from the request or the answer reaches any output`, async () => {
+      const text = `- \`token\` — src/${c.path}.ts:1 — ${c.answer}`;
+      const handle = relay(provider, 200, provider === "openai" ? openaiReply(text) : googleReply(text));
+      const captured = captureAllOutput();
+      const res = await handle(post(body), { requestId: `zr-${provider}` });
+      const out = (await res.json()) as { answer: string };
+      vi.restoreAllMocks();
+      expect(res.status).toBe(200);
+      expect(out.answer).toContain(c.answer);
+      const meta = captured.find((l) => l.includes('"event":"delegate"')) ?? "";
+      expect(JSON.parse(meta).provider).toBe(provider);
+      assertNoLeak(captured, [c.path, c.content, c.question, c.answer, fileContent]);
+    });
+
+    it(`${provider}: an error whose message echoes content is not logged or returned`, async () => {
+      for (const status of [400, 429, 500]) {
+        const handle = relay(provider, status, { error: { code: status, status: "INVALID_ARGUMENT", type: "invalid_request_error", message: `${c.error} ${c.content}` } });
+        const captured = captureAllOutput();
+        const res = await handle(post(body), { requestId: `zr-${provider}-${status}` });
+        const text = await res.text();
+        vi.restoreAllMocks();
+        expect(res.status).toBeGreaterThanOrEqual(400);
+        assertNoLeak([...captured, text], [c.error, c.content, c.question, c.path]);
+      }
+    });
+  }
+});
 
 describe.skipIf(!hasKey)("zero retention: deployed Netlify Function entry, real Anthropic call", () => {
   it("a real bulk-read leaks nothing, even with ANTHROPIC_LOG=debug", async () => {

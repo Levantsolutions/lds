@@ -18,12 +18,14 @@ import {
   createStripeGateway,
   json,
   loadAuthConfig,
+  loadRelayConfig,
   loadPepper,
   redirect,
   refuseLiveStripeKeys,
   sharedDb,
   type Db,
 } from "../../packages/core/src/index";
+import { availableProviders } from "../../packages/providers/src/index";
 
 export const logger = createLogger();
 
@@ -64,7 +66,14 @@ async function build(): Promise<App> {
     db,
     billing,
     auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),
-    console: createConsoleRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test" }),
+    console: createConsoleRoutes({
+      db,
+      siteUrl: config.siteUrl,
+      pepper,
+      keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test",
+      availableProviders: availableProviders(),
+      deadlineSeconds: Math.round(loadRelayConfig().deadlineMs / 1000),
+    }),
   };
 }
 

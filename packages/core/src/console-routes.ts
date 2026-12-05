@@ -6,12 +6,25 @@
  *   GET  /api/usage/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Area/City&limit=25 (requests listed, up to 200)
  *   GET  /api/keys            POST /api/keys {name}      POST /api/keys/revoke {id}
  *   GET  /api/wallet
+ *   GET  /api/models          POST /api/models {provider, read: {model, effort}, write: {model, effort}}
  */
-import { listInputPrice, PRICES_AS_OF } from "../../providers/src/index";
+import {
+  CATALOG,
+  EFFORT_LABELS,
+  OTHER_PRICES_AS_OF,
+  PLATFORM_MARGIN,
+  PRICES_AS_OF,
+  findModel,
+  findProvider,
+  listInputPrice,
+  listOutputPrice,
+  type HostedProviderId,
+} from "../../providers/src/index";
 import { apiError, requirePost } from "./api";
 import type { Db } from "./db";
 import { json, readBodyLimited } from "./http";
 import { createApiKey, listApiKeys, revokeApiKey, type KeyEnv } from "./keys";
+import { effectiveChoice, isEffort, type ModelChoice } from "./routing";
 import { readSession, type Session } from "./sessions";
 
 /** The model a customer's coding agent would otherwise have used to read the files; its list input price values the savings. */
@@ -27,7 +40,16 @@ export interface ConsoleDeps {
   siteUrl: string;
   pepper: Buffer;
   keyEnv: KeyEnv;
+  /** Providers with a server key set; only these can be chosen. */
+  availableProviders: readonly HostedProviderId[];
+  /** Seconds a request may run (shown beside the effort setting). */
+  deadlineSeconds: number;
 }
+
+/** Customer price per million tokens: list price plus the platform margin, to the tenth of a cent. */
+const customerPrice = (usd: number) => Math.round(usd * (1 + PLATFORM_MARGIN) * 1000) / 1000;
+
+const BAD_REQUEST = "Something was wrong with that request. Please reload the page and try again.";
 
 function validTimeZone(tz: string | null): string {
   if (!tz || tz.length > 64) return "UTC";
@@ -214,5 +236,76 @@ export function createConsoleRoutes(deps: ConsoleDeps) {
     });
   }
 
-  return { usageSummary, keys, revokeKey, wallet };
+  async function storedChoice(userId: string): Promise<ModelChoice | null> {
+    const { rows } = await db.query<{ provider: string; bulk_read_model: string | null; bulk_read_effort: string | null; code_write_model: string | null; code_write_effort: string | null }>(
+      "SELECT provider, bulk_read_model, bulk_read_effort, code_write_model, code_write_effort FROM provider_configs WHERE user_id = $1",
+      [userId],
+    );
+    const r = rows[0];
+    return r ? { provider: r.provider, readModel: r.bulk_read_model, readEffort: r.bulk_read_effort, writeModel: r.code_write_model, writeEffort: r.code_write_effort } : null;
+  }
+
+  /** The AI model page: what can be chosen, and what this account uses now. */
+  async function models(req: Request): Promise<Response> {
+    const available = deps.availableProviders;
+    if (req.method === "GET") {
+      const s = await signedIn(req);
+      if (s instanceof Response) return s;
+      return json(200, {
+        providers: CATALOG.map((p) => ({
+          id: p.id,
+          label: p.label,
+          available: available.includes(p.id),
+          recommended: p.recommended,
+          models: p.models.map((m) => ({
+            id: m.id,
+            label: m.label,
+            blurb: m.blurb,
+            efforts: m.efforts.map((e) => ({ id: e, label: EFFORT_LABELS[e] })),
+            default_effort: m.defaultEffort,
+            price: { read_usd_per_mtok: customerPrice(listInputPrice(m.id)), write_usd_per_mtok: customerPrice(listOutputPrice(m.id)) },
+          })),
+        })),
+        choice: effectiveChoice(await storedChoice(s.userId), available),
+        deadline_seconds: deps.deadlineSeconds,
+        prices_as_of: OTHER_PRICES_AS_OF > PRICES_AS_OF ? OTHER_PRICES_AS_OF : PRICES_AS_OF,
+      });
+    }
+
+    const s = await requirePost(db, req, deps.siteUrl);
+    if (s instanceof Response) return s;
+    let body: { provider?: unknown; read?: { model?: unknown; effort?: unknown }; write?: { model?: unknown; effort?: unknown } };
+    try {
+      body = JSON.parse(await readBodyLimited(req, 2_048));
+    } catch {
+      return apiError(400, "invalid_request", BAD_REQUEST);
+    }
+    const provider = typeof body?.provider === "string" ? findProvider(body.provider) : undefined;
+    if (!provider) return apiError(400, "invalid_request", BAD_REQUEST);
+    if (!available.includes(provider.id)) return apiError(409, "provider_unavailable", `${provider.label} isn't available yet. Please pick another provider.`);
+    const mode = (m: typeof body.read) => {
+      const model = typeof m?.model === "string" ? findModel(provider.id, m.model) : undefined;
+      const effort = m?.effort;
+      return model && isEffort(effort) && model.efforts.includes(effort) ? { model: model.id, effort } : null;
+    };
+    const read = mode(body.read);
+    const write = mode(body.write);
+    if (!read || !write) return apiError(400, "invalid_request", BAD_REQUEST);
+
+    await db.tx(async (q) => {
+      await q.query(
+        `INSERT INTO provider_configs (user_id, provider, bulk_read_model, bulk_read_effort, code_write_model, code_write_effort, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now())
+         ON CONFLICT (user_id) DO UPDATE SET provider = $2, bulk_read_model = $3, bulk_read_effort = $4, code_write_model = $5, code_write_effort = $6, updated_at = now()`,
+        [s.userId, provider.id, read.model, read.effort, write.model, write.effort],
+      );
+      await q.query("INSERT INTO audit_log (actor_user_id, action, target_user_id, details) VALUES ($1, 'model.changed', $1, $2)", [
+        s.userId,
+        JSON.stringify({ provider: provider.id, read_model: read.model, read_effort: read.effort, write_model: write.model, write_effort: write.effort }),
+      ]);
+    });
+    return json(200, { choice: effectiveChoice({ provider: provider.id, readModel: read.model, readEffort: read.effort, writeModel: write.model, writeEffort: write.effort }, available) });
+  }
+
+  return { usageSummary, keys, revokeKey, wallet, models };
 }

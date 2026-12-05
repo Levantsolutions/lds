@@ -2,18 +2,20 @@
  * Deterministic in-memory provider for tests and offline development.
  * Token counts are estimated as characters / 4.
  */
-import type { DelegationRequest, DelegationResult, ProviderAdapter } from "./types";
+import type { DelegationRequest, DelegationResult, ProviderAdapter, ProviderId } from "./types";
 
 export type MockResponder = (req: DelegationRequest) => string | Promise<string>;
 
 export class MockAdapter implements ProviderAdapter {
-  readonly id = "mock" as const;
+  readonly id: ProviderId;
   readonly calls: Array<{ model: string; effort: string; systemChars: number; userChars: number; json: boolean }> = [];
 
   constructor(
     private readonly respond: MockResponder = () => "- `Mock` — mock.ts:1 — mock answer",
-    private readonly opts: { delayMs?: number | ((req: DelegationRequest) => number); model?: string } = {},
-  ) {}
+    private readonly opts: { delayMs?: number | ((req: DelegationRequest) => number); model?: string; id?: ProviderId } = {},
+  ) {
+    this.id = opts.id ?? "mock";
+  }
 
   async send(req: DelegationRequest): Promise<DelegationResult> {
     this.calls.push({
