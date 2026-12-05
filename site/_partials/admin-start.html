@@ -1,0 +1,62 @@
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell admin" id="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Admin">
+    <a class="brand" href="/admin/" aria-label="Less Usage admin home">
+      <!-- @include brand-mark -->
+    </a>
+    <div class="admin-tag">Admin</div>
+    <nav class="nav" aria-label="Admin sections">
+      <ul class="nav-list">
+        <li data-perm="*" hidden><a class="nav-link" data-nav="overview" href="/admin/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Dashboard</a></li>
+      </ul>
+      <div class="nav-group" hidden data-group-wrap="panel">
+        <button class="nav-group-title" type="button" aria-expanded="true" aria-controls="nav-panel" data-group="admin-panel">Control panel<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="nav-list" id="nav-panel">
+          <li data-perm="customers.view" hidden><a class="nav-link" data-nav="customers" href="/admin/customers.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>Customers</a></li>
+          <li data-perm="support.view" hidden><a class="nav-link" data-nav="support" href="/admin/support.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Support</a></li>
+          <li data-perm="finance.view" hidden><a class="nav-link" data-nav="finance" href="/admin/finance.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg>Payments &amp; finance</a></li>
+          <li data-perm="reports.view" hidden><a class="nav-link" data-nav="reports" href="/admin/reports.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20h17M7 16v-5M12 16V6M17 16v-8"/></svg>Reports</a></li>
+          <li data-perm="abuse.view" hidden><a class="nav-link" data-nav="safety" href="/admin/safety.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg>Safety</a></li>
+          <li data-perm="audit.view" hidden><a class="nav-link" data-nav="audit" href="/admin/audit.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h8l4 4v13H7z"/><path d="M15 3.5v4h4M10 12h6M10 16h6"/></svg>Audit log</a></li>
+        </ul>
+      </div>
+      <div class="nav-group" hidden data-group-wrap="plane">
+        <button class="nav-group-title" type="button" aria-expanded="true" aria-controls="nav-plane" data-group="admin-plane">Control plane<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="nav-list" id="nav-plane">
+          <li data-perm="site.edit site.publish" hidden><a class="nav-link" data-nav="pages" href="/admin/pages.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/></svg>Website pages</a></li>
+          <li data-perm="site.edit site.publish" hidden><a class="nav-link" data-nav="content" href="/admin/content.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Home text &amp; banner</a></li>
+          <li data-perm="analytics.view" hidden><a class="nav-link" data-nav="analytics" href="/admin/analytics.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.5 5.2 3.5 8.5s-1 6.1-3.5 8.5c-2.5-2.4-3.5-5.2-3.5-8.5s1-6.1 3.5-8.5z"/></svg>Visitors</a></li>
+          <li data-perm="staff.manage" hidden><a class="nav-link" data-nav="team" href="/admin/team.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Team &amp; roles</a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="side-foot" aria-live="polite">
+      <div class="plan-name" id="side-role">Admin</div>
+      <div class="plan-meta" id="side-role-meta">Loading…</div>
+    </div>
+  </aside>
+  <div class="column">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-sm menu-toggle" id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="visually-hidden">Menu</span></button>
+      <ol class="crumbs" aria-label="Breadcrumb">
+        <li><a href="/admin/">Admin</a></li>
+        <li aria-current="page" id="crumb">{{title}}</li>
+      </ol>
+      <div class="topbar-end">
+        <span class="test-mode" id="test-mode" hidden title="Payments use Stripe's test mode: no real money moves.">TEST MODE</span>
+        <div class="account">
+          <button class="account-btn" id="account-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+            <span class="avatar" id="avatar" aria-hidden="true">·</span>
+            <span class="account-email" id="account-email">Account</span>
+          </button>
+          <div class="account-menu" id="account-menu" role="menu" hidden>
+            <a role="menuitem" href="/app/">My Less Usage console</a>
+            <a role="menuitem" href="/">Website</a>
+            <hr>
+            <form method="post" action="/api/auth/logout"><button role="menuitem" type="submit">Sign out</button></form>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="main" id="main" tabindex="-1">
+      <div id="view"><p class="loading">Loading…</p></div>

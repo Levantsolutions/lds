@@ -1,5 +1,5 @@
 /**
- * Netlify Edge Function for /app/*: without a session cookie, go to the home
+ * Netlify Edge Function for /app/* and /admin/*: without a session cookie, go to the home
  * page to sign in, and come back here afterwards. It only checks that the
  * cookie is present (the edge has no database); every API the page calls
  * checks the session for real.

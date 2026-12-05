@@ -69,7 +69,8 @@ async function finance(c: Ctx): Promise<Response> {
     c.db.query(
       `SELECT to_char(ts, 'YYYY-MM-DD') AS day, coalesce(sum(cost_micros) FILTER (WHERE funding = 'wallet'), 0)::bigint AS usage_revenue_micros,
               coalesce(sum(cost_micros) FILTER (WHERE funding = 'trial'), 0)::bigint AS trial_usage_micros,
-              coalesce(sum(provider_cost_micros), 0)::bigint AS provider_cost_micros
+              coalesce(sum(provider_cost_micros), 0)::bigint AS provider_cost_micros,
+              coalesce(sum(provider_cost_micros) FILTER (WHERE funding = 'wallet'), 0)::bigint AS paid_provider_cost_micros
          FROM usage_events WHERE ${IN_RANGE("ts")} GROUP BY 1 ORDER BY 1`,
       r,
     ),
@@ -102,6 +103,7 @@ async function finance(c: Ctx): Promise<Response> {
   const refunds = Number((credits.rows.find((x) => x.kind === "refund") as { micros?: string } | undefined)?.micros ?? 0);
   const usageRevenue = sum(daily.rows, "usage_revenue_micros");
   const providerCost = sum(daily.rows, "provider_cost_micros");
+  const paidProviderCost = sum(daily.rows, "paid_provider_cost_micros");
   return json(200, {
     from,
     to,
@@ -113,7 +115,9 @@ async function finance(c: Ctx): Promise<Response> {
       usage_revenue_micros: usageRevenue,
       trial_usage_micros: sum(daily.rows, "trial_usage_micros"),
       provider_cost_micros: providerCost,
-      usage_margin_micros: usageRevenue - providerCost,
+      // Free-trial use costs us but earns nothing; it's shown apart so the margin on paid use is honest.
+      trial_provider_cost_micros: providerCost - paidProviderCost,
+      usage_margin_micros: usageRevenue - paidProviderCost,
     },
     daily: daily.rows,
     invoices: invoices.rows,

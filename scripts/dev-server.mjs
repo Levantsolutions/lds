@@ -75,11 +75,15 @@ function serveStatic(urlPath, res) {
 const server = createServer(async (req, res) => {
   const started = performance.now();
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
-  const route = routes.find((r) => r.path === url.pathname);
+  // Exact paths first, then "/prefix/*" wildcards, as Netlify matches them.
+  const route =
+    routes.find((r) => r.path === url.pathname) ??
+    routes.find((r) => r.path.endsWith("/*") && url.pathname.startsWith(r.path.slice(0, -1)));
   let status = 500;
   try {
     if (!route) {
-      status = serveStatic(url.pathname, res);
+      // netlify.toml rewrite: website pages written in the admin area.
+      status = serveStatic(url.pathname.startsWith("/p/") ? "/page.html" : url.pathname, res);
       return;
     }
     const chunks = [];
@@ -98,7 +102,7 @@ const server = createServer(async (req, res) => {
     const context = {
       requestId: randomUUID(),
       ip: req.socket.remoteAddress ?? "",
-      geo: {},
+      geo: process.env.DEV_COUNTRY ? { country: { code: process.env.DEV_COUNTRY } } : {},
       site: {},
       deploy: { context: "dev" },
       params: {},

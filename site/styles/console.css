@@ -791,3 +791,291 @@ figure.card {
 .steps-list p {
   color: var(--ink-2);
 }
+
+/* Admin area ----------------------------------------------------------------------- */
+.admin-tag {
+  margin: -6px 20px 10px;
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px solid var(--side-line);
+  border-radius: 999px;
+  color: var(--side-focus);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nav-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--side-focus);
+}
+.actions.wrap {
+  flex-wrap: wrap;
+}
+.muted {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.block {
+  display: block;
+}
+.sub-head {
+  margin: 18px 0 8px;
+  font-size: 15px;
+}
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  font-size: 13px;
+}
+.grid-2.wide-left {
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  align-items: start;
+}
+.input-sm {
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.filters .input {
+  width: auto;
+  min-width: 0;
+}
+.filters input[type="search"] {
+  flex: 1 1 240px;
+}
+
+/* Bar chart: one series, one colour, a tooltip on hover, a table for screen readers. */
+.bars {
+  margin: 0;
+}
+.bars-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.bars-tip {
+  color: var(--ink);
+  font-weight: 600;
+}
+.bars-plot {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 160px;
+  padding-top: 6px;
+  border-bottom: 1px solid var(--axis);
+}
+.bar {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  height: 100%;
+  min-width: 2px;
+  cursor: default;
+}
+.bar-fill {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--series-measured);
+}
+.bar:hover .bar-fill {
+  filter: brightness(1.15);
+}
+.bars-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* Ranked list with proportional bars. */
+.rank {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.rank li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.rank-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.rank-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+}
+.rank-key,
+.rank-val {
+  position: relative;
+  z-index: 1;
+  overflow-wrap: anywhere;
+}
+.rank-val {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Weekday × hour heat map. */
+.heat {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.heat th {
+  font-weight: 500;
+  text-align: right;
+  padding-right: 4px;
+}
+.heat thead th {
+  text-align: left;
+}
+.heat td {
+  width: 22px;
+  height: 18px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--series-measured) calc(var(--a, 0) * 100%), var(--surface-2));
+}
+
+/* Support conversations. */
+.thread {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.msg {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.msg-staff {
+  background: var(--surface-2);
+}
+.msg-internal {
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
+.msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.msg-body {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.notes p {
+  margin: 0 0 4px;
+  white-space: pre-wrap;
+}
+.notes span {
+  font-size: 12px;
+}
+
+/* Roles and permissions. */
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.perm-group {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.perm-group legend {
+  padding: 0 6px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.perm-group .check {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.perm-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.dialog-wide {
+  width: min(760px, calc(100vw - 32px));
+}
+code.details {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Website page editor. */
+.editor-text {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.preview {
+  min-height: 200px;
+  overflow-wrap: anywhere;
+}
+.preview h2,
+.preview h3,
+.preview h4 {
+  margin: 1em 0 0.4em;
+}
+.preview blockquote {
+  margin: 0.8em 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+@media (max-width: 900px) {
+  .grid-2.wide-left,
+  .perm-grid {
+    grid-template-columns: 1fr;
+  }
+}

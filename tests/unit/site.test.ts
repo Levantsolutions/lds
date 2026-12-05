@@ -34,9 +34,26 @@ afterAll(() => rmSync(out, { recursive: true, force: true }));
 const csp = (html: string) => /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1] ?? "";
 
 describe("the built site", () => {
-  it("has every console page, the home page and checkout", () => {
+  it("has every console page, the admin pages, the home page and checkout", () => {
+    const admin = ["index", "customers", "customer", "support", "ticket", "finance", "reports", "safety", "audit", "pages", "page", "content", "analytics", "team", "accept"].map((p) => `admin/${p}.html`);
     expect(Object.keys(pages).sort()).toEqual(
-      ["app/billing.html", "app/connect.html", "app/index.html", "app/install.html", "app/keys.html", "app/models.html", "app/settings.html", "app/usage.html", "app/wallet.html", "checkout/index.html", "index.html", "privacy.html"].sort(),
+      [
+        ...admin,
+        "app/billing.html",
+        "app/connect.html",
+        "app/help.html",
+        "app/index.html",
+        "app/install.html",
+        "app/keys.html",
+        "app/models.html",
+        "app/settings.html",
+        "app/usage.html",
+        "app/wallet.html",
+        "checkout/index.html",
+        "index.html",
+        "page.html",
+        "privacy.html",
+      ].sort(),
     );
     for (const [name, html] of Object.entries(pages)) {
       expect(html, name).not.toContain("<!-- @include");
@@ -85,6 +102,21 @@ describe("the built site", () => {
       for (const tag of html.match(/<script\b[^>]*>/g) ?? []) expect(tag, name).toMatch(/\bsrc="\/scripts\/[a-z-]+\.js"/);
       expect(html, name).not.toMatch(/\son[a-z]+\s*=/i);
       expect(html, name).not.toMatch(/style="/);
+    }
+  });
+
+  it("keeps the admin area out of search engines and hides every admin link until the server says it's allowed", () => {
+    for (const [name, html] of Object.entries(pages)) {
+      if (!name.startsWith("admin/")) continue;
+      expect(html, name).toContain('<meta name="robots" content="noindex">');
+      for (const li of html.match(/<li data-perm="[^"]+"[^>]*>/g) ?? []) expect(li, name).toContain("hidden");
+    }
+  });
+
+  it("never writes HTML strings into a page from a script", () => {
+    for (const f of walk(join(out, "scripts"))) {
+      const js = readFileSync(f, "utf8");
+      expect(js, f).not.toMatch(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write/);
     }
   });
 });

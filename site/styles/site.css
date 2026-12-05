@@ -241,3 +241,62 @@
     padding: 40px 0;
   }
 }
+
+/* Announcement banner and menus set in the admin area ------------------------------- */
+.announce {
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.announce a {
+  color: inherit;
+}
+.announce-info {
+  background: var(--info-soft);
+  color: var(--info);
+}
+.announce-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.announce-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-left: auto;
+  margin-right: 18px;
+}
+.site-nav a {
+  color: var(--band-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.site-nav a:hover {
+  text-decoration: underline;
+}
+.foot-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 8px;
+}
+.head-link {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .site-head {
+    flex-wrap: wrap;
+  }
+  .site-nav {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    gap: 14px;
+    font-size: 14px;
+  }
+}

@@ -2,6 +2,7 @@
 import { getJSON, type Me } from "../lib/api";
 import { $, notice } from "../lib/dom";
 import { date } from "../lib/format";
+import { startPublic } from "../lib/public";
 
 const OUTCOMES: Record<string, ["info" | "warn" | "bad", string, string]> = {
   cancelled: ["info", "Sign-in cancelled", "No problem. You can start again whenever you like."],
@@ -20,6 +21,7 @@ function safeReturn(v: string | null): string | null {
 }
 
 async function main(): Promise<void> {
+  startPublic();
   const q = new URLSearchParams(location.search);
   const outcome = q.get("auth");
   const msg = outcome ? OUTCOMES[outcome] : undefined;

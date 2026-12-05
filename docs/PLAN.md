@@ -308,8 +308,9 @@ no extra table. Cost columns are `NUMERIC` with sub-cent precision; a Haiku read
    <date>" card with one primary action, *Open console*. First-time users go to the one-screen onboarding.
 6. **CSRF.** SameSite=Lax, plus an `Origin` check and a custom header on every state-changing call.
 7. **Logout.** Clears the session, then calls Auth0 logout.
-8. **Admins.** Same login, plus an `admin_users` role checked server-side on every admin endpoint. MFA is
-   required for admins (enforced by an Auth0 Action and checked through the `amr` claim) — see Q10.
+8. **Admins.** Same login, plus the owner (from the environment) or a staff role, checked server-side on
+   every admin endpoint. Two-step sign-in is required (requested with `acr_values`, checked through the
+   `amr` claim) — see Q10 and section 10.
 
 *(Built, Phase 1. Every refusal lands on `/?auth=<reason>` (cancelled, expired, failed, unavailable,
 verify_email, suspended, blocked) for the home page to explain in plain words. The 10-minute sign-in
@@ -421,7 +422,7 @@ The architecture doc's tables:
 | `provider_configs` | user_id, provider, model, effort |
 | `self_host_licenses` | id, user_id, signed_license, issued_at, expires_at |
 
-Admin tables: `admin_users`, `audit_log` (append-only, enforced by a DB trigger), `credits` (the ledger),
+Admin tables: `staff_roles`, `staff_members`, `staff_invites`, `audit_log` (append-only, enforced by a DB trigger), `credits` (the ledger),
 `support_tickets`, `customer_notes`, `abuse_flags`.
 
 Tables I add, all metadata:
@@ -441,21 +442,48 @@ Every balance change is a ledger row; there are no in-place edits without a row.
 
 ---
 
-## 10. Admin control plane (Phase 1.5)
+## 10. Admin: control panel and control plane (built 2026-12-05)
 
-- Same left-sidebar console shell.
-- **Built first** (as specified): customer search, the credits ledger (credit, debit and `fee_waiver`, each with
-  a required reason, capped by role) and the audit log (written in the same transaction, *before* the action
-  takes effect).
-- **Then:**
-  - the customer profile (plan, trial and period dates, wallet, key prefixes, usage, notes, tickets, audit
-    trail, and deep links to the customer's Stripe Dashboard pages);
-  - the abuse queue with a one-call block (revoke all keys, suspend login, optionally cancel; reason required);
-  - the IP blocklist;
-  - tickets, notes and canned responses;
-  - the margin view (provider cost vs revenue);
-  - reporting (MRR, active trials, trial→paid conversion, churn, CSV export).
-- **Roles:** `superadmin`, `support`, `billing_ops`, `read_only`, enforced on the server for every endpoint.
+The owner asked for a granular control panel (customers, support, payments, password reset, account issues,
+reports, financials, invoices), a control plane (website pages and text), role-based staff accounts and
+visitor analytics. Built as static `/admin/*.html` pages in the same shell, over one API, `/api/admin/*`
+(`packages/core/src/admin/`).
+
+- **Who:** the owner is named only in the environment (`LESSUSAGE_OWNER_EMAILS`, verified address) and has
+  every permission. Everyone else is staff, invited by a one-time link (7 days, only for the invited,
+  verified address) and given one role. A role is any set of the 22 permissions the owner ticks (Customers,
+  Support, Payments, Reports, Safety, Website, Team). Only the owner can hand out team management.
+  Three starting roles: Support agent, Finance, Website editor. Switching someone off ends their sessions.
+- **Two-step sign-in** is required for the whole admin area (decision 10): `/api/auth/login?mfa=1` asks
+  Auth0 for it, and the session records it from the `amr` claim. Needs MFA switched on in Auth0.
+- **Every check is on the server**; the pages only hide what a role can't use. Every change writes an
+  `audit_log` row. Staff can't act on themselves, the owner or other staff.
+- **Customers:** search (email, ID, Stripe ID), filters, profile (account, sign-in methods, devices, plan,
+  credit, invoices from Stripe, 30-day usage, keys, notes, requests, flags, history); suspend/ban/reactivate,
+  sign out everywhere, password reset email (Auth0's change-password call; email-and-password accounts
+  only), switch off keys, private notes, credit adjustments through the ledger (reason required, $1,000 cap,
+  never below zero), cancel/resume plan, erase (identity, keys, notes and requests removed; amounts kept for
+  the books; refused while a plan will still renew). Card refunds are not offered: they move money.
+- **Support:** customers open requests from Help & support in their console (limits: 5 a day, 10 open,
+  30 messages a day); staff reply, add internal notes (never shown to the customer), set status, priority and
+  assignment, and keep saved replies. No email service: replies show on the customer's Help page with a dot
+  in their menu.
+- **Reports and financials:** sign-ups, activity, plans, models; money in (plans, top-ups), usage charged,
+  provider cost (trial share shown apart) and margin on paid use; top customers; CSV downloads (cells that
+  would be spreadsheet formulas are defused; every download is audited).
+- **Safety:** flags to review, blocked addresses (stored only as a keyed hash).
+- **Control plane:** website pages at `/p/<address>` with draft, publish, unpublish, versions and restore,
+  top/bottom menu links; editable home-page text, footer text and an announcement banner, published together.
+  Page text is a small Markdown subset rendered on the server with every character escaped, and checked again
+  in the browser against a short tag list; nothing is written as raw HTML.
+- **Visitor analytics:** cookie-free. Per page view: path, country (from Netlify's network), the visitor's
+  local hour, referring site name and device type. The IP address and browser details are never stored; a
+  visitor is a hash with a random salt that changes daily (old salts deleted). A nightly scheduled function
+  adds each finished day to daily totals and deletes the detailed rows, so raw rows live about a day.
+  Do-Not-Track and Global Privacy Control are respected.
+- **Isolation:** tests prove a signed-in customer is refused by every admin route, can't read or touch
+  another customer's support requests or keys, and that tables of human-written text have no link to relay
+  usage.
 
 ---
 

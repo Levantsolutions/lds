@@ -1,0 +1,78 @@
+/**
+ * Shared by the public pages: the published text from the admin area (home
+ * page wording, announcement banner, menu links), and one cookie-free
+ * page-view beacon.
+ */
+import { h } from "./dom";
+
+interface SiteData {
+  header: { href: string; title: string }[];
+  footer: { href: string; title: string }[];
+  content: Record<string, string>;
+}
+
+const safeLink = (href: string) => /^\/(?![/\\])/.test(href) || /^https:\/\//i.test(href);
+
+export async function applySite(): Promise<void> {
+  let s: SiteData;
+  try {
+    const res = await fetch("/api/site", { credentials: "omit" });
+    if (!res.ok) return;
+    s = (await res.json()) as SiteData;
+  } catch {
+    return; // the built-in wording stays
+  }
+  for (const el of document.querySelectorAll<HTMLElement>("[data-content]")) {
+    const v = s.content[el.dataset.content!];
+    if (v) el.textContent = v;
+  }
+  const banner = s.content["banner.text"];
+  if (banner) {
+    const tone = ["info", "good", "warn"].includes(s.content["banner.tone"] ?? "") ? s.content["banner.tone"] : "info";
+    const link = s.content["banner.link"];
+    const bar = h("div", { class: `announce announce-${tone}`, role: "note" }, h("div", { class: "wrap" }, link && safeLink(link) ? h("a", { href: link }, banner) : banner));
+    document.body.prepend(bar);
+  }
+  const head = document.querySelector(".site-head");
+  if (head && s.header.length) {
+    const nav = h("nav", { class: "site-nav", "aria-label": "Pages" }, ...s.header.map((l) => h("a", { href: l.href }, l.title)));
+    head.querySelector(".head-link")?.before(nav);
+  }
+  const foot = document.querySelector(".site-foot");
+  if (foot) {
+    if (s.content["footer.text"]) {
+      const t = foot.querySelector("[data-foot-text]") ?? foot;
+      t.textContent = s.content["footer.text"];
+    }
+    if (s.footer.length) foot.append(h("nav", { class: "foot-nav", "aria-label": "More pages" }, ...s.footer.map((l) => h("a", { href: l.href }, l.title))));
+  }
+}
+
+/** One page view: the path, the referring site, the time zone and screen width. No cookies or identifiers. */
+export function countView(): void {
+  try {
+    if (navigator.doNotTrack === "1" || (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
+    let first = false;
+    try {
+      first = !sessionStorage.getItem("lu.visit");
+      sessionStorage.setItem("lu.visit", "1");
+    } catch {
+      first = true;
+    }
+    const body = JSON.stringify({
+      p: location.pathname,
+      r: first ? document.referrer : "",
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      w: window.innerWidth,
+      n: first,
+    });
+    void fetch("/api/collect", { method: "POST", keepalive: true, credentials: "omit", headers: { "content-type": "application/json" }, body }).catch(() => {});
+  } catch {
+    /* never get in the way of the page */
+  }
+}
+
+export function startPublic(): void {
+  void applySite();
+  countView();
+}

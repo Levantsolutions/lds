@@ -15,4 +15,5 @@ export function createAdminApi(deps: AdminDeps) {
 export { ALL_PERMISSIONS, PERMISSIONS, ownerEmails, type Permission } from "./rbac";
 export { createAdminStripe, auth0PasswordReset } from "./stripe";
 export { CONTENT_KEYS } from "./site";
+export { csvCell, toCsv } from "./reports";
 export type { AdminDeps, AdminStripe, AdminInvoice } from "./router";

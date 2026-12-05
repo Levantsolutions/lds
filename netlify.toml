@@ -34,6 +34,20 @@
   path = "/app/*"
   function = "guard"
 
+# The admin area too. Accepting an invitation is left open: that page asks the
+# person to sign in itself, so the invitation in the link isn't lost.
+[[edge_functions]]
+  path = "/admin/*"
+  excludedPath = "/admin/accept.html"
+  function = "guard"
+
+# Website pages written in the admin area: /p/<address> is served by one page
+# that loads the published text.
+[[redirects]]
+  from = "/p/*"
+  to = "/page.html"
+  status = 200
+
 # The Claude desktop add-on: always downloaded (never shown in the browser), and
 # always the newest build.
 [[headers]]

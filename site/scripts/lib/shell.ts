@@ -50,7 +50,7 @@ function writePref(key: string, value: string): void {
   }
 }
 
-function wireMenus(): void {
+export function wireMenus(): void {
   const btn = $("#account-btn");
   const menu = $("#account-menu");
   const close = () => {
@@ -117,6 +117,13 @@ export async function startShell(): Promise<Me> {
   $("#account-btn").setAttribute("aria-label", `Account menu for ${email}`);
   $("#test-mode").hidden = !me.stripe_test_mode;
   showSidePlan(me);
+  // A dot on "Help & support" when the team has replied and it's the customer's turn.
+  void getJSON<{ tickets: { status: string }[] }>("/api/support")
+    .then((r) => {
+      const dot = document.getElementById("help-dot");
+      if (dot) dot.hidden = !r.tickets.some((t) => t.status === "waiting");
+    })
+    .catch(() => {});
   return me;
 }
 
