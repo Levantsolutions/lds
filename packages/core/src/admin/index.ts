@@ -16,4 +16,4 @@ export { ALL_PERMISSIONS, PERMISSIONS, ownerEmails, type Permission } from "./rb
 export { createAdminStripe, auth0PasswordReset } from "./stripe";
 export { CONTENT_KEYS } from "./site";
 export { csvCell, toCsv } from "./reports";
-export type { AdminDeps, AdminStripe, AdminInvoice } from "./router";
+export type { AdminDeps, AdminStripe, AdminInvoice, AdminCharge } from "./router";
