@@ -17,6 +17,14 @@ export function json(status: number, body: unknown, headers: Record<string, stri
   });
 }
 
+/** A file to save (a CSV export), with the same security headers. */
+export function download(body: string, filename: string, type = "text/csv; charset=utf-8"): Response {
+  return new Response(body, {
+    status: 200,
+    headers: { ...SECURITY_HEADERS, "content-type": type, "content-disposition": `attachment; filename="${filename.replace(/[^A-Za-z0-9._-]/g, "_")}"` },
+  });
+}
+
 /** A redirect carrying the same security headers, plus any cookies to set. */
 export function redirect(location: string, status: 302 | 303 = 302, cookies: string[] = []): Response {
   const headers = new Headers({ ...SECURITY_HEADERS, location });

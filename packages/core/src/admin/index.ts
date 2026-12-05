@@ -1,0 +1,18 @@
+/** The admin API: every route of the control panel and control plane. */
+import { customerRoutes } from "./customers";
+import { reportRoutes } from "./reports";
+import { createAdminRouter, type AdminDeps, type Route } from "./router";
+import { siteRoutes } from "./site";
+import { staffRoutes } from "./staff";
+import { supportRoutes } from "./support";
+
+export const ADMIN_ROUTES: Route[] = [...staffRoutes, ...customerRoutes, ...supportRoutes, ...reportRoutes, ...siteRoutes];
+
+export function createAdminApi(deps: AdminDeps) {
+  return createAdminRouter(deps, ADMIN_ROUTES);
+}
+
+export { ALL_PERMISSIONS, PERMISSIONS, ownerEmails, type Permission } from "./rbac";
+export { createAdminStripe, auth0PasswordReset } from "./stripe";
+export { CONTENT_KEYS } from "./site";
+export type { AdminDeps, AdminStripe, AdminInvoice } from "./router";

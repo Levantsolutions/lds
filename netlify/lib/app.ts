@@ -10,7 +10,13 @@
 import type { Context } from "@netlify/functions";
 import {
   apiError,
+  auth0PasswordReset,
+  createAdminApi,
+  createAdminStripe,
   createAuthRoutes,
+  createCollector,
+  createSiteRoutes,
+  createSupportRoutes,
   createBillingRoutes,
   createConnectRoutes,
   createConsoleRoutes,
@@ -21,6 +27,7 @@ import {
   loadAuthConfig,
   loadRelayConfig,
   loadPepper,
+  ownerEmails,
   redirect,
   refuseLiveStripeKeys,
   sharedDb,
@@ -39,6 +46,10 @@ export interface App {
   connect: ReturnType<typeof createConnectRoutes>;
   /** Null until Stripe test keys are configured. */
   billing: Billing | null;
+  admin: ReturnType<typeof createAdminApi>;
+  support: ReturnType<typeof createSupportRoutes>;
+  site: ReturnType<typeof createSiteRoutes>;
+  collect: ReturnType<typeof createCollector>;
 }
 
 let app: Promise<App> | null = null;
@@ -63,10 +74,29 @@ async function build(): Promise<App> {
     });
   }
   const oidc = createOidcClient(config.oidc);
+  const auth0Domain = new URL(config.oidc.issuer).hostname;
+  const admin = createAdminApi({
+    db,
+    siteUrl: config.siteUrl,
+    pepper,
+    owners: ownerEmails(),
+    // Two-step sign-in for the admin area (PLAN decision 10). Only for testing may it be switched off.
+    requireMfa: process.env.LESSUSAGE_ADMIN_REQUIRE_MFA !== "0",
+    stripe: process.env.STRIPE_SECRET_KEY ? createAdminStripe(process.env.STRIPE_SECRET_KEY) : null,
+    passwordReset: auth0PasswordReset({
+      domain: auth0Domain,
+      clientId: config.oidc.clientId,
+      connection: process.env.LESSUSAGE_AUTH0_DB_CONNECTION || "Username-Password-Authentication",
+    }),
+  });
   const onSignedUp = billing ? (userId: string) => billing.ensureStripeTrial(userId) : undefined;
   return {
     db,
     billing,
+    admin,
+    support: createSupportRoutes({ db, siteUrl: config.siteUrl }),
+    site: createSiteRoutes({ db }),
+    collect: createCollector({ db, siteUrl: config.siteUrl }),
     auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),
     connect: createConnectRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test" }),
     console: createConsoleRoutes({
@@ -83,6 +113,8 @@ async function build(): Promise<App> {
 export interface Meta {
   requestId: string;
   ip?: string;
+  /** Two-letter country from the hosting network (Netlify's geo data). */
+  country?: string;
 }
 
 const failed = () => json(500, { error: { code: "internal", message: "Something went wrong on our side. Please try again in a few minutes." } });
@@ -95,7 +127,7 @@ const failed = () => json(500, { error: { code: "internal", message: "Something 
 export function serve(handler: (app: App, req: Request, meta: Meta) => Promise<Response>, opts: { page?: boolean } = {}) {
   const fail = () => (opts.page ? redirect("/?auth=unavailable") : failed());
   return async (req: Request, context: Context): Promise<Response> => {
-    const meta: Meta = { requestId: context.requestId || crypto.randomUUID(), ip: context.ip };
+    const meta: Meta = { requestId: context.requestId || crypto.randomUUID(), ip: context.ip, country: context.geo?.country?.code };
     let ready: App;
     try {
       ready = await (app ??= build());

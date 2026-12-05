@@ -39,11 +39,14 @@ export class OidcError extends Error {
 }
 
 export interface OidcClient {
-  authorizationUrl(p: { state: string; nonce: string; codeChallenge: string; connection?: string; screenHint?: string; loginHint?: string }): Promise<string>;
+  authorizationUrl(p: { state: string; nonce: string; codeChallenge: string; connection?: string; screenHint?: string; loginHint?: string; mfa?: boolean }): Promise<string>;
   /** Exchanges the code and returns the verified claims. Throws OidcError. */
   exchange(code: string, codeVerifier: string, nonce: string): Promise<IdClaims>;
   logoutUrl(returnTo: string): Promise<string>;
 }
+
+/** The OpenID policy value that asks the sign-in page for two-step verification. */
+export const MFA_ACR = "http://schemas.openid.net/pape/policies/2007/06/multi-factor";
 
 export function pkceChallenge(verifier: string): string {
   return createHash("sha256").update(verifier).digest("base64url");
@@ -95,6 +98,8 @@ export function createOidcClient(cfg: OidcConfig, opts: { fetch?: typeof fetch; 
         connection: p.connection,
         screen_hint: p.screenHint,
         login_hint: p.loginHint,
+        // Asks Auth0 for two-step verification (the admin area needs it).
+        acr_values: p.mfa ? MFA_ACR : undefined,
       };
       for (const [k, v] of Object.entries(params)) if (v) u.searchParams.set(k, v);
       return u.toString();

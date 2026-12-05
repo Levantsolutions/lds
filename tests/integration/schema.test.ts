@@ -17,10 +17,10 @@ afterAll(async () => {
 
 const REVIEWED: Record<string, string[]> = {
   abuse_flags: ["id", "user_id", "kind", "created_at", "resolved_at"],
-  admin_users: ["user_id", "role", "created_at"],
   api_keys: ["id", "user_id", "name", "prefix", "key_hash", "created_at", "last_used_at", "revoked_at"],
   audit_log: ["id", "ts", "actor_user_id", "action", "target_user_id", "details"],
   connect_codes: ["id", "device_hash", "user_code", "app", "platform", "ip_hash", "created_at", "expires_at", "decided_by", "decided_at", "allowed", "claimed_at", "api_key_id", "offered", "also"],
+  customer_notes: ["id", "user_id", "author_id", "body", "created_at"],
   credits: ["id", "user_id", "ts", "delta_micros", "kind", "ref", "actor_user_id"],
   install_codes: ["code_hash", "user_id", "created_at", "expires_at", "used_at"],
   invoices: ["id", "user_id", "amount_micros", "currency", "paid_at", "period_start", "period_end"],
@@ -30,7 +30,19 @@ const REVIEWED: Record<string, string[]> = {
   schema_migrations: ["version", "applied_at"],
   self_host_licenses: ["id", "user_id", "signed_license", "issued_at", "expires_at"],
   sessions: ["token_hash", "user_id", "mfa", "created_at", "last_seen_at", "expires_at", "revoked_at"],
+  site_content: ["key", "draft", "published", "updated_by", "updated_at", "published_at"],
+  site_page_versions: ["id", "page_id", "title", "summary", "body", "published_by", "published_at"],
+  site_pages: ["id", "slug", "title", "summary", "body", "nav", "nav_order", "published_title", "published_summary", "published_body", "published_at", "updated_by", "created_at", "updated_at"],
+  site_view_daily: ["day", "dim", "key", "views", "visitors", "visits"],
+  site_view_salts: ["day", "salt"],
+  site_views: ["id", "ts", "path", "country", "local_hour", "referrer", "device", "visitor", "new_visit"],
+  staff_invites: ["id", "email", "role_id", "token_hash", "invited_by", "created_at", "expires_at", "accepted_by", "accepted_at", "revoked_at"],
+  staff_members: ["user_id", "role_id", "status", "added_by", "created_at", "updated_at"],
+  staff_roles: ["id", "name", "description", "permissions", "created_at", "updated_at"],
   stripe_events: ["id", "type", "received_at", "processed_at"],
+  support_canned: ["id", "title", "body", "created_by", "updated_at"],
+  support_messages: ["id", "ticket_id", "author_id", "from_staff", "internal", "body", "created_at"],
+  support_tickets: ["id", "number", "user_id", "subject", "category", "status", "priority", "assigned_to", "created_at", "updated_at", "closed_at"],
   subscriptions: ["id", "user_id", "plan", "status", "stripe_subscription_id", "trial_ends_at", "current_period_end", "cancel_at_period_end", "created_at", "updated_at", "stripe_event_at", "has_payment_method"],
   usage_events: [
     "id", "user_id", "api_key_id", "ts", "mode", "provider", "model", "status", "error_code", "funding",
@@ -54,10 +66,25 @@ describe("schema", () => {
     for (const [table, cols] of Object.entries(REVIEWED)) expect(actual[table]?.slice().sort(), table).toEqual(cols.slice().sort());
   });
 
+  // Text people write to each other or for the website, never relay content:
+  // support conversations, staff notes about a customer, and website pages.
+  const HUMAN_TEXT = ["support_messages", "support_canned", "customer_notes", "site_pages", "site_page_versions", "site_content"];
+
   it("no column is named like request or response content", async () => {
     const { rows } = await t.db.query<{ name: string }>("SELECT table_name || '.' || column_name AS name FROM information_schema.columns WHERE table_schema = 'public'");
     const contentLike = /(content|payload|question|answer|prompt$|prompt_text|file|source|spec|body|snippet|excerpt|request|response)/i;
-    expect(rows.map((r) => r.name).filter((n) => contentLike.test(n))).toEqual([]);
+    const flagged = rows.map((r) => r.name).filter((n) => contentLike.test(n) && !HUMAN_TEXT.includes(n.split(".")[0]!));
+    expect(flagged).toEqual([]);
+  });
+
+  it("tables of human-written text have no link to relay usage", async () => {
+    const { rows } = await t.db.query<{ name: string }>(
+      `SELECT tc.table_name AS name FROM information_schema.table_constraints tc
+         JOIN information_schema.constraint_column_usage cu ON cu.constraint_name = tc.constraint_name
+        WHERE tc.constraint_type = 'FOREIGN KEY' AND cu.table_name IN ('usage_events', 'api_keys', 'connect_codes') AND tc.table_name = ANY ($1)`,
+      [HUMAN_TEXT],
+    );
+    expect(rows).toEqual([]);
   });
 
   it("the audit log can't be changed or emptied", async () => {

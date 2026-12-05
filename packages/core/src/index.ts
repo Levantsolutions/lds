@@ -18,3 +18,8 @@ export * from "./billing";
 export * from "./billing-routes";
 export * from "./console-routes";
 export * from "./connect";
+export * from "./admin/index";
+export * from "./support-routes";
+export * from "./site-routes";
+export * from "./analytics";
+export * from "./markdown";

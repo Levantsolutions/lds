@@ -143,6 +143,7 @@ export function createAuthRoutes(deps: AuthDeps) {
         connection: connection && CONNECTIONS.has(connection) ? connection : undefined,
         screenHint: screenHint === "signup" || screenHint === "login" ? screenHint : undefined,
         loginHint: loginHint.length <= 254 && EMAIL.test(loginHint) ? loginHint : undefined,
+        mfa: url.searchParams.get("mfa") === "1",
       });
       log.status = 302;
       return redirect(location, 302, [hostCookie(SIGNIN_COOKIE, sealed, SIGNIN_SECONDS)]);
