@@ -59,6 +59,36 @@ the account's saved choice (migration 0005). A provider becomes selectable once 
 (`OPENAI_API_KEY`, `GEMINI_API_KEY`) is set in Netlify. Not yet tried against the real OpenAI and Google APIs: that
 needs those keys.
 
+**Done 2026-12-05: one-click connect.** An app asks `POST /api/connect/start` for a code and opens
+`/app/connect.html?code=…`; the signed-in customer clicks **Allow**; the app collects its own key once from
+`POST /api/connect/poll` (codes last 10 minutes; device codes are stored hashed; a warning shows when the request
+came from a different network). Migration 0006. The key is saved in `~/.config/lessusage/config` (owner-only),
+shared by every Less Usage tool on the computer.
+
+**Done 2026-12-05: Claude desktop add-on** (`dist/downloads/less-usage.mcpb`, built on every deploy). Tools:
+ask_about_files, write_file, list_files, read_lines, less_usage_status. Reads only the folders chosen at install,
+never secret files; opens the Allow page by itself on first start.
+
+**Done 2026-12-05: editor extension** (`dist/downloads/less-usage.vsix`, built on every deploy) for VS Code,
+Grok Build (Cursor) and Devin Desktop (Windsurf). On **Connect** → **Allow** it:
+- keeps the Less Usage program (`client/agent`, one bundled file) in a fixed per-user folder;
+- gives VS Code the MCP server through `vscode.lm.registerMcpServerDefinitionProvider` (nothing written);
+- adds the server, and a large-file read hook where the app has one, to the other apps found:
+  Claude Code (`~/.claude.json` + `PreToolUse` Read hook in `~/.claude/settings.json`), Codex (`config.toml`
+  block), Gemini CLI (`~/.gemini/settings.json`), Grok Build (`~/.cursor/mcp.json` + `beforeReadFile` hook),
+  Devin Desktop / Windsurf (`mcp_config.json`);
+- touches only its own entries, keeps a one-time backup of each file, skips files it can't safely edit, and takes
+  everything out again from the status-bar menu or on uninstall.
+The read hook (`client/node/src/guard.ts`) follows the terminal plugin's rules: whole reads of large text files
+only; steps aside when not connected, after account or provider failures, and for a file the tool just failed on.
+Runs on the computer's Node 18+ when found, otherwise on the editor's own runtime (`ELECTRON_RUN_AS_NODE=1`).
+
+Still to check on real installs (not reachable from the build machine): the extension inside real VS Code, Grok
+Build and Devin Desktop; Grok Build's `beforeReadFile` answer fields beyond `permission`; Devin Desktop's settings
+path; Gemini CLI's read hook (not added yet, only its MCP server); Codex reads files through shell commands, so it
+gets the tools but no read hook. Publishing to the VS Code Marketplace and Open VSX (free, needs the owner's
+publisher account) would turn the download into a single Install button.
+
 ---
 
 ## 1. Decisions taken without asking (framework, layout, naming)

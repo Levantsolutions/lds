@@ -10,7 +10,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { readConfig, updateConfig, type ClientConfig } from "./config";
 import type { Connector } from "./connect";
-import { FileError, Folders, LARGE_BYTES, LARGE_LINES, collect, countLines, displayPath, isBinary, isSecretPath, readText, walk } from "./files";
+import { FileError, Folders, LARGE_BYTES, LARGE_LINES, collect, countLines, displayPath, expandHome, isBinary, isSecretPath, readText, walk } from "./files";
+import { recordFailure, recordSuccess } from "./guard";
 import { commas, delegate, dollars, type DelegateReply } from "./relay";
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -64,11 +65,21 @@ function footer(reply: DelegateReply, what: string): string {
   return `Less Usage ${what}. About ${commas(saved)} tokens stayed out of this chat (estimated). Cost: ${cost}.`;
 }
 
-async function callRelay(ctx: ToolContext, body: Parameters<typeof delegate>[2], fallback: string): Promise<{ reply: DelegateReply } | ToolResult> {
+/** Where the agent asked to look, as absolute paths, for the read hook's "let this file through" list. */
+function asked(inputs: string[], ctx: ToolContext): string[] {
+  const base = ctx.folders.roots[0] ?? process.cwd();
+  return inputs.filter((p) => typeof p === "string" && p).map((p) => path.resolve(base, expandHome(p.trim())));
+}
+
+async function callRelay(ctx: ToolContext, body: Parameters<typeof delegate>[2], fallback: string, paths: string[]): Promise<{ reply: DelegateReply } | ToolResult> {
   const k = await ensureKey(ctx);
   if (!("key" in k)) return k;
   const r = await delegate(ctx.endpoint, k.key, body, { userAgent: ctx.userAgent, fetch: ctx.fetch });
-  if (r.ok) return { reply: r.reply };
+  if (r.ok) {
+    recordSuccess();
+    return { reply: r.reply };
+  }
+  recordFailure(r.code, r.message, paths);
   if (r.code === "unauthorized") {
     // The key was switched off (or belongs to an old setup): forget it, so the next ask reconnects.
     (ctx.forgetKey ?? (() => updateConfig({ api_key: null })))();
@@ -152,12 +163,15 @@ export async function askAboutFiles(ctx: ToolContext, args: { question: string; 
   try {
     files = collect(ctx.folders, args.paths ?? []);
   } catch (err) {
+    // Whatever stopped it, let the agent read these files its usual way for a while.
+    recordFailure("file", "", asked(args.paths ?? [], ctx));
     return fail(errorText(err));
   }
   const r = await callRelay(
     ctx,
     { mode: "bulk-read", question, files: files.map((f) => ({ path: f.path, content: f.content })) },
     "You can read parts of the files with read_lines instead.",
+    files.map((f) => f.abs),
   );
   if (!("reply" in r)) return r;
   const lines = files.reduce((n, f) => n + f.lines, 0);
@@ -195,6 +209,7 @@ export async function writeFile(
     ctx,
     { mode: "code-write", spec, reference: files[0]!.path, target: displayPath(target), files: files.map((f) => ({ path: f.path, content: f.content })) },
     "Nothing was saved. You can write the file yourself instead.",
+    files.map((f) => f.abs),
   );
   if (!("reply" in r)) return r;
   if (!r.reply.check?.passed) {

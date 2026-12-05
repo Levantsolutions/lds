@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // The editor extension's tests run against a stand-in for the VS Code API.
+  resolve: { alias: { vscode: new URL("./tests/helpers/fake-vscode.ts", import.meta.url).pathname } },
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",

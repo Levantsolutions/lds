@@ -1,0 +1,246 @@
+/**
+ * Less Usage for VS Code, Grok Build (Cursor) and Devin Desktop (Windsurf).
+ *
+ * After install, one notification: "Connect". The browser opens the Allow
+ * page; one click there, and Less Usage is on for this editor and for the
+ * other coding apps found on this computer (Claude Code, Codex, Gemini CLI,
+ * Cursor, Windsurf). Nothing is typed or copied.
+ *
+ * What it does on the computer:
+ *  - keeps the Less Usage program in a fixed folder (so other apps can start it);
+ *  - registers it with this editor (VS Code: through the editor's MCP API);
+ *  - adds it to the other apps' own settings, with the customer's one click,
+ *    and takes it out again with "Turn off Less Usage in other apps" or on uninstall.
+ * It never logs, and never reads files itself.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import * as vscode from "vscode";
+import { APP_LABELS, PROGRAM_FILE, connectApps, detectApps, disconnectApps, programDir, type AppId, type AppResult, type Runtime } from "../../node/src/apps";
+import { readConfig } from "../../node/src/config";
+import { Connector, type ConnectApp } from "../../node/src/connect";
+import { findNode } from "./runtime";
+
+declare const __LU_SITE__: string;
+declare const __LU_VERSION__: string;
+
+const SITE = (process.env.LESSUSAGE_ENDPOINT || (typeof __LU_SITE__ === "string" ? __LU_SITE__ : "https://lessusage.netlify.app")).replace(/\/+$/, "");
+const VERSION = typeof __LU_VERSION__ === "string" ? __LU_VERSION__ : "0.0.0-dev";
+
+const CONSENT = "lessUsage.appsConsent"; // the apps the customer turned Less Usage on for
+const SNOOZE = "lessUsage.promptSnoozedUntil";
+
+/** Which editor this is. Grok Build (ex-Cursor) and Devin Desktop (ex-Windsurf) still say so in their names. */
+function hostApp(): ConnectApp {
+  const name = vscode.env.appName.toLowerCase();
+  if (name.includes("cursor") || name.includes("grok")) return "cursor";
+  if (name.includes("windsurf") || name.includes("devin")) return "windsurf";
+  return "vscode";
+}
+
+/** The other apps that get Less Usage through their settings files. In Cursor and Windsurf, that includes the editor itself. */
+function otherApps(): AppId[] {
+  const host = hostApp();
+  const found = detectApps();
+  if ((host === "cursor" || host === "windsurf") && !found.includes(host)) found.push(host);
+  return found;
+}
+
+const hostLabel = () => ({ vscode: "VS Code", cursor: APP_LABELS.cursor, windsurf: APP_LABELS.windsurf })[hostApp() as "vscode" | "cursor" | "windsurf"];
+
+/** "A", "A and B", "A, B and C". */
+function and(labels: string[]): string {
+  return labels.length <= 1 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+}
+
+function listLabels(ids: AppId[]): string {
+  return and([...new Set([hostLabel(), ...ids.map((id) => APP_LABELS[id])])]);
+}
+
+/** Copies the program to its fixed folder when it changed, and says how to start it. */
+function installProgram(context: vscode.ExtensionContext): Runtime {
+  const src = path.join(context.extensionPath, "dist", PROGRAM_FILE);
+  const dir = programDir();
+  const dest = path.join(dir, PROGRAM_FILE);
+  try {
+    const next = fs.readFileSync(src);
+    const cur = fs.existsSync(dest) ? fs.readFileSync(dest) : null;
+    if (!cur || !cur.equals(next)) {
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${dest}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, next, { mode: 0o644 });
+      fs.renameSync(tmp, dest);
+    }
+  } catch {
+    /* keep whatever copy is there */
+  }
+  const node = findNode();
+  // Without Node on the computer, the editor's own runtime runs it.
+  return node ? { command: node, env: {}, script: dest } : { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" }, script: dest };
+}
+
+class Extension {
+  private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
+  private readonly changed = new vscode.EventEmitter<void>();
+  private runtime: Runtime;
+  private connecting = false;
+
+  constructor(private readonly context: vscode.ExtensionContext) {
+    this.runtime = installProgram(context);
+    context.subscriptions.push(this.status, this.changed);
+    this.status.command = "lessUsage.menu";
+    this.registerWithEditor();
+    context.subscriptions.push(
+      vscode.commands.registerCommand("lessUsage.connect", () => this.connect()),
+      vscode.commands.registerCommand("lessUsage.menu", () => this.menu()),
+      vscode.commands.registerCommand("lessUsage.turnOffOtherApps", () => this.turnOffOtherApps()),
+    );
+    this.refreshStatus();
+  }
+
+  private get consent(): AppId[] {
+    return this.context.globalState.get<AppId[]>(CONSENT) ?? [];
+  }
+
+  /** VS Code: offer the server through the editor's own MCP API, so nothing is written to its settings. */
+  private registerWithEditor(): void {
+    const lm = (vscode as any).lm;
+    const Def = (vscode as any).McpStdioServerDefinition;
+    if (hostApp() !== "vscode" || typeof lm?.registerMcpServerDefinitionProvider !== "function" || typeof Def !== "function") return;
+    const rt = { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } };
+    this.context.subscriptions.push(
+      lm.registerMcpServerDefinitionProvider("lessUsage", {
+        onDidChangeMcpServerDefinitions: this.changed.event,
+        provideMcpServerDefinitions: () => {
+          if (!readConfig().apiKey) return [];
+          const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === "file").map((f) => f.uri.fsPath);
+          const def = new Def("Less Usage", rt.command, [this.runtime.script, "mcp", "--app", "vscode", ...folders], rt.env, VERSION);
+          if (folders[0]) def.cwd = vscode.Uri.file(folders[0]);
+          return [def];
+        },
+      }),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => this.changed.fire()),
+    );
+  }
+
+  private refreshStatus(): void {
+    const on = !!readConfig().apiKey;
+    this.status.text = on ? "$(check) Less Usage" : "$(plug) Less Usage";
+    this.status.tooltip = on ? "Less Usage is on. Click for options." : "Less Usage isn't connected. Click to connect.";
+    this.status.show();
+  }
+
+  /** On start: keep every app's entry current, or invite the customer to connect. */
+  async start(): Promise<void> {
+    if (readConfig().apiKey) {
+      if (this.consent.length) this.applyApps(this.consent.filter((id) => otherApps().includes(id)), false);
+      else if (otherApps().length) void this.offerApps();
+      return;
+    }
+    const snoozed = this.context.globalState.get<number>(SNOOZE) ?? 0;
+    if (Date.now() < snoozed) return;
+    const choice = await vscode.window.showInformationMessage(
+      `Less Usage keeps big files out of your AI chats, so you use less of your plan. Connect it to ${listLabels(otherApps())}?`,
+      "Connect",
+      "Not now",
+    );
+    if (choice === "Connect") await this.connect();
+    else if (choice === "Not now") await this.context.globalState.update(SNOOZE, Date.now() + 7 * 86_400_000);
+  }
+
+  /** Already connected (for example, by the Claude desktop add-on): one click turns it on for the apps found. */
+  private async offerApps(): Promise<void> {
+    const apps = otherApps();
+    const choice = await vscode.window.showInformationMessage(`Less Usage is connected on this computer. Turn it on for ${listLabels(apps)}?`, "Turn on", "Not now");
+    if (choice === "Turn on") this.applyApps(apps, true);
+  }
+
+  async connect(): Promise<void> {
+    if (this.connecting) return;
+    if (readConfig().apiKey) {
+      this.applyApps(otherApps(), true);
+      return;
+    }
+    this.connecting = true;
+    try {
+      const connector = new Connector({
+        endpoint: SITE,
+        app: hostApp(),
+        userAgent: `lessusage-vscode/${VERSION}`,
+        open: (url) => {
+          void vscode.env.openExternal(vscode.Uri.parse(url));
+          return true;
+        },
+      });
+      const outcome = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: "Less Usage: click Allow in the browser window that just opened", cancellable: true },
+        async (progress, token) => {
+          let r = await connector.connect(0);
+          if (r.status === "waiting") progress.report({ message: `The page shows the code ${r.pending.userCode}.` });
+          while (r.status === "waiting" && !token.isCancellationRequested && Date.now() < r.pending.expiresAt) r = await connector.connect(2_000);
+          return token.isCancellationRequested ? null : r;
+        },
+      );
+      if (!outcome) {
+        connector.forget();
+        return;
+      }
+      if (outcome.status === "connected") {
+        this.refreshStatus();
+        this.changed.fire();
+        this.applyApps(otherApps(), true);
+      } else if (outcome.status !== "waiting") {
+        void vscode.window.showWarningMessage(`Less Usage: ${outcome.message}`, "Try again").then((c) => c && this.connect());
+      }
+    } finally {
+      this.connecting = false;
+    }
+  }
+
+  private applyApps(ids: AppId[], announce: boolean): void {
+    const results = connectApps(this.runtime, ids);
+    const ok = results.filter((r) => r.status === "connected").map((r) => r.id);
+    void this.context.globalState.update(CONSENT, [...new Set([...this.consent, ...ok])]);
+    this.refreshStatus();
+    if (!announce) return;
+    const failed = results.filter((r) => r.status === "failed");
+    const restart = ok.length ? ` Start a new chat or session in ${and(ok.map((id) => APP_LABELS[id]))} to begin saving.` : "";
+    void vscode.window.showInformationMessage(`Less Usage is on for ${listLabels(ok)}.${restart}`);
+    if (failed.length) void vscode.window.showWarningMessage(`Less Usage couldn't be added to ${failed.map(describe).join("; ")}.`);
+  }
+
+  private turnOffOtherApps(): void {
+    const results = disconnectApps(this.consent.length ? this.consent : undefined);
+    void this.context.globalState.update(CONSENT, []);
+    const off = results.filter((r) => r.status === "removed").map((r) => r.label);
+    void vscode.window.showInformationMessage(off.length ? `Less Usage is off in ${and(off)}.` : "Less Usage wasn't on in any other app.");
+  }
+
+  private async menu(): Promise<void> {
+    const on = !!readConfig().apiKey;
+    const items: Array<vscode.QuickPickItem & { run: () => unknown }> = [];
+    if (!on) items.push({ label: "$(plug) Connect Less Usage", detail: "Opens your browser to approve this computer. Nothing to copy.", run: () => this.connect() });
+    else {
+      const apps = otherApps();
+      items.push({ label: "$(check) Less Usage is on", detail: `For ${listLabels(this.consent.filter((id) => apps.includes(id)))}.`, run: () => undefined });
+      const missing = apps.filter((id) => !this.consent.includes(id));
+      if (missing.length) items.push({ label: `$(add) Turn on for ${and(missing.map((id) => APP_LABELS[id]))}`, run: () => this.applyApps(missing, true) });
+    }
+    items.push({ label: "$(link-external) Open my Less Usage account", detail: "Usage, credit, AI model and access keys.", run: () => vscode.env.openExternal(vscode.Uri.parse(`${SITE}/app/`)) });
+    if (this.consent.length) items.push({ label: "$(circle-slash) Turn off Less Usage in other apps", run: () => this.turnOffOtherApps() });
+    const pick = await vscode.window.showQuickPick(items, { title: "Less Usage" });
+    await pick?.run();
+  }
+}
+
+function describe(r: AppResult): string {
+  return `${r.label} (${r.message ?? "unknown problem"})`;
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const ext = new Extension(context);
+  void ext.start();
+}
+
+export function deactivate(): void {}
+

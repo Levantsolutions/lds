@@ -58,13 +58,19 @@ export function isSecretPath(abs: string): boolean {
 }
 
 export class Folders {
-  readonly roots: string[];
+  roots: string[] = [];
 
   constructor(allowed: string[]) {
+    this.replace(allowed);
+  }
+
+  /** Sets the allowed folders (for example, when the app's open projects change). */
+  replace(allowed: string[]): void {
     const roots: string[] = [];
     for (const a of allowed) {
       try {
-        roots.push(fs.realpathSync(expandHome(a)));
+        const real = fs.realpathSync(expandHome(a));
+        if (!roots.includes(real) && fs.statSync(real).isDirectory()) roots.push(real);
       } catch {
         /* a folder that no longer exists */
       }

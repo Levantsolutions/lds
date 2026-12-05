@@ -1,0 +1,265 @@
+/**
+ * Adds Less Usage to the coding apps on this computer, through each app's own
+ * settings file, and takes it out again. Every change:
+ *  - touches only Less Usage's own entry, keeping everything else as it was;
+ *  - is safe to repeat (running it twice changes nothing);
+ *  - keeps a one-time backup of the file as it was before Less Usage first
+ *    changed it (`<file>.lessusage-backup`);
+ *  - is written atomically, and skipped if the file can't be read safely.
+ *
+ * Where each app keeps its settings comes from its own documentation (see
+ * docs/research/agents-and-providers.md).
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { SERVER_NAME } from "./names";
+
+type Env = Record<string, string | undefined>;
+
+/** How to start the Less Usage program: a Node runtime, and the program file. */
+export interface Runtime {
+  command: string;
+  /** For an editor's built-in runtime (Electron), ELECTRON_RUN_AS_NODE=1. */
+  env: Record<string, string>;
+  script: string;
+}
+
+export type AppId = "claude_code" | "codex" | "gemini_cli" | "cursor" | "windsurf";
+
+export interface AppResult {
+  id: AppId;
+  label: string;
+  status: "connected" | "removed" | "not_found" | "failed";
+  message?: string;
+}
+
+export const APP_LABELS: Record<AppId, string> = {
+  claude_code: "Claude Code",
+  codex: "Codex",
+  gemini_cli: "Gemini CLI",
+  cursor: "Grok Build (Cursor)",
+  windsurf: "Devin Desktop (Windsurf)",
+};
+
+/** Marks Less Usage's own hook entries, so they can be found and replaced. */
+const MARK = "lessusage-agent";
+
+const home = (env: Env) => env.HOME || env.USERPROFILE || os.homedir();
+
+function paths(env: Env) {
+  const h = home(env);
+  const claudeDir = env.CLAUDE_CONFIG_DIR || path.join(h, ".claude");
+  return {
+    claudeJson: env.CLAUDE_CONFIG_DIR ? path.join(env.CLAUDE_CONFIG_DIR, ".claude.json") : path.join(h, ".claude.json"),
+    claudeDir,
+    claudeSettings: path.join(claudeDir, "settings.json"),
+    codexDir: env.CODEX_HOME || path.join(h, ".codex"),
+    geminiDir: path.join(h, ".gemini"),
+    cursorDir: path.join(h, ".cursor"),
+    windsurfFiles: [path.join(h, ".codeium", "windsurf", "mcp_config.json"), path.join(env.XDG_CONFIG_HOME || path.join(h, ".config"), "devin", "mcp_config.json")],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Safe file editing
+
+class Unreadable extends Error {}
+
+function readJson(file: string): Record<string, any> {
+  let text: string;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (err: any) {
+    if (err?.code === "ENOENT") return {};
+    throw new Unreadable(`couldn't open ${path.basename(file)}`);
+  }
+  if (!text.trim()) return {};
+  try {
+    const v = JSON.parse(text);
+    if (v && typeof v === "object" && !Array.isArray(v)) return v;
+  } catch {
+    /* fall through */
+  }
+  // Comments or hand edits we can't round-trip: leave the file alone.
+  throw new Unreadable(`${path.basename(file)} has content Less Usage can't safely change`);
+}
+
+function writeAtomic(file: string, text: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (fs.existsSync(file) && !fs.existsSync(`${file}.lessusage-backup`)) fs.copyFileSync(file, `${file}.lessusage-backup`);
+  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
+  const tmp = `${file}.lessusage-${process.pid}.tmp`;
+  fs.writeFileSync(tmp, text, { mode });
+  fs.renameSync(tmp, file);
+}
+
+function editJson(file: string, change: (j: Record<string, any>) => boolean): void {
+  const j = readJson(file);
+  if (change(j)) writeAtomic(file, `${JSON.stringify(j, null, 2)}\n`);
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function setServer(j: Record<string, any>, key: string, entry: Record<string, unknown> | null): boolean {
+  const servers = j[key] && typeof j[key] === "object" ? j[key] : {};
+  if (entry === null) {
+    if (!(SERVER_NAME in servers)) return false;
+    delete servers[SERVER_NAME];
+    j[key] = servers;
+    return true;
+  }
+  if (same(servers[SERVER_NAME], entry)) return false;
+  servers[SERVER_NAME] = entry;
+  j[key] = servers;
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Commands
+
+const q = (s: string) => `"${s.replace(/(["\\$`])/g, "\\$1")}"`;
+
+/** A shell command line for a hook. Claude Code runs hooks in a POSIX shell (Git Bash on Windows). */
+export function hookCommand(rt: Runtime, kind: string): string {
+  const envs = Object.entries(rt.env).map(([k, v]) => `${k}=${v} `).join("");
+  return `${envs}${q(rt.command)} ${q(rt.script)} hook ${kind}`;
+}
+
+function serverEntry(rt: Runtime, app: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { command: rt.command, args: [rt.script, "mcp", "--app", app], ...(Object.keys(rt.env).length ? { env: rt.env } : {}), ...extra };
+}
+
+const isOurs = (h: any) => typeof h?.command === "string" && h.command.includes(MARK);
+
+// ---------------------------------------------------------------------------
+// Each app
+
+function claudeCode(env: Env, rt: Runtime | null): void {
+  const p = paths(env);
+  editJson(p.claudeJson, (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "claude_code", { type: "stdio" }) : null));
+  editJson(p.claudeSettings, (j) => {
+    const hooks = j.hooks && typeof j.hooks === "object" ? j.hooks : {};
+    const pre: any[] = Array.isArray(hooks.PreToolUse) ? hooks.PreToolUse : [];
+    const kept = pre
+      .map((g) => (Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h: any) => !isOurs(h)) } : g))
+      .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length > 0);
+    const next = rt ? [...kept, { matcher: "Read", hooks: [{ type: "command", command: hookCommand(rt, "claude"), timeout: 10 }] }] : kept;
+    if (same(next, pre)) return false;
+    if (next.length) hooks.PreToolUse = next;
+    else delete hooks.PreToolUse;
+    if (Object.keys(hooks).length) j.hooks = hooks;
+    else delete j.hooks;
+    return true;
+  });
+}
+
+const CODEX_BEGIN = "# >>> Less Usage (added by the Less Usage extension; remove it there) >>>";
+const CODEX_END = "# <<< Less Usage <<<";
+
+function codex(env: Env, rt: Runtime | null): void {
+  const file = path.join(paths(env).codexDir, "config.toml");
+  let text = "";
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (err: any) {
+    if (err?.code !== "ENOENT") throw new Unreadable("couldn't open config.toml");
+  }
+  const start = text.indexOf(CODEX_BEGIN);
+  const end = text.indexOf(CODEX_END);
+  const without = start >= 0 && end > start ? text.slice(0, start).replace(/\n+$/, "\n") + text.slice(end + CODEX_END.length).replace(/^\n+/, "") : text;
+  if (rt && new RegExp(`^\\[mcp_servers\\.(${SERVER_NAME}|"${SERVER_NAME}")\\]`, "m").test(without)) {
+    throw new Unreadable("config.toml already has a less-usage server that someone added by hand");
+  }
+  const str = (s: string) => JSON.stringify(s); // a TOML basic string uses the same escapes
+  const block = rt
+    ? [
+        CODEX_BEGIN,
+        `[mcp_servers.${SERVER_NAME}]`,
+        `command = ${str(rt.command)}`,
+        `args = [${[rt.script, "mcp", "--app", "codex"].map(str).join(", ")}]`,
+        ...(Object.keys(rt.env).length ? [`env = { ${Object.entries(rt.env).map(([k, v]) => `${k} = ${str(v)}`).join(", ")} }`] : []),
+        "startup_timeout_sec = 20",
+        "tool_timeout_sec = 90",
+        CODEX_END,
+      ].join("\n")
+    : "";
+  const next = block ? `${without.trimEnd()}${without.trim() ? "\n\n" : ""}${block}\n` : without;
+  if (next !== text) writeAtomic(file, next);
+}
+
+function gemini(env: Env, rt: Runtime | null): void {
+  editJson(path.join(paths(env).geminiDir, "settings.json"), (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "gemini_cli", { timeout: 90_000 }) : null));
+}
+
+function cursor(env: Env, rt: Runtime | null): void {
+  const dir = paths(env).cursorDir;
+  editJson(path.join(dir, "mcp.json"), (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "cursor") : null));
+  editJson(path.join(dir, "hooks.json"), (j) => {
+    const hooks = j.hooks && typeof j.hooks === "object" ? j.hooks : {};
+    const list: any[] = Array.isArray(hooks.beforeReadFile) ? hooks.beforeReadFile : [];
+    const kept = list.filter((h) => !isOurs(h));
+    const next = rt ? [...kept, { command: hookCommand(rt, "cursor") }] : kept;
+    if (same(next, list)) return false;
+    if (next.length) hooks.beforeReadFile = next;
+    else delete hooks.beforeReadFile;
+    j.version ??= 1;
+    j.hooks = hooks;
+    return true;
+  });
+}
+
+function windsurf(env: Env, rt: Runtime | null): void {
+  for (const file of paths(env).windsurfFiles) {
+    if (!fs.existsSync(path.dirname(file))) continue;
+    editJson(file, (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "windsurf") : null));
+  }
+}
+
+const APPLY: Record<AppId, (env: Env, rt: Runtime | null) => void> = { claude_code: claudeCode, codex, gemini_cli: gemini, cursor, windsurf };
+
+/** Which apps are on this computer (each one's settings folder exists). */
+export function detectApps(env: Env = process.env): AppId[] {
+  const p = paths(env);
+  const found: AppId[] = [];
+  if (fs.existsSync(p.claudeDir) || fs.existsSync(p.claudeJson)) found.push("claude_code");
+  if (fs.existsSync(p.codexDir)) found.push("codex");
+  if (fs.existsSync(p.geminiDir)) found.push("gemini_cli");
+  if (fs.existsSync(p.cursorDir)) found.push("cursor");
+  if (p.windsurfFiles.some((f) => fs.existsSync(path.dirname(f)))) found.push("windsurf");
+  return found;
+}
+
+function each(ids: AppId[], env: Env, rt: Runtime | null): AppResult[] {
+  const present = new Set(detectApps(env));
+  return ids.map((id) => {
+    const label = APP_LABELS[id];
+    if (!present.has(id)) return { id, label, status: "not_found" };
+    try {
+      APPLY[id](env, rt);
+      return { id, label, status: rt ? "connected" : "removed" };
+    } catch (err) {
+      return { id, label, status: "failed", message: err instanceof Unreadable ? err.message : "its settings couldn't be changed" };
+    }
+  });
+}
+
+/** Adds Less Usage to each of these apps that is on this computer. */
+export function connectApps(rt: Runtime, ids: AppId[] = detectApps(), env: Env = process.env): AppResult[] {
+  return each(ids, env, rt);
+}
+
+/** Takes Less Usage out of every app it was added to. */
+export function disconnectApps(ids: AppId[] = Object.keys(APPLY) as AppId[], env: Env = process.env): AppResult[] {
+  return each(ids, env, null);
+}
+
+/** Where the extension keeps the Less Usage program, outside its own (versioned) folder. */
+export function programDir(env: Env = process.env, platform: NodeJS.Platform = process.platform): string {
+  const h = home(env);
+  if (platform === "darwin") return path.join(h, "Library", "Application Support", "Less Usage");
+  if (platform === "win32") return path.join(env.LOCALAPPDATA || path.join(h, "AppData", "Local"), "Less Usage");
+  return path.join(env.XDG_DATA_HOME || path.join(h, ".local", "share"), "lessusage");
+}
+
+export const PROGRAM_FILE = "lessusage-agent.js";
