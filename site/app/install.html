@@ -12,59 +12,94 @@
       <div class="page-head">
         <div>
           <h1>Connect apps</h1>
-          <p>Add Less Usage to the AI apps you use. A few clicks, and nothing to copy or type.</p>
+          <p>Less Usage works inside the AI apps you already use. You add it from that app’s own extension store, like any other extension.</p>
         </div>
       </div>
 
       <div class="stack">
         <div id="state"></div>
-        <section class="card card-pad stack-sm" aria-labelledby="desktop-title">
-          <h2 id="desktop-title">Claude desktop app</h2>
-          <p class="hint">For Mac and Windows. Claude can then answer questions about files on your computer without filling your chats with them.</p>
-        </section>
-        <ol class="steps-list">
-          <li class="card card-pad">
-            <h2>Download the add-on</h2>
-            <div><a class="btn btn-primary" id="download" href="/downloads/less-usage.mcpb" download>Download for Claude desktop</a></div>
-          </li>
-          <li class="card card-pad">
-            <h2>Open it and click Install</h2>
-            <p>Open the downloaded file. Claude asks whether to install Less Usage and which folders it may read (your home folder unless you change it). Click <strong>Install</strong>.</p>
-            <p class="hint">While we’re testing, Claude may say the add-on isn’t from a verified developer. That’s expected.</p>
-          </li>
-          <li class="card card-pad">
-            <h2>Click Allow</h2>
-            <p>Your browser opens a Less Usage page. Click <strong>Allow</strong>, and you’re done.</p>
-            <p class="hint">If you also use Claude Code (the Code tab in Claude desktop, or the terminal), keep its box ticked on that page: it gets Less Usage too, with no extension needed.</p>
-            <p class="hint">Then just ask Claude about your files, for example: “Use Less Usage to explain how sign-in works in my shop project.” Each answer shows how many tokens stayed out of the chat.</p>
-          </li>
-        </ol>
 
-        <section class="card card-pad stack-sm" aria-labelledby="editor-title">
-          <h2 id="editor-title">Code editors and coding agents</h2>
-          <p class="hint">One extension for VS Code, Grok Build (Cursor) and Devin Desktop (Windsurf). It also turns Less Usage on for Claude Code, Codex and Gemini CLI on the same computer, so their large file reads go to Less Usage automatically.</p>
+        <section class="card card-pad stack-sm" aria-labelledby="what-title">
+          <h2 id="what-title">What Less Usage is</h2>
+          <p>An extension for Claude desktop or your code editor. When your AI needs to read large files from your project, it asks Less Usage instead. A cheaper AI model reads them, and your AI gets back only a short answer with file and line numbers. Your chats stay short, so you use less of your AI plan.</p>
+          <div class="grid-2">
+            <div class="stack-sm">
+              <h3 class="sub-head">What it does</h3>
+              <ul class="plain-list">
+                <li>Reads files only in the project folders you pick, and only when your AI asks it to.</li>
+                <li>Sends them over an encrypted connection to the AI model you chose on the <a href="/app/models.html">AI model</a> page.</li>
+                <li>Creates a new file only when your AI asks for one, after an automatic check. It never changes or deletes your existing files.</li>
+                <li>Shows the cost of every request, paid from your <a href="/app/wallet.html">prepaid credit</a>.</li>
+              </ul>
+            </div>
+            <div class="stack-sm">
+              <h3 class="sub-head">What it never does</h3>
+              <ul class="plain-list">
+                <li>Read anything outside the folders you picked, or files that usually hold passwords or keys (like <code>.env</code>).</li>
+                <li>Keep a copy of your files or questions, here or anywhere else.</li>
+                <li>Run in the background when your AI apps are closed, or send anything without your AI asking.</li>
+                <li>Change your other apps’ settings unless you tick them when you connect.</li>
+              </ul>
+            </div>
+          </div>
         </section>
-        <ol class="steps-list">
-          <li class="card card-pad">
-            <h2>Download the extension</h2>
-            <div><a class="btn btn-primary" id="download-editor" href="/downloads/less-usage.vsix" download>Download for your editor</a></div>
-          </li>
-          <li class="card card-pad">
-            <h2>Add it to your editor</h2>
-            <p>Drag the downloaded file onto your editor’s <strong>Extensions</strong> panel. Or open that panel, click <strong>⋯</strong> at its top, choose <strong>Install from VSIX…</strong> and pick the file.</p>
-            <p class="hint">Soon this will be a single Install button in your editor’s extension store.</p>
-          </li>
-          <li class="card card-pad">
-            <h2>Click Connect, then Allow</h2>
-            <p>The editor asks to connect Less Usage and lists the apps it found. Click <strong>Connect</strong>, then <strong>Allow</strong> in your browser. You’re done.</p>
-            <p class="hint">Start a new chat or session in Claude Code, Codex or Gemini CLI to begin saving. To turn it off, click <strong>Less Usage</strong> at the bottom of the editor.</p>
-          </li>
-        </ol>
 
-        <section class="notice notice-info" aria-labelledby="safe-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-          <div><strong id="safe-title">Your files pass through and are never kept</strong>Less Usage reads only the folders you allow, never password or key files, and keeps no copy of anything it reads. <a href="/privacy.html">How your files are handled</a></div>
+        <section class="card" aria-labelledby="claude-title">
+          <div class="card-head">
+            <div>
+              <h2 id="claude-title">Claude desktop</h2>
+              <p>For Mac and Windows.</p>
+            </div>
+            <span class="badge badge-info" id="claude-status">Coming soon</span>
+          </div>
+          <div class="card-pad stack-sm">
+            <ol class="numbered">
+              <li>In Claude, open <strong>Settings → Extensions</strong> (in newer versions: <strong>Settings → Desktop app → Manage</strong>, next to Extensions), click <strong>Browse extensions</strong>, find <strong>Less Usage</strong> and click <strong>Install</strong>.</li>
+              <li>Pick the project folders Less Usage may read.</li>
+              <li>Your browser opens a Less Usage page that says exactly what you’re connecting. Click <strong>Allow</strong>.</li>
+            </ol>
+            <p class="hint">Then ask, for example: “Use Less Usage to explain how sign-in works in my shop project.” Each answer shows how many tokens stayed out of the chat and what it cost.</p>
+          </div>
         </section>
+
+        <section class="card" aria-labelledby="editor-title">
+          <div class="card-head">
+            <div>
+              <h2 id="editor-title">VS Code, Cursor and Windsurf</h2>
+              <p>Also covers Claude Code, Codex and Gemini CLI on the same computer, if you choose.</p>
+            </div>
+            <span class="badge badge-info" id="editor-status">Coming soon</span>
+          </div>
+          <div class="card-pad stack-sm">
+            <ol class="numbered">
+              <li>In your editor, open the <strong>Extensions</strong> panel, search for <strong>Less Usage</strong> and click <strong>Install</strong>.</li>
+              <li>Click <strong>Connect</strong>. You see which other AI apps were found on your computer, and you tick the ones to include.</li>
+              <li>Your browser opens a Less Usage page. Click <strong>Allow</strong>.</li>
+            </ol>
+          </div>
+        </section>
+
+        <p class="hint" id="soon-note">Less Usage is being prepared for Claude’s extension directory and the VS Code and Open VSX marketplaces. When it’s listed, the steps above are all it takes.</p>
+
+        <section class="card card-pad stack-sm" aria-labelledby="off-title">
+          <h2 id="off-title">Turning it off</h2>
+          <ul class="plain-list">
+            <li><strong>Claude desktop:</strong> Settings → Extensions → Less Usage → Uninstall.</li>
+            <li><strong>Editors:</strong> Extensions panel → Less Usage → Uninstall. It takes itself out of the other apps it was added to.</li>
+            <li><strong>From here:</strong> switch off any connected app on the <a href="/app/keys.html">Access keys</a> page. It stops working at once.</li>
+          </ul>
+        </section>
+
+        <details class="card card-pad" id="team-builds" hidden>
+          <summary><strong>Testing builds (only the Less Usage team sees this)</strong></summary>
+          <div class="stack-sm">
+            <p class="hint">For testing before the store listings. Customers don’t see these links.</p>
+            <div class="actions">
+              <a class="btn btn-secondary" href="/downloads/less-usage.mcpb" download>Claude desktop test build</a>
+              <a class="btn btn-secondary" href="/downloads/less-usage.vsix" download>Editor test build</a>
+            </div>
+          </div>
+        </details>
       </div>
 <!-- @include console-end -->
 </body>

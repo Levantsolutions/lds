@@ -58,7 +58,7 @@ async function main(): Promise<void> {
         label.className = "check";
         const box = document.createElement("input");
         box.type = "checkbox";
-        box.checked = true;
+        box.checked = false; // the customer opts in to each app themselves
         box.value = o.id;
         box.name = "also";
         const text = document.createElement("span");

@@ -58,11 +58,10 @@ export function addonManifest(site, version) {
     user_config: {
       allowed_folders: {
         type: "directory",
-        title: "Folders Less Usage may read",
-        description: "Less Usage only reads files inside these folders, and only when Claude asks it about them.",
+        title: "Project folders Less Usage may read",
+        description: "Pick only the project folders you want Claude to ask about (not your whole home folder). Less Usage reads inside them only when Claude asks, never password or key files.",
         multiple: true,
         required: true,
-        default: ["${HOME}"],
       },
       provider_key: {
         type: "string",

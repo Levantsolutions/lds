@@ -1079,3 +1079,22 @@ code.details {
     grid-template-columns: 1fr;
   }
 }
+
+/* Short numbered steps inside a card */
+.numbered {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+.numbered > li::marker {
+  color: var(--accent);
+  font-weight: 750;
+}
+
+.bullets {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 6px;
+}

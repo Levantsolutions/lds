@@ -73,7 +73,7 @@ async function main(): Promise<void> {
           notice(
             "info",
             "Connect your coding tool to start saving",
-            h("p", {}, "Create an access key, then follow the two-minute install. Your first saved read shows up here. ", h("a", { href: "/app/install.html" }, "Install Less Usage")),
+            h("p", {}, "Add Less Usage to Claude or your code editor from its extension store. Your first saved read shows up here. ", h("a", { href: "/app/install.html" }, "How to connect your apps")),
           ),
         );
         gs.hidden = false;

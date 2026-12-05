@@ -20,11 +20,17 @@
         <div id="page-msg"></div>
         <section class="card card-pad stack" id="ask" hidden aria-labelledby="ask-title">
           <h2 id="ask-title">Connect <span id="ask-app">this app</span>?</h2>
-          <p>It will be able to send files you ask it about to Less Usage, and the work is paid from your prepaid credit. It gets its own access key, named <strong id="ask-key"></strong>. You can switch it off any time on the <a href="/app/keys.html">Access keys</a> page.</p>
+          <p>If you allow it, this app can:</p>
+          <ul class="bullets">
+            <li>send the files your AI asks about (only inside the folders you picked) to the AI model you chose, which reads them and sends back a short answer;</li>
+            <li>create a new file when your AI asks for one, after an automatic check (it never changes or deletes your existing files);</li>
+            <li>pay for this from your prepaid credit. Each answer shows its cost.</li>
+          </ul>
+          <p>Less Usage keeps no copy of your files or questions. The app gets its own access key, named <strong id="ask-key"></strong>, and you can switch it off at any time on the <a href="/app/keys.html">Access keys</a> page.</p>
           <fieldset class="stack-sm plain" id="ask-also" hidden>
             <legend><strong>Also turn on Less Usage for</strong></legend>
             <div class="stack-sm" id="ask-also-list"></div>
-            <p class="hint">Less Usage adds itself to these apps’ settings on this computer, so their large file reads go to Less Usage too. You can turn it off again from the app.</p>
+            <p class="hint">Optional. If you tick an app, Less Usage adds itself to that app’s settings on this computer, so its large file reads go to Less Usage too. Nothing is changed in apps you leave unticked, and you can turn it off again later.</p>
           </fieldset>
           <div id="ask-warn"></div>
           <p class="hint">Only allow this if you just clicked Connect in that app yourself. This request expires at <span id="ask-expires"></span>.</p>
