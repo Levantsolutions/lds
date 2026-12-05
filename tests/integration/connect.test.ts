@@ -21,8 +21,8 @@ afterAll(async () => {
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
   new Request(`${SITE}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 
-async function start(app = "claude_desktop", platform = "mac", ip = "203.0.113.7") {
-  const res = await routes.start(post("/api/connect/start", { app, platform }), { ip });
+async function start(app = "claude_desktop", platform = "mac", ip = "203.0.113.7", extra: Record<string, unknown> = {}) {
+  const res = await routes.start(post("/api/connect/start", { app, platform, ...extra }), { ip });
   return { status: res.status, body: (await res.json()) as any };
 }
 
@@ -38,8 +38,8 @@ async function customer() {
     const res = await routes.info(new Request(`${SITE}/api/connect/info?code=${code}`, { headers: { cookie } }), { ip });
     return { status: res.status, body: (await res.json()) as any };
   };
-  const decide = async (code: string, allow: boolean, headers: Record<string, string> = {}) => {
-    const res = await routes.decide(post("/api/connect/decide", { code, allow }, { cookie, origin: SITE, "x-requested-with": "lessusage", ...headers }));
+  const decide = async (code: string, allow: boolean, headers: Record<string, string> = {}, extra: Record<string, unknown> = {}) => {
+    const res = await routes.decide(post("/api/connect/decide", { code, allow, ...extra }, { cookie, origin: SITE, "x-requested-with": "lessusage", ...headers }));
     return { status: res.status, body: (await res.json()) as any };
   };
   return { ...a, info, decide };
@@ -61,7 +61,7 @@ describe("one-click connect", () => {
     expect(info.status).toBe(200);
     expect(info.body).toMatchObject({ app_label: "Claude desktop", platform_label: "Mac", key_name: "Claude desktop (Mac)", different_network: false });
 
-    expect((await c.decide(s.body.user_code, true)).body).toEqual({ allowed: true, app_label: "Claude desktop" });
+    expect((await c.decide(s.body.user_code, true)).body).toEqual({ allowed: true, app_label: "Claude desktop", also: [] });
 
     const got = await poll(s.body.device_code);
     expect(got.body).toMatchObject({ status: "approved", name: "Claude desktop (Mac)", endpoint: SITE });
@@ -128,6 +128,28 @@ describe("one-click connect", () => {
     const signedOut = await routes.decide(post("/api/connect/decide", { code: s.body.user_code, allow: true }, { origin: SITE, "x-requested-with": "lessusage" }));
     expect(signedOut.status).toBe(401);
     expect((await poll(s.body.device_code)).body).toEqual({ status: "pending" });
+  });
+
+  it("offers other apps on the page; only the ones the customer kept ticked go back to the app", async () => {
+    const s = await start("claude_desktop", "mac", "203.0.113.7", { offer: ["claude_code", "codex"] });
+    const c = await customer();
+    const info = await c.info(s.body.user_code);
+    expect(info.body.also_offered).toEqual([
+      { id: "claude_code", label: "Claude Code (the Code tab in Claude desktop, and the terminal)" },
+      { id: "codex", label: "Codex" },
+    ]);
+    // Only what was offered can be chosen.
+    expect((await c.decide(s.body.user_code, true, {}, { also: ["gemini_cli"] })).status).toBe(400);
+    expect((await c.decide(s.body.user_code, true, {}, { also: ["claude_code"] })).body).toMatchObject({ allowed: true, also: ["claude_code"] });
+    expect((await poll(s.body.device_code)).body).toMatchObject({ status: "approved", also: ["claude_code"] });
+    const audit = await t.db.query<{ details: any }>("SELECT details FROM audit_log WHERE target_user_id = $1 AND action = 'connect.allowed'", [c.userId]);
+    expect(audit.rows[0]!.details.also).toEqual(["claude_code"]);
+
+    // Nothing offered, nothing chosen; unknown apps can't be offered.
+    const plain = await start();
+    expect((await c.info(plain.body.user_code)).body.also_offered).toEqual([]);
+    expect((await start("claude_desktop", "mac", "203.0.113.7", { offer: ["notepad"] })).status).toBe(400);
+    expect((await start("claude_desktop", "mac", "203.0.113.7", { offer: "claude_code" })).status).toBe(400);
   });
 
   it("rejects unknown apps, platforms and malformed codes", async () => {

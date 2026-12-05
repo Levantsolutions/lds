@@ -9,6 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
+import { buildProgram } from "./build-extension.mjs";
 import { filesIn, writeZip } from "./zip.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -23,6 +24,7 @@ export function addonManifest(site, version) {
     ["read_lines", "Show exact lines of a text file, up to 400 at a time. Free."],
     ["write_file", "Create a new file in the style of existing ones, checked before it's saved."],
     ["less_usage_status", "Check that Less Usage is connected on this computer."],
+    ["less_usage_other_apps", "See or turn off Less Usage in Claude Code, Codex and Gemini CLI on this computer."],
   ];
   return {
     manifest_version: "0.3",
@@ -109,6 +111,8 @@ export async function buildAddon({ outDir = join(ROOT, "dist/downloads"), site, 
       define: { __LU_SITE__: JSON.stringify(siteUrl), __LU_VERSION__: JSON.stringify(version) },
       logLevel: "warning",
     });
+    // The program Claude Code and other apps run, installed by the add-on when the customer ticks them on the Allow page.
+    await buildProgram(join(stage, "server/lessusage-agent.js"), { site: siteUrl, version });
     copyFileSync(join(ROOT, "client/claude-desktop/icon.png"), join(stage, "icon.png"));
     const manifest = addonManifest(siteUrl, version);
     writeFileSync(join(stage, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);

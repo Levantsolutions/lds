@@ -13,13 +13,12 @@
  *    and takes it out again with "Turn off Less Usage in other apps" or on uninstall.
  * It never logs, and never reads files itself.
  */
-import fs from "node:fs";
 import path from "node:path";
 import * as vscode from "vscode";
-import { APP_LABELS, PROGRAM_FILE, connectApps, detectApps, disconnectApps, programDir, type AppId, type AppResult, type Runtime } from "../../node/src/apps";
+import { APP_LABELS, PROGRAM_FILE, connectApps, detectApps, disconnectApps, type AppId, type AppResult, type Runtime } from "../../node/src/apps";
 import { readConfig } from "../../node/src/config";
 import { Connector, type ConnectApp } from "../../node/src/connect";
-import { findNode } from "./runtime";
+import { installProgram } from "../../node/src/program";
 
 declare const __LU_SITE__: string;
 declare const __LU_VERSION__: string;
@@ -57,26 +56,9 @@ function listLabels(ids: AppId[]): string {
   return and([...new Set([hostLabel(), ...ids.map((id) => APP_LABELS[id])])]);
 }
 
-/** Copies the program to its fixed folder when it changed, and says how to start it. */
-function installProgram(context: vscode.ExtensionContext): Runtime {
-  const src = path.join(context.extensionPath, "dist", PROGRAM_FILE);
-  const dir = programDir();
-  const dest = path.join(dir, PROGRAM_FILE);
-  try {
-    const next = fs.readFileSync(src);
-    const cur = fs.existsSync(dest) ? fs.readFileSync(dest) : null;
-    if (!cur || !cur.equals(next)) {
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${dest}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, next, { mode: 0o644 });
-      fs.renameSync(tmp, dest);
-    }
-  } catch {
-    /* keep whatever copy is there */
-  }
-  const node = findNode();
-  // Without Node on the computer, the editor's own runtime runs it.
-  return node ? { command: node, env: {}, script: dest } : { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" }, script: dest };
+function installAgent(context: vscode.ExtensionContext): Runtime {
+  // The editor's runtime is Electron: without Node on the computer, it runs the program (ELECTRON_RUN_AS_NODE).
+  return installProgram(path.join(context.extensionPath, "dist", PROGRAM_FILE));
 }
 
 class Extension {
@@ -86,7 +68,7 @@ class Extension {
   private connecting = false;
 
   constructor(private readonly context: vscode.ExtensionContext) {
-    this.runtime = installProgram(context);
+    this.runtime = installAgent(context);
     context.subscriptions.push(this.status, this.changed);
     this.status.command = "lessUsage.menu";
     this.registerWithEditor();

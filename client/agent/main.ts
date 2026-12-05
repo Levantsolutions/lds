@@ -7,7 +7,7 @@
  *     MCP "roots" the app reports), the folder it was started in, and any
  *     folders given here, never secret files.
  *
- *   lessusage-agent.js hook <claude|cursor>
+ *   lessusage-agent.js hook <claude|gemini>
  *     The read hook: stops a whole read of a large file and points the agent
  *     at ask_about_files. Reads one JSON object on stdin, answers on stdout.
  *
@@ -102,12 +102,17 @@ async function hook(kind: string): Promise<void> {
     else if (d.notice) process.stdout.write(JSON.stringify({ systemMessage: d.notice }));
     return;
   }
-  if (kind === "cursor") {
-    // Grok Build (Cursor) beforeReadFile: it always expects an answer.
-    const file = String(input?.file_path ?? "");
-    const root = Array.isArray(input?.workspace_roots) ? input.workspace_roots[0] : undefined;
-    const d = decideRead({ filePath: file, cwd: typeof root === "string" ? root : undefined }, { toolName: "Less Usage ask_about_files", partialRead: "read" });
-    process.stdout.write(JSON.stringify(d.block ? { permission: "deny", user_message: d.reason, agent_message: d.reason } : { permission: "allow" }));
+  if (kind === "gemini") {
+    // Gemini CLI BeforeTool, matcher read_file (geminicli.com/docs/hooks). `{}` lets it run as usual.
+    const t = input?.tool_input ?? {};
+    const start = num(t.start_line);
+    const end = num(t.end_line);
+    const limit = num(t.limit) ?? (start && end && end >= start ? end - start + 1 : undefined);
+    const d = decideRead(
+      { filePath: String(t.file_path ?? t.absolute_path ?? ""), cwd: input?.cwd, limit, offset: num(t.offset) ?? start },
+      { toolName: "Less Usage ask_about_files", partialRead: "read_file with a line range" },
+    );
+    process.stdout.write(JSON.stringify(d.block ? { decision: "deny", reason: d.reason } : {}));
     return;
   }
 }

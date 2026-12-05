@@ -21,6 +21,11 @@
         <section class="card card-pad stack" id="ask" hidden aria-labelledby="ask-title">
           <h2 id="ask-title">Connect <span id="ask-app">this app</span>?</h2>
           <p>It will be able to send files you ask it about to Less Usage, and the work is paid from your prepaid credit. It gets its own access key, named <strong id="ask-key"></strong>. You can switch it off any time on the <a href="/app/keys.html">Access keys</a> page.</p>
+          <fieldset class="stack-sm plain" id="ask-also" hidden>
+            <legend><strong>Also turn on Less Usage for</strong></legend>
+            <div class="stack-sm" id="ask-also-list"></div>
+            <p class="hint">Less Usage adds itself to these apps’ settings on this computer, so their large file reads go to Less Usage too. You can turn it off again from the app.</p>
+          </fieldset>
           <div id="ask-warn"></div>
           <p class="hint">Only allow this if you just clicked Connect in that app yourself. This request expires at <span id="ask-expires"></span>.</p>
           <div class="actions">

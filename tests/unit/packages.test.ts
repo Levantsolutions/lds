@@ -51,8 +51,8 @@ beforeAll(async () => {
 afterAll(() => fs.rmSync(out, { recursive: true, force: true }));
 
 describe("downloads", () => {
-  it("the Claude desktop add-on holds its manifest, icon and one-file server", () => {
-    expect([...addon.keys()].sort()).toEqual(["icon.png", "manifest.json", "server/index.js"]);
+  it("the Claude desktop add-on holds its manifest, icon, server and the program for other apps", () => {
+    expect([...addon.keys()].sort()).toEqual(["icon.png", "manifest.json", "server/index.js", "server/lessusage-agent.js"]);
     const m = JSON.parse(addon.get("manifest.json")!.toString());
     expect(addonMod.manifestProblems(m)).toEqual([]);
     expect(m).toMatchObject({ manifest_version: "0.3", name: "less-usage", version: "1.2.3", homepage: "https://lessusage.test" });

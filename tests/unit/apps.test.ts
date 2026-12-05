@@ -73,9 +73,14 @@ describe("connecting other apps", () => {
     expect(toml).toContain("[mcp_servers.docs]");
     expect(toml).toContain(`[mcp_servers.less-usage]\ncommand = "${rt.command}"\nargs = ["${rt.script}", "mcp", "--app", "codex"]`);
 
-    expect(json(".gemini/settings.json")).toEqual({ theme: "dark", mcpServers: { "less-usage": { command: rt.command, args: [rt.script, "mcp", "--app", "gemini_cli"], timeout: 90000 } } });
+    expect(json(".gemini/settings.json")).toEqual({
+      theme: "dark",
+      mcpServers: { "less-usage": { command: rt.command, args: [rt.script, "mcp", "--app", "gemini_cli"], timeout: 90000 } },
+      hooks: { BeforeTool: [{ matcher: "read_file", hooks: [{ name: "less-usage", type: "command", command: `"${rt.command}" "${rt.script}" hook gemini`, timeout: 10000 }] }] },
+    });
     expect(json(".cursor/mcp.json").mcpServers["less-usage"].args).toEqual([rt.script, "mcp", "--app", "cursor"]);
-    expect(json(".cursor/hooks.json")).toEqual({ version: 1, hooks: { beforeReadFile: [{ command: `"${rt.command}" "${rt.script}" hook cursor` }] } });
+    // Grok Build gets the tools only: its read hook can't tell the agent why a read was stopped.
+    expect(fs.existsSync(path.join(home, ".cursor/hooks.json"))).toBe(false);
     expect(json(".codeium/windsurf/mcp_config.json").mcpServers["less-usage"].args).toEqual([rt.script, "mcp", "--app", "windsurf"]);
 
     // The files as they were are kept once.
@@ -85,7 +90,7 @@ describe("connecting other apps", () => {
   it("running it again changes nothing; a new program path replaces the old entry", () => {
     seedAll();
     connectApps(rt, detectApps(env), env);
-    const files = [".claude.json", ".claude/settings.json", ".codex/config.toml", ".gemini/settings.json", ".cursor/mcp.json", ".cursor/hooks.json"];
+    const files = [".claude.json", ".claude/settings.json", ".codex/config.toml", ".gemini/settings.json", ".cursor/mcp.json"];
     const before = files.map(read);
     connectApps(rt, detectApps(env), env);
     expect(files.map(read)).toEqual(before);
@@ -95,7 +100,22 @@ describe("connecting other apps", () => {
     expect(json(".claude/settings.json").hooks.PreToolUse.filter((g: any) => g.matcher === "Read")).toHaveLength(1);
     expect(read(".codex/config.toml").match(/\[mcp_servers\.less-usage\]/g)).toHaveLength(1);
     expect(read(".codex/config.toml")).toContain("/elsewhere/lessusage-agent.js");
-    expect(json(".cursor/hooks.json").hooks.beforeReadFile).toHaveLength(1);
+    expect(json(".gemini/settings.json").hooks.BeforeTool).toHaveLength(1);
+  });
+
+  it("takes out a Grok Build read hook an earlier version added, keeping the customer's own", () => {
+    write(".cursor/mcp.json", "{}");
+    write(".cursor/hooks.json", JSON.stringify({ version: 1, hooks: { beforeReadFile: [{ command: "mine.sh" }, { command: `"node" "/x/lessusage-agent.js" hook cursor` }] } }));
+    connectApps(rt, ["cursor"], env);
+    expect(json(".cursor/hooks.json")).toEqual({ version: 1, hooks: { beforeReadFile: [{ command: "mine.sh" }] } });
+  });
+
+  it("finds Devin Desktop's settings in its Windows folder too", () => {
+    const appdata = path.join(home, "AppData", "Roaming");
+    fs.mkdirSync(path.join(appdata, "devin"), { recursive: true });
+    const r = connectApps(rt, ["windsurf"], { ...env, APPDATA: appdata });
+    expect(r[0]!.status).toBe("connected");
+    expect(JSON.parse(fs.readFileSync(path.join(appdata, "devin/mcp_config.json"), "utf8")).mcpServers["less-usage"].command).toBe(rt.command);
   });
 
   it("turning it off takes out only Less Usage", () => {
@@ -107,7 +127,6 @@ describe("connecting other apps", () => {
     expect(json(".claude/settings.json")).toEqual({ model: "opus", hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "my-guard" }] }] } });
     expect(read(".codex/config.toml")).toBe('model = "gpt-6.2-sol"\n\n[mcp_servers.docs]\ncommand = "docs-mcp"\n');
     expect(json(".gemini/settings.json")).toEqual({ theme: "dark", mcpServers: {} });
-    expect(json(".cursor/hooks.json")).toEqual({ version: 1, hooks: {} });
   });
 
   it("leaves alone settings it can't safely change", () => {

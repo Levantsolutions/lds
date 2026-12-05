@@ -40,8 +40,8 @@ const provider = new MockAdapter(() => "- `total` adds item prices — src/cart.
 const text = (r: any) => (r.content as Array<{ text: string }>).map((c) => c.text).join("\n");
 const bigFile = (secret = "") => Array.from({ length: 600 }, (_, i) => `export const v${i} = ${i}; // ${i === 300 ? secret : ""}`).join("\n");
 
-function hook(input: unknown): string {
-  const r = spawnSync(process.execPath, [program, "hook", "claude"], { input: JSON.stringify(input), env: childEnv, encoding: "utf8" });
+function hook(input: unknown, kind = "claude"): string {
+  const r = spawnSync(process.execPath, [program, "hook", kind], { input: JSON.stringify(input), env: childEnv, encoding: "utf8" });
   expect(r.status).toBe(0);
   expect(r.stderr).toBe("");
   return r.stdout;
@@ -121,6 +121,14 @@ describe("Less Usage program for coding apps, end to end", () => {
     expect(hook({ tool_input: { file_path: "src/tiny.ts" }, cwd: project })).toBe("");
     expect(hook({ tool_input: { file_path: "src/cart.ts", offset: 10, limit: 50 }, cwd: project })).toBe("");
     expect(hook("not json")).toBe("");
+  });
+
+  it("the Gemini CLI read hook answers in Gemini's format", () => {
+    const d = JSON.parse(hook({ hook_event_name: "BeforeTool", tool_name: "read_file", tool_input: { file_path: "src/cart.ts" }, cwd: project }, "gemini"));
+    expect(d.decision).toBe("deny");
+    expect(d.reason).toContain("Less Usage ask_about_files");
+    expect(JSON.parse(hook({ tool_input: { file_path: "src/tiny.ts" }, cwd: project }, "gemini"))).toEqual({});
+    expect(JSON.parse(hook({ tool_input: { file_path: "src/cart.ts", start_line: 10, end_line: 60 }, cwd: project }, "gemini"))).toEqual({});
   });
 
   it("answers about files in the app's project, using the folders the app reports", async () => {

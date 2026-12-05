@@ -72,6 +72,8 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(project, "src/cart.ts"), `export const note = "${SECRET_IN_FILE}";\nexport const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);\n`);
   fs.writeFileSync(path.join(project, ".env"), `TOKEN=${SECRET_IN_ENV}\n`);
   fs.writeFileSync(path.join(home, "diary.txt"), "outside the allowed folder\n");
+  // Claude Code is on this computer too (its settings folder exists), so the add-on offers it.
+  fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
 
   const handle = createDelegateHandler({
     provider,
@@ -110,6 +112,9 @@ beforeAll(async () => {
     define: { __LU_SITE__: JSON.stringify(site), __LU_VERSION__: '"0.0.0-test"' },
     logLevel: "silent",
   });
+  // @ts-expect-error plain ES module without types
+  const { buildProgram } = await import("../../scripts/build-extension.mjs");
+  await buildProgram(path.join(tmp, "addon/server/lessusage-agent.js"), { site, version: "0.0.0-test" });
 
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -130,14 +135,16 @@ afterAll(async () => {
 });
 
 describe("Claude desktop add-on, end to end", () => {
-  it("offers the five tools", async () => {
+  it("offers its tools", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((x) => x.name).sort()).toEqual(["ask_about_files", "less_usage_status", "list_files", "read_lines", "write_file"]);
+    expect(tools.map((x) => x.name).sort()).toEqual(["ask_about_files", "less_usage_other_apps", "less_usage_status", "list_files", "read_lines", "write_file"]);
   });
 
   it("asks to connect on first start; one Allow saves a key only this user can read", async () => {
     // The add-on asked for a code by itself, right after starting.
-    const code = await waitFor(async () => (await t.db.query<{ user_code: string }>("SELECT user_code FROM connect_codes ORDER BY created_at DESC LIMIT 1")).rows[0]?.user_code);
+    const row = await waitFor(async () => (await t.db.query<{ user_code: string; offered: string[] }>("SELECT user_code, offered FROM connect_codes ORDER BY created_at DESC LIMIT 1")).rows[0]);
+    const code = row.user_code;
+    expect(row.offered).toEqual(["claude_code"]);
     const a = await createAccount(t.db, { plan: "active", balanceMicros: 5_000_000 });
     const cookie = `${SESSION_COOKIE}=${await createSession(t.db, a.userId, { mfa: false })}`;
     const routes = createConnectRoutes({ db: t.db, siteUrl: site, pepper: TEST_PEPPER, keyEnv: "test" });
@@ -145,7 +152,7 @@ describe("Claude desktop add-on, end to end", () => {
       new Request(`${site}/api/connect/decide`, {
         method: "POST",
         headers: { cookie, origin: site, "x-requested-with": "lessusage", "content-type": "application/json" },
-        body: JSON.stringify({ code, allow: true }),
+        body: JSON.stringify({ code, allow: true, also: ["claude_code"] }),
       }),
     );
     expect(res.status).toBe(200);
@@ -158,6 +165,15 @@ describe("Claude desktop add-on, end to end", () => {
 
     const status = await client.callTool({ name: "less_usage_status", arguments: {} });
     expect(text(status)).toMatch(/connected on this computer.*~\/shop/);
+
+    // Claude Code was ticked: it now has the Less Usage program and its read hook.
+    const program = path.join(home, ".local/share/lessusage/lessusage-agent.js");
+    const claude = await waitFor(() => (fs.existsSync(path.join(home, ".claude.json")) ? JSON.parse(fs.readFileSync(path.join(home, ".claude.json"), "utf8")) : undefined));
+    expect(claude.mcpServers["less-usage"].args).toEqual([program, "mcp", "--app", "claude_code"]);
+    expect(fs.readFileSync(program, "utf8")).toContain(site);
+    const settings = JSON.parse(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8"));
+    expect(settings.hooks.PreToolUse[0].hooks[0].command).toContain("hook claude");
+    expect(text(await client.callTool({ name: "less_usage_other_apps", arguments: {} }))).toMatch(/^Less Usage is on in Claude Code\./);
   });
 
   it("lists and reads locally, for free", async () => {
@@ -186,6 +202,13 @@ describe("Claude desktop add-on, end to end", () => {
     const out = await client.callTool({ name: "read_lines", arguments: { path: "~/diary.txt" } });
     expect(out.isError).toBe(true);
     expect(text(out)).toMatch(/outside the folders/);
+  });
+
+  it("turns Less Usage off in the other apps when asked", async () => {
+    const r = await client.callTool({ name: "less_usage_other_apps", arguments: { turn_off: true } });
+    expect(text(r)).toBe("Less Usage is now off in Claude Code.");
+    expect(JSON.parse(fs.readFileSync(path.join(home, ".claude.json"), "utf8")).mcpServers).toEqual({});
+    expect(JSON.parse(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8")).hooks).toBeUndefined();
   });
 
   it("keeps file contents out of every log: the relay's and the add-on's", () => {

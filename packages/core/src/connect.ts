@@ -14,10 +14,14 @@
  * app shows, warns when the request came from a different network, and the
  * link lasts ten minutes.
  *
- *   POST /api/connect/start   {app, platform}        → {device_code, user_code, verification_url, expires_in, interval}
- *   POST /api/connect/poll    {device_code}          → {status: pending|approved|denied|expired|claimed, key?}
- *   GET  /api/connect/info?code=XXXX-XXXX (signed in) → what is asking, for the approval page
- *   POST /api/connect/decide  {code, allow} (signed in, from our page)
+ *   POST /api/connect/start   {app, platform, offer?}  → {device_code, user_code, verification_url, expires_in, interval}
+ *   POST /api/connect/poll    {device_code}            → {status: pending|approved|denied|expired|claimed, key?, also?}
+ *   GET  /api/connect/info?code=XXXX-XXXX (signed in)   → what is asking, for the approval page
+ *   POST /api/connect/decide  {code, allow, also?} (signed in, from our page)
+ *
+ * `offer` lists other apps on the same computer the asking app can set up
+ * (the Claude desktop add-on can set up Claude Code); the page shows them as
+ * ticked boxes, and `also` carries the customer's choice back to the app.
  */
 import { createHmac, randomBytes, randomInt } from "node:crypto";
 import { apiError, requirePost } from "./api";
@@ -37,6 +41,24 @@ export const CONNECT_APPS = {
   gemini_cli: "Gemini CLI",
 } as const;
 export type ConnectApp = keyof typeof CONNECT_APPS;
+
+/** Apps another app may set up on the same computer, with what the page calls them. */
+export const ALSO_APPS = {
+  claude_code: "Claude Code (the Code tab in Claude desktop, and the terminal)",
+  codex: "Codex",
+  gemini_cli: "Gemini CLI",
+  cursor: "Grok Build (Cursor)",
+  windsurf: "Devin Desktop (Windsurf)",
+} as const;
+export type AlsoApp = keyof typeof ALSO_APPS;
+
+/** A list of distinct apps from ALSO_APPS, or null if anything in it isn't one. */
+function alsoList(v: unknown): AlsoApp[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > Object.keys(ALSO_APPS).length) return null;
+  if (!v.every((x) => typeof x === "string" && x in ALSO_APPS)) return null;
+  return [...new Set(v as AlsoApp[])];
+}
 
 export const CONNECT_PLATFORMS = { mac: "Mac", windows: "Windows", linux: "Linux", other: "computer" } as const;
 export type ConnectPlatform = keyof typeof CONNECT_PLATFORMS;
@@ -90,7 +112,8 @@ export function createConnectRoutes(deps: ConnectDeps) {
     const body = await readJson(req, 1_024);
     const app = body?.app;
     const platform = body?.platform;
-    if (typeof app !== "string" || !(app in CONNECT_APPS) || typeof platform !== "string" || !(platform in CONNECT_PLATFORMS)) {
+    const offered = alsoList(body?.offer);
+    if (typeof app !== "string" || !(app in CONNECT_APPS) || typeof platform !== "string" || !(platform in CONNECT_PLATFORMS) || !offered) {
       return apiError(400, "invalid_request", BAD_REQUEST);
     }
     await db.query("DELETE FROM connect_codes WHERE expires_at < now() - interval '1 hour'");
@@ -100,10 +123,10 @@ export function createConnectRoutes(deps: ConnectDeps) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = userCode();
       const { rowCount } = await db.query(
-        `INSERT INTO connect_codes (device_hash, user_code, app, platform, ip_hash, expires_at)
-         VALUES ($1, $2, $3, $4, $5, now() + $6::int * interval '1 second')
+        `INSERT INTO connect_codes (device_hash, user_code, app, platform, ip_hash, expires_at, offered)
+         VALUES ($1, $2, $3, $4, $5, now() + $6::int * interval '1 second', $7)
          ON CONFLICT (user_code) DO NOTHING`,
-        [deviceHash(deviceCode), code, app, platform, ipHash, TTL_SECONDS],
+        [deviceHash(deviceCode), code, app, platform, ipHash, TTL_SECONDS, offered.filter((a) => a !== app)],
       );
       if (rowCount) {
         return json(201, {
@@ -126,8 +149,8 @@ export function createConnectRoutes(deps: ConnectDeps) {
     if (typeof code !== "string" || !DEVICE_CODE.test(code)) return apiError(400, "invalid_request", BAD_REQUEST);
 
     const result = await db.tx(async (q) => {
-      const { rows } = await q.query<{ id: string; app: ConnectApp; platform: ConnectPlatform; expired: boolean; allowed: boolean | null; decided_by: string | null; claimed_at: Date | null }>(
-        `SELECT id, app, platform, expires_at < now() AS expired, allowed, decided_by, claimed_at
+      const { rows } = await q.query<{ id: string; app: ConnectApp; platform: ConnectPlatform; expired: boolean; allowed: boolean | null; decided_by: string | null; claimed_at: Date | null; also: AlsoApp[] }>(
+        `SELECT id, app, platform, expires_at < now() AS expired, allowed, decided_by, claimed_at, also
            FROM connect_codes WHERE device_hash = $1 FOR UPDATE`,
         [deviceHash(code)],
       );
@@ -142,17 +165,17 @@ export function createConnectRoutes(deps: ConnectDeps) {
       await q.query("UPDATE connect_codes SET claimed_at = now(), api_key_id = $2 WHERE id = $1", [row.id, created.id]);
       await q.query("INSERT INTO audit_log (actor_user_id, action, target_user_id, details) VALUES ($1, 'key.created', $1, $2)", [
         row.decided_by,
-        JSON.stringify({ key_id: created.id, prefix: created.prefix, via: "connect", app: row.app, platform: row.platform }),
+        JSON.stringify({ key_id: created.id, prefix: created.prefix, via: "connect", app: row.app, platform: row.platform, also: row.also }),
       ]);
-      return { status: "approved" as const, key: created.key, name: created.name };
+      return { status: "approved" as const, key: created.key, name: created.name, also: row.also };
     });
     return json(200, result.status === "approved" ? { ...result, endpoint: deps.siteUrl } : result);
   }
 
   async function findPending(code: unknown) {
     if (typeof code !== "string" || !USER_CODE.test(code)) return null;
-    const { rows } = await db.query<{ id: string; app: ConnectApp; platform: ConnectPlatform; ip_hash: Buffer | null; created_at: Date; expires_at: Date }>(
-      "SELECT id, app, platform, ip_hash, created_at, expires_at FROM connect_codes WHERE user_code = $1 AND expires_at > now() AND decided_at IS NULL",
+    const { rows } = await db.query<{ id: string; app: ConnectApp; platform: ConnectPlatform; ip_hash: Buffer | null; created_at: Date; expires_at: Date; offered: AlsoApp[] }>(
+      "SELECT id, app, platform, ip_hash, created_at, expires_at, offered FROM connect_codes WHERE user_code = $1 AND expires_at > now() AND decided_at IS NULL",
       [code],
     );
     return rows[0] ?? null;
@@ -172,6 +195,7 @@ export function createConnectRoutes(deps: ConnectDeps) {
       platform_label: CONNECT_PLATFORMS[row.platform],
       key_name: keyName(row.app, row.platform),
       expires_at: row.expires_at.toISOString(),
+      also_offered: row.offered.map((id) => ({ id, label: ALSO_APPS[id] })),
       // Only a hint: a phone hotspot or a VPN can differ too. The page warns rather than refuses.
       different_network: Boolean(row.ip_hash && here && !row.ip_hash.equals(here)),
     });
@@ -185,6 +209,8 @@ export function createConnectRoutes(deps: ConnectDeps) {
     if (!body || typeof body.allow !== "boolean") return apiError(400, "invalid_request", BAD_REQUEST);
     const row = await findPending(body.code);
     if (!row) return apiError(404, "expired", EXPIRED);
+    const also = alsoList(body.also);
+    if (!also || also.some((a) => !row.offered.includes(a))) return apiError(400, "invalid_request", BAD_REQUEST);
 
     if (body.allow) {
       const { rows } = await db.query<{ n: string }>("SELECT count(*) AS n FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL", [s.userId]);
@@ -193,16 +219,16 @@ export function createConnectRoutes(deps: ConnectDeps) {
       }
     }
     const { rowCount } = await db.query(
-      "UPDATE connect_codes SET decided_by = $2, decided_at = now(), allowed = $3 WHERE id = $1 AND decided_at IS NULL AND expires_at > now()",
-      [row.id, s.userId, body.allow],
+      "UPDATE connect_codes SET decided_by = $2, decided_at = now(), allowed = $3, also = $4 WHERE id = $1 AND decided_at IS NULL AND expires_at > now()",
+      [row.id, s.userId, body.allow, body.allow ? also : []],
     );
     if (!rowCount) return apiError(404, "expired", EXPIRED);
     await db.query("INSERT INTO audit_log (actor_user_id, action, target_user_id, details) VALUES ($1, $2, $1, $3)", [
       s.userId,
       body.allow ? "connect.allowed" : "connect.denied",
-      JSON.stringify({ app: row.app, platform: row.platform }),
+      JSON.stringify({ app: row.app, platform: row.platform, ...(body.allow && also.length ? { also } : {}) }),
     ]);
-    return json(200, { allowed: body.allow, app_label: CONNECT_APPS[row.app] });
+    return json(200, { allowed: body.allow, app_label: CONNECT_APPS[row.app], also: body.allow ? also : [] });
   }
 
   return { start, poll, info, decide };

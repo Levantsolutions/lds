@@ -278,6 +278,16 @@ select.input:disabled {
   align-items: start;
   cursor: pointer;
 }
+fieldset.plain {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.plain legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
 .check input {
   width: 20px;
   height: 20px;

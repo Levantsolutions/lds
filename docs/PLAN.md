@@ -89,6 +89,16 @@ path; Gemini CLI's read hook (not added yet, only its MCP server); Codex reads f
 gets the tools but no read hook. Publishing to the VS Code Marketplace and Open VSX (free, needs the owner's
 publisher account) would turn the download into a single Install button.
 
+**Also turn on for … (2026-12-05).** The Allow page can offer to set up other apps on the same computer: the
+Claude desktop add-on offers Claude Code, Codex and Gemini CLI when it finds them, ticked by default (migration
+0007: `offered`, `also`). Kept ticked, the add-on installs the Less Usage program (shipped inside it) and adds it to
+those apps' settings, so a customer with only Claude desktop gets Claude Code's Code tab covered too. The add-on's
+`less_usage_other_apps` tool shows where it's on and turns it off.
+
+Checked against each app's docs on 2026-12-05: Gemini CLI gets a `BeforeTool` `read_file` hook; Grok Build gets
+the tools only (its `beforeReadFile` hook can't tell the agent why a read was stopped, and runs through PowerShell
+on Windows); Devin Desktop's settings are `~/.config/devin/mcp_config.json` (`%APPDATA%\devin` on Windows).
+
 Both downloads are packaged by our own code (`scripts/zip.mjs`, using Node's zlib), with our own manifest checks,
 so no third-party packaging tool is needed: `npm audit` reports 0 findings for every package, build tools included,
 and CI fails on any new finding. The add-on manifest was cross-checked once with the official MCPB validator,

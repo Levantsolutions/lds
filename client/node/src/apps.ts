@@ -57,7 +57,12 @@ function paths(env: Env) {
     codexDir: env.CODEX_HOME || path.join(h, ".codex"),
     geminiDir: path.join(h, ".gemini"),
     cursorDir: path.join(h, ".cursor"),
-    windsurfFiles: [path.join(h, ".codeium", "windsurf", "mcp_config.json"), path.join(env.XDG_CONFIG_HOME || path.join(h, ".config"), "devin", "mcp_config.json")],
+    // Devin Desktop documents ~/.config/devin (%APPDATA%\devin on Windows); older Windsurf installs use ~/.codeium/windsurf.
+    windsurfFiles: [
+      path.join(h, ".codeium", "windsurf", "mcp_config.json"),
+      path.join(env.XDG_CONFIG_HOME || path.join(h, ".config"), "devin", "mcp_config.json"),
+      ...(env.APPDATA ? [path.join(env.APPDATA, "devin", "mcp_config.json")] : []),
+    ],
   };
 }
 
@@ -140,12 +145,8 @@ function claudeCode(env: Env, rt: Runtime | null): void {
   editJson(p.claudeJson, (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "claude_code", { type: "stdio" }) : null));
   editJson(p.claudeSettings, (j) => {
     const hooks = j.hooks && typeof j.hooks === "object" ? j.hooks : {};
-    const pre: any[] = Array.isArray(hooks.PreToolUse) ? hooks.PreToolUse : [];
-    const kept = pre
-      .map((g) => (Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h: any) => !isOurs(h)) } : g))
-      .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length > 0);
-    const next = rt ? [...kept, { matcher: "Read", hooks: [{ type: "command", command: hookCommand(rt, "claude"), timeout: 10 }] }] : kept;
-    if (same(next, pre)) return false;
+    const { next, changed } = setHookGroup(hooks.PreToolUse, rt ? { matcher: "Read", hooks: [{ type: "command", command: hookCommand(rt, "claude"), timeout: 10 }] } : null);
+    if (!changed) return false;
     if (next.length) hooks.PreToolUse = next;
     else delete hooks.PreToolUse;
     if (Object.keys(hooks).length) j.hooks = hooks;
@@ -154,7 +155,7 @@ function claudeCode(env: Env, rt: Runtime | null): void {
   });
 }
 
-const CODEX_BEGIN = "# >>> Less Usage (added by the Less Usage extension; remove it there) >>>";
+const CODEX_BEGIN = "# >>> Less Usage (added by Less Usage; turn it off from Less Usage, not by hand) >>>";
 const CODEX_END = "# <<< Less Usage <<<";
 
 function codex(env: Env, rt: Runtime | null): void {
@@ -188,23 +189,53 @@ function codex(env: Env, rt: Runtime | null): void {
   if (next !== text) writeAtomic(file, next);
 }
 
-function gemini(env: Env, rt: Runtime | null): void {
-  editJson(path.join(paths(env).geminiDir, "settings.json"), (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "gemini_cli", { timeout: 90_000 }) : null));
+/** Replaces Less Usage's entry in a `{matcher, hooks: [...]}` hook list (Claude Code, Gemini CLI), keeping everyone else's. */
+function setHookGroup(list: unknown, group: Record<string, unknown> | null): { next: any[]; changed: boolean } {
+  const cur: any[] = Array.isArray(list) ? list : [];
+  const kept = cur
+    .map((g) => (Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h: any) => !isOurs(h)) } : g))
+    .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length > 0);
+  const next = group ? [...kept, group] : kept;
+  return { next, changed: !same(next, cur) };
 }
 
+function gemini(env: Env, rt: Runtime | null): void {
+  editJson(path.join(paths(env).geminiDir, "settings.json"), (j) => {
+    let changed = setServer(j, "mcpServers", rt ? serverEntry(rt, "gemini_cli", { timeout: 90_000 }) : null);
+    // BeforeTool on read_file (geminicli.com/docs/hooks): timeout in milliseconds.
+    const hooks = j.hooks && typeof j.hooks === "object" ? j.hooks : {};
+    const { next, changed: hooksChanged } = setHookGroup(
+      hooks.BeforeTool,
+      rt ? { matcher: "read_file", hooks: [{ name: "less-usage", type: "command", command: hookCommand(rt, "gemini"), timeout: 10_000 }] } : null,
+    );
+    if (hooksChanged) {
+      if (next.length) hooks.BeforeTool = next;
+      else delete hooks.BeforeTool;
+      if (Object.keys(hooks).length) j.hooks = hooks;
+      else delete j.hooks;
+      changed = true;
+    }
+    return changed;
+  });
+}
+
+/**
+ * Grok Build (Cursor) gets the tools only. Its beforeReadFile hook can't tell
+ * the agent why a read was stopped (only the person sees a message), and on
+ * Windows it runs through PowerShell, so a read hook would just get in the way.
+ */
 function cursor(env: Env, rt: Runtime | null): void {
   const dir = paths(env).cursorDir;
   editJson(path.join(dir, "mcp.json"), (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "cursor") : null));
-  editJson(path.join(dir, "hooks.json"), (j) => {
-    const hooks = j.hooks && typeof j.hooks === "object" ? j.hooks : {};
-    const list: any[] = Array.isArray(hooks.beforeReadFile) ? hooks.beforeReadFile : [];
+  // Take out a read hook an earlier version added.
+  const hooksFile = path.join(dir, "hooks.json");
+  if (!fs.existsSync(hooksFile)) return;
+  editJson(hooksFile, (j) => {
+    const list: any[] = Array.isArray(j.hooks?.beforeReadFile) ? j.hooks.beforeReadFile : [];
     const kept = list.filter((h) => !isOurs(h));
-    const next = rt ? [...kept, { command: hookCommand(rt, "cursor") }] : kept;
-    if (same(next, list)) return false;
-    if (next.length) hooks.beforeReadFile = next;
-    else delete hooks.beforeReadFile;
-    j.version ??= 1;
-    j.hooks = hooks;
+    if (kept.length === list.length) return false;
+    if (kept.length) j.hooks.beforeReadFile = kept;
+    else delete j.hooks.beforeReadFile;
     return true;
   });
 }

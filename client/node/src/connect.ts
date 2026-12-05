@@ -14,8 +14,11 @@ export interface PendingConnect {
   expiresAt: number;
 }
 
+/** Other apps an app can set up on the same computer (it offers them on the Allow page). */
+export type AlsoApp = "claude_code" | "codex" | "gemini_cli" | "cursor" | "windsurf";
+
 export type ConnectOutcome =
-  | { status: "connected"; key: string; endpoint: string }
+  | { status: "connected"; key: string; endpoint: string; also: AlsoApp[] }
   | { status: "waiting"; pending: PendingConnect; browserOpened: boolean }
   | { status: "denied" | "expired" | "failed"; message: string };
 
@@ -78,6 +81,10 @@ export interface ConnectorOptions {
   save?: (key: string, endpoint: string) => void;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Apps to offer on the Allow page ("Also turn on Less Usage for …"). */
+  offer?: () => AlsoApp[];
+  /** Called once when the customer allows, with the apps they ticked. */
+  onConnected?: (outcome: Extract<ConnectOutcome, { status: "connected" }>) => void;
 }
 
 /**
@@ -89,6 +96,7 @@ export class Connector {
   private pending: (PendingConnect & { deviceCode: string; interval: number }) | null = null;
   private result: ConnectOutcome | null = null;
   private loop: Promise<void> | null = null;
+  private offered: AlsoApp[] = [];
   private readonly fetchImpl: FetchLike;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -137,7 +145,9 @@ export class Connector {
     this.reset();
     let r: { status: number; data: any };
     try {
-      r = await postJson(this.fetchImpl, `${this.opts.endpoint}/api/connect/start`, { app: this.opts.app, platform: platformName() }, this.opts.userAgent);
+      const offer = this.opts.offer?.() ?? [];
+      this.offered = offer;
+      r = await postJson(this.fetchImpl, `${this.opts.endpoint}/api/connect/start`, { app: this.opts.app, platform: platformName(), ...(offer.length ? { offer } : {}) }, this.opts.userAgent);
     } catch {
       return { status: "failed", message: "Couldn't reach Less Usage to connect. Check the internet connection and try again." };
     }
@@ -173,7 +183,16 @@ export class Connector {
       if (status === "approved" && typeof r.data.key === "string") {
         const endpoint = typeof r.data.endpoint === "string" ? r.data.endpoint.replace(/\/+$/, "") : this.opts.endpoint;
         (this.opts.save ?? ((key, ep) => updateConfig({ api_key: key, endpoint: ep })))(r.data.key, endpoint);
-        this.result = { status: "connected", key: r.data.key, endpoint };
+        // Only apps this app offered, whatever the answer says.
+        const offered = new Set(this.offered);
+        const also = Array.isArray(r.data.also) ? (r.data.also as unknown[]).filter((a): a is AlsoApp => typeof a === "string" && offered.has(a as AlsoApp)) : [];
+        const outcome = { status: "connected" as const, key: r.data.key, endpoint, also };
+        this.result = outcome;
+        try {
+          this.opts.onConnected?.(outcome);
+        } catch {
+          /* setting up other apps is extra; the key is saved either way */
+        }
         return;
       }
       if (status === "denied") {
