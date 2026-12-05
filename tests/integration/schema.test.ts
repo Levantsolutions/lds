@@ -28,6 +28,7 @@ const REVIEWED: Record<string, string[]> = {
   provider_configs: ["user_id", "provider", "bulk_read_model", "code_write_model", "updated_at", "bulk_read_effort", "code_write_effort"],
   rate_limits: ["key", "tokens", "updated_at"],
   schema_migrations: ["version", "applied_at"],
+  refunds: ["id", "user_id", "charge_id", "purpose", "amount_micros", "currency", "reason", "credit_removed_micros", "actor_user_id", "created_at"],
   self_host_licenses: ["id", "user_id", "signed_license", "issued_at", "expires_at"],
   sessions: ["token_hash", "user_id", "mfa", "created_at", "last_seen_at", "expires_at", "revoked_at"],
   site_content: ["key", "draft", "published", "updated_by", "updated_at", "published_at"],

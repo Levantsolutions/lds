@@ -13,7 +13,7 @@ export interface AdminMe {
   role: string;
   permissions: string[];
   catalog: Record<string, Record<string, string>>;
-  features: { stripe: boolean; stripe_test_mode: boolean; password_reset: boolean };
+  features: { stripe: boolean; stripe_test_mode: boolean; password_reset: boolean; email: boolean };
 }
 
 export const api = {

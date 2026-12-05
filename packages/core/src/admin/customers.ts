@@ -313,6 +313,83 @@ async function erase(c: Ctx): Promise<Response> {
   return ok();
 }
 
+/** The customer's card payments from Stripe, with what's already been refunded. */
+async function payments(c: Ctx): Promise<Response> {
+  const u = await loadCustomer(c, c.params.id!);
+  if (!u) return notFound("That customer");
+  const refunds = await c.db.query(
+    "SELECT r.id, r.charge_id, r.amount_micros, r.reason, r.credit_removed_micros, r.created_at, a.email AS actor FROM refunds r LEFT JOIN users a ON a.id = r.actor_user_id WHERE r.user_id = $1 ORDER BY r.created_at DESC",
+    [u.id],
+  );
+  if (!c.deps.stripe || !u.stripe_customer_id) return json(200, { charges: [], refunds: refunds.rows, stripe: Boolean(c.deps.stripe) });
+  try {
+    return json(200, { charges: await c.deps.stripe.listCharges(u.stripe_customer_id), refunds: refunds.rows, stripe: true });
+  } catch {
+    return json(200, { charges: null, refunds: refunds.rows, stripe: true, stripe_error: true });
+  }
+}
+
+/**
+ * Refunds part or all of one payment, case by case: the general policy is
+ * still no refunds. For a top-up, the same amount of prepaid credit can be
+ * removed too (never below zero). The customer is emailed when email is set up.
+ */
+async function refund(c: Ctx): Promise<Response> {
+  const u = await loadCustomer(c, c.params.id!);
+  if (!u) return notFound("That customer");
+  if (!c.deps.stripe) return bad("Payments aren't switched on yet.");
+  if (!u.stripe_customer_id) return bad("This customer has never paid, so there's nothing to refund.");
+  const chargeId = typeof c.body.charge_id === "string" && /^(ch|py)_[A-Za-z0-9]{6,64}$/.test(c.body.charge_id) ? c.body.charge_id : null;
+  if (!chargeId) return bad("Pick the payment to refund.");
+  const requestId = isUuid(c.body.request_id) ? c.body.request_id : null;
+  if (!requestId) return bad("The request wasn't understood. Please reload the page and try again.");
+  const reason = str(c.body, "reason", { min: 3, max: 300, label: "A reason" });
+  const usd = Number(c.body.amount_usd);
+  if (!Number.isFinite(usd) || usd <= 0) throw new BadInput("Enter an amount above $0.");
+  const cents = Math.round(usd * 100);
+  // Only a payment that really belongs to this customer, and no more than is left on it.
+  const charge = (await c.deps.stripe.listCharges(u.stripe_customer_id)).find((ch) => ch.id === chargeId);
+  if (!charge || !charge.paid) return bad("That payment wasn't found for this customer.");
+  const left = charge.amount - charge.amount_refunded;
+  if (left <= 0) return bad("This payment has already been refunded in full.");
+  if (cents > left) return bad(`At most $${(left / 100).toFixed(2)} of this payment can still be refunded.`);
+  const removeCredit = charge.purpose === "topup" && c.body.remove_credit === true;
+
+  const r = await c.deps.stripe.refund(chargeId, cents, `refund:${requestId}`, { user_id: u.id, by: c.staff.userId, reason: reason.slice(0, 450) });
+  const micros = r.amount * 10_000;
+  const removed = await c.db.tx(async (q: Queryable) => {
+    const { rows: had } = await q.query("SELECT 1 FROM refunds WHERE id = $1", [r.id]);
+    if (had.length) return null; // the same click twice: already recorded
+    let take = 0;
+    if (removeCredit) {
+      await q.query("INSERT INTO wallets (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [u.id]);
+      const { rows } = await q.query<{ balance_micros: string }>("SELECT balance_micros FROM wallets WHERE user_id = $1 FOR UPDATE", [u.id]);
+      take = Math.min(micros, Math.max(0, Number(rows[0]!.balance_micros)));
+      if (take > 0) {
+        await q.query("INSERT INTO credits (user_id, delta_micros, kind, ref, actor_user_id) VALUES ($1, $2, 'refund', $3, $4)", [u.id, -take, r.id, c.staff.userId]);
+        await q.query("UPDATE wallets SET balance_micros = balance_micros - $2, updated_at = now() WHERE user_id = $1", [u.id, take]);
+      }
+    }
+    await q.query(
+      "INSERT INTO refunds (id, user_id, charge_id, purpose, amount_micros, currency, reason, credit_removed_micros, actor_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+      [r.id, u.id, chargeId, charge.purpose, micros, charge.currency, reason, take, c.staff.userId],
+    );
+    await c.audit("customer.refund", u.id, { refund: r.id, charge: chargeId, delta_micros: micros, credit_removed_micros: take, reason }, q);
+    return take;
+  });
+  if (removed === null) return ok({ ok: true, refund_id: r.id, already: true });
+  const emailed = c.deps.mailer
+    ? await c.deps.mailer.send(u.email, {
+        subject: "Your Less Usage refund",
+        heading: "We've refunded a payment",
+        message: `We've refunded $${(r.amount / 100).toFixed(2)} to the card you paid with. It usually shows on your statement within 5 to 10 business days.${removed > 0 ? ` $${(removed / 1e6).toFixed(2)} of prepaid credit was removed to match.` : ""}`,
+        link: `${c.deps.siteUrl}/app/billing.html`,
+        linkText: "See your billing",
+      })
+    : false;
+  return ok({ ok: true, refund_id: r.id, status: r.status, credit_removed_micros: removed, emailed });
+}
+
 async function invoices(c: Ctx): Promise<Response> {
   const u = await loadCustomer(c, c.params.id!);
   if (!u) return notFound("That customer");
@@ -361,4 +438,6 @@ export const customerRoutes: Route[] = [
   { method: "POST", path: "/customers/:id/erase", perm: "customers.delete", handler: erase },
   { method: "GET", path: "/customers/:id/invoices", perm: "billing.view", handler: invoices },
   { method: "POST", path: "/customers/:id/plan", perm: "billing.manage", handler: plan },
+  { method: "GET", path: "/customers/:id/payments", perm: "billing.view", handler: payments },
+  { method: "POST", path: "/customers/:id/refund", perm: "billing.refund", handler: refund },
 ];

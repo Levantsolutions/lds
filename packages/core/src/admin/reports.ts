@@ -65,7 +65,7 @@ async function overview(c: Ctx): Promise<Response> {
 async function finance(c: Ctx): Promise<Response> {
   const { from, to } = range(c.query);
   const r = [from, to];
-  const [daily, invoices, credits, byProvider, top] = await Promise.all([
+  const [daily, invoices, credits, byProvider, top, refunds] = await Promise.all([
     c.db.query(
       `SELECT to_char(ts, 'YYYY-MM-DD') AS day, coalesce(sum(cost_micros) FILTER (WHERE funding = 'wallet'), 0)::bigint AS usage_revenue_micros,
               coalesce(sum(cost_micros) FILTER (WHERE funding = 'trial'), 0)::bigint AS trial_usage_micros,
@@ -96,11 +96,17 @@ async function finance(c: Ctx): Promise<Response> {
         GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`,
       r,
     ),
+    c.db.query(
+      `SELECT r.id, r.created_at, r.purpose, r.amount_micros, r.credit_removed_micros, r.reason, u.id AS customer_id, u.email, a.email AS actor
+         FROM refunds r JOIN users u ON u.id = r.user_id LEFT JOIN users a ON a.id = r.actor_user_id
+        WHERE ${IN_RANGE("r.created_at")} ORDER BY r.created_at DESC LIMIT 200`,
+      r,
+    ),
   ]);
   const sum = (rows: Record<string, unknown>[], k: string) => rows.reduce((a, x) => a + Number(x[k] ?? 0), 0);
   const plansMicros = sum(invoices.rows, "amount_micros");
   const topups = Number((credits.rows.find((x) => x.kind === "topup") as { micros?: string } | undefined)?.micros ?? 0);
-  const refunds = Number((credits.rows.find((x) => x.kind === "refund") as { micros?: string } | undefined)?.micros ?? 0);
+  const refunded = refunds.rows.reduce((a, x) => a + Number((x as { amount_micros: string }).amount_micros), 0);
   const usageRevenue = sum(daily.rows, "usage_revenue_micros");
   const providerCost = sum(daily.rows, "provider_cost_micros");
   const paidProviderCost = sum(daily.rows, "paid_provider_cost_micros");
@@ -110,8 +116,8 @@ async function finance(c: Ctx): Promise<Response> {
     totals: {
       plan_payments_micros: plansMicros,
       topups_micros: topups,
-      refunds_micros: refunds,
-      cash_in_micros: plansMicros + topups + refunds,
+      refunds_micros: refunded,
+      cash_in_micros: plansMicros + topups - refunded,
       usage_revenue_micros: usageRevenue,
       trial_usage_micros: sum(daily.rows, "trial_usage_micros"),
       provider_cost_micros: providerCost,
@@ -124,6 +130,7 @@ async function finance(c: Ctx): Promise<Response> {
     credits: credits.rows,
     by_provider: byProvider.rows,
     top_customers: top.rows,
+    refunds: refunds.rows,
   });
 }
 
@@ -175,7 +182,10 @@ const EXPORTS: Record<string, { perm: "customers.view" | "reports.view" | "finan
             FROM invoices i JOIN users u ON u.id = i.user_id WHERE ${IN_RANGE("i.paid_at")}
           UNION ALL
           SELECT to_char(c.ts, 'YYYY-MM-DD'), c.kind, u.email, round(c.delta_micros / 1e6, 2), c.ref
-            FROM credits c JOIN users u ON u.id = c.user_id WHERE c.kind <> 'usage' AND ${IN_RANGE("c.ts")}
+            FROM credits c JOIN users u ON u.id = c.user_id WHERE c.kind NOT IN ('usage', 'refund') AND ${IN_RANGE("c.ts")}
+          UNION ALL
+          SELECT to_char(f.created_at, 'YYYY-MM-DD'), 'refund', u.email, -round(f.amount_micros / 1e6, 2), f.id
+            FROM refunds f JOIN users u ON u.id = f.user_id WHERE ${IN_RANGE("f.created_at")}
           ORDER BY 1`,
   },
 };

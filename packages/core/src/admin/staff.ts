@@ -29,7 +29,7 @@ async function me(c: Ctx): Promise<Response> {
     role: c.staff.roleName,
     permissions: [...c.staff.permissions],
     catalog: PERMISSIONS,
-    features: { stripe: Boolean(c.deps.stripe), stripe_test_mode: c.deps.stripe?.testMode ?? true, password_reset: Boolean(c.deps.passwordReset) },
+    features: { stripe: Boolean(c.deps.stripe), stripe_test_mode: c.deps.stripe?.testMode ?? true, password_reset: Boolean(c.deps.passwordReset), email: Boolean(c.deps.mailer) },
   });
 }
 
@@ -113,8 +113,18 @@ async function invite(c: Ctx): Promise<Response> {
     "INSERT INTO staff_invites (email, role_id, token_hash, invited_by, expires_at) VALUES ($1, $2, $3, $4, now() + $5::int * interval '1 day') RETURNING id, expires_at",
     [email, roleId, hashToken(token), c.staff.userId, INVITE_DAYS],
   );
-  await c.audit("staff.invited", null, { invite_id: rows[0]!.id, email, role: role.rows[0].name });
-  return ok({ id: rows[0]!.id, link: `${c.deps.siteUrl}/admin/accept.html#${token}`, expires_at: rows[0]!.expires_at });
+  const link = `${c.deps.siteUrl}/admin/accept.html#${token}`;
+  const emailed = c.deps.mailer
+    ? await c.deps.mailer.send(email, {
+        subject: "You're invited to help run Less Usage",
+        heading: "You've been invited to the Less Usage team",
+        message: `${c.staff.email} invited you to join as "${role.rows[0].name}". Open the link to accept. It works once, for ${INVITE_DAYS} days, and only when you sign in as ${email}. You'll be asked to set up two-step verification.`,
+        link,
+        linkText: "Accept the invitation",
+      })
+    : false;
+  await c.audit("staff.invited", null, { invite_id: rows[0]!.id, email, role: role.rows[0].name, emailed });
+  return ok({ id: rows[0]!.id, link, expires_at: rows[0]!.expires_at, emailed });
 }
 
 async function revokeInvite(c: Ctx): Promise<Response> {

@@ -96,7 +96,7 @@ async function render(me: AdminMe): Promise<void> {
           h(
             "div",
             { class: "stack-sm" },
-            h("span", {}, `It works once, for 7 days, and only when they sign in as ${email.value}. They’ll also need two-step verification. Send it by email or chat; it’s shown only now.`),
+            h("span", {}, r.emailed ? `We’ve emailed it to ${email.value}. It works once, for 7 days, and only when they sign in with that address and two-step verification. You can also send this copy yourself; it’s shown only now.` : `It works once, for 7 days, and only when they sign in as ${email.value}. They’ll also need two-step verification. Send it by email or chat; it’s shown only now.`),
             h("div", { class: "copy" }, code, copy),
           ),
         ),

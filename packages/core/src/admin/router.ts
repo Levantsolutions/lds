@@ -10,6 +10,7 @@
 import { CSRF_HEADER, CSRF_VALUE, apiError } from "../api";
 import { isSameOrigin } from "../auth-routes";
 import type { Db, Queryable } from "../db";
+import type { Mailer } from "../email";
 import { json, readBodyLimited } from "../http";
 import { readSession } from "../sessions";
 import { loadStaff, type Permission, type Staff } from "./rbac";
@@ -22,6 +23,8 @@ export interface AdminDeps {
   /** Optional services: features that need them say so when they're missing. */
   stripe?: AdminStripe | null;
   passwordReset?: ((email: string) => Promise<boolean>) | null;
+  /** Emails through EmailJS; null when it isn't set up. */
+  mailer?: Mailer | null;
   pepper: Buffer;
   now?: () => Date;
 }
@@ -31,6 +34,24 @@ export interface AdminStripe {
   testMode: boolean;
   listInvoices(customerId: string): Promise<AdminInvoice[]>;
   setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean): Promise<void>;
+  /** The customer's card payments, newest first. */
+  listCharges(customerId: string): Promise<AdminCharge[]>;
+  /** Refunds part or all of one payment. `key` makes a repeated click harmless. */
+  refund(chargeId: string, amountCents: number, key: string, metadata: Record<string, string>): Promise<{ id: string; amount: number; status: string | null }>;
+}
+
+export interface AdminCharge {
+  id: string;
+  amount: number;
+  amount_refunded: number;
+  currency: string;
+  created: string;
+  status: string;
+  paid: boolean;
+  /** What it paid for: the plan, prepaid credit, or something else. */
+  purpose: "plan" | "topup" | "other";
+  description: string | null;
+  receipt_url: string | null;
 }
 
 export interface AdminInvoice {

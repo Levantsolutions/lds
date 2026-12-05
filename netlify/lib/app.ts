@@ -15,6 +15,8 @@ import {
   createAdminStripe,
   createAuthRoutes,
   createCollector,
+  createEmailJsMailer,
+  loadEmailConfig,
   createSiteRoutes,
   createSupportRoutes,
   createBillingRoutes,
@@ -75,11 +77,15 @@ async function build(): Promise<App> {
   }
   const oidc = createOidcClient(config.oidc);
   const auth0Domain = new URL(config.oidc.issuer).hostname;
+  const emailConfig = loadEmailConfig();
+  const mailer = emailConfig ? createEmailJsMailer(emailConfig) : null;
+  const owners = ownerEmails();
   const admin = createAdminApi({
     db,
     siteUrl: config.siteUrl,
     pepper,
-    owners: ownerEmails(),
+    owners,
+    mailer,
     // Two-step sign-in for the admin area (PLAN decision 10). Only for testing may it be switched off.
     requireMfa: process.env.LESSUSAGE_ADMIN_REQUIRE_MFA !== "0",
     stripe: process.env.STRIPE_SECRET_KEY ? createAdminStripe(process.env.STRIPE_SECRET_KEY) : null,
@@ -94,7 +100,7 @@ async function build(): Promise<App> {
     db,
     billing,
     admin,
-    support: createSupportRoutes({ db, siteUrl: config.siteUrl }),
+    support: createSupportRoutes({ db, siteUrl: config.siteUrl, mailer, teamEmails: owners }),
     site: createSiteRoutes({ db }),
     collect: createCollector({ db, siteUrl: config.siteUrl }),
     auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),

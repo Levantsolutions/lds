@@ -33,6 +33,7 @@ const ACTION_TEXT: Record<string, string> = {
   "customer.plan_cancel": "Plan set to cancel",
   "customer.plan_resume": "Plan resumed",
   "customer.erase": "Account erased",
+  "customer.refund": "Payment refunded",
   "ticket.reply": "Support reply",
   "ticket.note": "Support note",
   "ticket.update": "Support request changed",
@@ -177,6 +178,7 @@ async function render(me: AdminMe, id: string): Promise<void> {
             ["Prepaid credit", d.balance_micros === null ? "—" : money(d.balance_micros)],
           ]),
           can(me, "billing.view") ? h("div", { id: "invoices" }) : null,
+          can(me, "billing.view") ? h("div", { id: "payments" }) : null,
         ),
       ),
     ),
@@ -287,7 +289,10 @@ async function render(me: AdminMe, id: string): Promise<void> {
   }
   view().replaceChildren(h("div", { class: "stack" }, ...parts));
 
-  if (can(me, "billing.view")) void loadInvoices(me, id, sub);
+  if (can(me, "billing.view")) {
+    void loadInvoices(me, id, sub);
+    void loadPayments(me, id, refresh);
+  }
 }
 
 function describe(details: Record<string, unknown>): string {
@@ -332,6 +337,69 @@ async function loadInvoices(me: AdminMe, id: string, sub: any): Promise<void> {
     );
   } catch {
     box.replaceChildren(h("p", { class: "muted" }, "Invoices couldn’t be loaded."));
+  }
+}
+
+const PURPOSE: Record<string, string> = { plan: "Plan", topup: "Prepaid credit", other: "Other" };
+
+/** Card payments, with a Refund button for people the owner allows. Refunds are exceptions: the policy is still no refunds. */
+async function loadPayments(me: AdminMe, id: string, refresh: () => void): Promise<void> {
+  const box = document.getElementById("payments");
+  if (!box) return;
+  try {
+    const r = await api.get(`/customers/${id}/payments`);
+    if (!r.stripe) {
+      box.replaceChildren();
+      return;
+    }
+    const canRefund = can(me, "billing.refund");
+    const refundButton = (ch: any) => {
+      const left = ch.amount - ch.amount_refunded;
+      if (!canRefund || !ch.paid || left <= 0) return ch.amount_refunded > 0 ? badge(left <= 0 ? "Refunded" : "Part refunded", "warn") : null;
+      return actionButton("Refund", "btn-ghost btn-sm", () => {
+        const requestId = crypto.randomUUID();
+        return formDialog({
+          title: `Refund this ${PURPOSE[ch.purpose]?.toLowerCase() ?? ""} payment?`,
+          intro: `This sends real money back to the customer’s card (up to $${(left / 100).toFixed(2)} is left on this payment). It can’t be undone. Your no-refunds policy still applies to everyone else; this is recorded as an exception with your reason.`,
+          fields: [
+            { name: "amount_usd", label: "Amount to refund, in US dollars", type: "number", value: (left / 100).toFixed(2), required: true },
+            { name: "reason", label: "Reason (kept in the customer’s history)", type: "textarea", rows: 2, max: 300, required: true },
+            ...(ch.purpose === "topup" ? [{ name: "remove_credit", label: "Also remove the same amount of prepaid credit", type: "checkbox" as const, value: "1", hint: "(never below $0)" }] : []),
+          ],
+          submit: "Refund",
+          danger: true,
+          onSubmit: (v) => api.post(`/customers/${id}/refund`, { charge_id: ch.id, request_id: requestId, amount_usd: Number(v.amount_usd), reason: v.reason, remove_credit: v.remove_credit === true }),
+        }).then((done) => {
+          if (done) refresh();
+        });
+      });
+    };
+    box.replaceChildren(
+      h("h3", { class: "sub-head" }, "Card payments"),
+      r.stripe_error ? notice("warn", "Stripe didn’t answer", "Try again in a minute.") : "",
+      table(
+        r.charges ?? [],
+        [
+          { label: "Date", cell: (ch: any) => date(ch.created) },
+          { label: "For", cell: (ch: any) => PURPOSE[ch.purpose] ?? "—" },
+          { label: "Paid", num: true, cell: (ch: any) => money(ch.amount * 10_000) },
+          { label: "Refunded", num: true, cell: (ch: any) => (ch.amount_refunded ? money(ch.amount_refunded * 10_000) : "—") },
+          { label: "", cell: (ch: any) => refundButton(ch) },
+        ],
+        "No card payments yet.",
+      ),
+      r.refunds.length
+        ? h(
+            "ul",
+            { class: "plain-list small" },
+            ...r.refunds.map((x: any) =>
+              h("li", {}, `${date(x.created_at)}: refunded ${money(Number(x.amount_micros))} by ${x.actor ?? "a former team member"}, “${x.reason}”${Number(x.credit_removed_micros) ? `, ${money(Number(x.credit_removed_micros))} credit removed` : ""}`),
+            ),
+          )
+        : "",
+    );
+  } catch {
+    box.replaceChildren(h("p", { class: "muted" }, "Payments couldn’t be loaded."));
   }
 }
 

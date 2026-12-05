@@ -11,6 +11,7 @@
  */
 import { apiError, requirePost } from "./api";
 import type { Db } from "./db";
+import { sendToMany, type Mailer } from "./email";
 import { json, readBodyLimited } from "./http";
 import { readSession } from "./sessions";
 
@@ -18,8 +19,39 @@ const CATEGORIES = ["account", "billing", "technical", "other"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BAD = "Something was wrong with that request. Please reload the page and try again.";
 
-export function createSupportRoutes(deps: { db: Db; siteUrl: string }) {
+export interface SupportDeps {
+  db: Db;
+  siteUrl: string;
+  /** Emails the team about new requests and replies; null when email isn't set up. */
+  mailer?: Mailer | null;
+  /** Who hears about a request nobody is assigned to (the owner's addresses). */
+  teamEmails?: string[];
+}
+
+export function createSupportRoutes(deps: SupportDeps) {
   const { db } = deps;
+
+  /** Tells the assigned team member, or the owner when nobody is assigned. Only a link: the text stays on the site. */
+  async function notifyTeam(ticketId: string, what: "new" | "reply"): Promise<void> {
+    if (!deps.mailer) return;
+    const { rows } = await db.query<{ number: string; subject: string; assigned: string | null }>(
+      `SELECT t.number, t.subject, CASE WHEN m.user_id IS NOT NULL THEN a.email END AS assigned FROM support_tickets t
+         LEFT JOIN users a ON a.id = t.assigned_to
+         LEFT JOIN staff_members m ON m.user_id = t.assigned_to AND m.status = 'active'
+        WHERE t.id = $1`,
+      [ticketId],
+    );
+    const t = rows[0];
+    if (!t) return;
+    const to = t.assigned ? [t.assigned] : (deps.teamEmails ?? []);
+    await sendToMany(deps.mailer, to, {
+      subject: what === "new" ? `New support request #${t.number}` : `Customer replied on request #${t.number}`,
+      heading: what === "new" ? "A customer asked for help" : "A customer replied",
+      message: `Request #${t.number}, "${t.subject}". Open it in the admin area to answer.`,
+      link: `${deps.siteUrl}/admin/ticket.html?id=${ticketId}`,
+      linkText: "Open the request",
+    });
+  }
 
   async function readJson(req: Request): Promise<Record<string, unknown> | null> {
     try {
@@ -79,6 +111,7 @@ export function createSupportRoutes(deps: { db: Db; siteUrl: string }) {
       await q.query("INSERT INTO support_messages (ticket_id, author_id, from_staff, body) VALUES ($1, $2, false, $3)", [rows[0]!.id, s.userId, message]);
       return rows[0]!;
     });
+    await notifyTeam(id.id, "new");
     return json(200, { ok: true, id: id.id, number: Number(id.number) });
   }
 
@@ -114,6 +147,7 @@ export function createSupportRoutes(deps: { db: Db; siteUrl: string }) {
       // A customer's reply reopens a closed or waiting request.
       await q.query("UPDATE support_tickets SET status = 'open', closed_at = NULL, updated_at = now() WHERE id = $1", [id]);
     });
+    await notifyTeam(id, "reply");
     return json(200, { ok: true });
   }
 

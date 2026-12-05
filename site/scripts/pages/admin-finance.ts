@@ -43,7 +43,7 @@ async function main(): Promise<void> {
       const t = f.totals;
       body.replaceChildren(
         tiles([
-          ["Money in", money(t.cash_in_micros), `Plans ${money(t.plan_payments_micros)} · top-ups ${money(t.topups_micros)}`],
+          ["Money in", money(t.cash_in_micros), `Plans ${money(t.plan_payments_micros)} · top-ups ${money(t.topups_micros)} · refunds −${money(t.refunds_micros)}`],
           ["Usage charged", money(t.usage_revenue_micros), `Plus ${money(t.trial_usage_micros)} of free trial use`],
           ["Provider cost", money(t.provider_cost_micros), `${money(t.trial_provider_cost_micros)} of it for free trials`],
           ["Margin on paid use", money(t.usage_margin_micros), "Charged minus its provider cost"],
@@ -76,12 +76,23 @@ async function main(): Promise<void> {
           "Adjustments and refunds",
           "Credit added or removed by the team, refunds and top-ups in these dates.",
           table(f.credits, [
-            { label: "Type", cell: (r: any) => ({ topup: "Top-ups", admin_credit: "Added by staff", admin_debit: "Removed by staff", refund: "Refunds" })[r.kind as string] ?? r.kind },
+            { label: "Type", cell: (r: any) => ({ topup: "Top-ups", admin_credit: "Added by staff", admin_debit: "Removed by staff", refund: "Credit removed with a refund" })[r.kind as string] ?? r.kind },
             { label: "Count", num: true, cell: (r: any) => r.n },
             { label: "Total", num: true, cell: (r: any) => money(Number(r.micros)) },
           ], "None in these dates."),
         ),
-        h("p", { class: "hint" }, "Refunds to a card aren’t made from here: they move real money. Use Stripe’s dashboard for those. Amounts are in US dollars; dates are UTC."),
+        card(
+          "Refunds",
+          "Exceptions to the no-refunds policy, made one payment at a time from a customer’s page.",
+          table(f.refunds, [
+            { label: "Date", cell: (x: any) => new Date(x.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) },
+            { label: "Customer", cell: (x: any) => (can(me, "customers.view") ? link(x.email, `/admin/customer.html?id=${x.customer_id}`) : x.email) },
+            { label: "Amount", num: true, cell: (x: any) => money(Number(x.amount_micros)) },
+            { label: "By", cell: (x: any) => x.actor ?? "—" },
+            { label: "Reason", cell: (x: any) => x.reason },
+          ], "No refunds in these dates."),
+        ),
+        h("p", { class: "hint" }, "Amounts are in US dollars; dates are UTC."),
       );
     } catch (err) {
       failed(err);

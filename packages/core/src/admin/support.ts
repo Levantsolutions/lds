@@ -91,7 +91,10 @@ async function reply(c: Ctx): Promise<Response> {
   // A reply to the customer usually means it's their turn; a note changes nothing.
   const next = c.body.status === undefined ? (internal ? null : "waiting") : oneOf(c.body.status, TICKET_STATUSES, "The status");
   const done = await c.db.tx(async (q) => {
-    const { rows } = await q.query<{ user_id: string; status: string }>("SELECT user_id, status FROM support_tickets WHERE id = $1 FOR UPDATE", [c.params.id]);
+    const { rows } = await q.query<{ user_id: string; status: string; number: string; subject: string; email: string }>(
+      "SELECT t.user_id, t.status, t.number, t.subject, u.email FROM support_tickets t JOIN users u ON u.id = t.user_id WHERE t.id = $1 FOR UPDATE OF t",
+      [c.params.id],
+    );
     const t = rows[0];
     if (!t) return null;
     await q.query("INSERT INTO support_messages (ticket_id, author_id, from_staff, internal, body) VALUES ($1, $2, true, $3, $4)", [c.params.id, c.staff.userId, internal, body]);
@@ -103,9 +106,21 @@ async function reply(c: Ctx): Promise<Response> {
       [c.params.id, next, internal ? null : c.staff.userId],
     );
     await c.audit(internal ? "ticket.note" : "ticket.reply", t.user_id, { ticket: c.params.id, status: next ?? t.status }, q);
-    return true;
+    return t;
   });
-  return done ? ok() : notFound("That ticket");
+  if (!done) return notFound("That ticket");
+  // The email only says a reply is waiting; the reply itself stays on the site.
+  const emailed =
+    !internal && c.deps.mailer
+      ? await c.deps.mailer.send(done.email, {
+          subject: `Less Usage replied to your request #${done.number}`,
+          heading: "You have a reply from Less Usage support",
+          message: `The team replied to your request #${done.number}, "${done.subject}". Sign in to read it and answer.`,
+          link: `${c.deps.siteUrl}/app/help.html?id=${c.params.id}`,
+          linkText: "Read the reply",
+        })
+      : false;
+  return ok({ ok: true, emailed });
 }
 
 async function update(c: Ctx): Promise<Response> {

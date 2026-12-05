@@ -1,12 +1,12 @@
 /**
- * The Stripe calls the control panel makes: a customer's invoices, and
- * cancelling or resuming their plan. Test keys only (assertTestKey), like the
- * rest of billing. Refunds aren't offered here: they move money and the owner
- * hasn't asked for them yet; Stripe's own dashboard can issue one.
+ * The Stripe calls the control panel makes: a customer's invoices and
+ * payments, cancelling or resuming their plan, and refunding one payment case
+ * by case (only for someone the owner allows: billing.refund). Test keys only
+ * (assertTestKey) until the owner says to go live.
  */
 import Stripe from "stripe";
 import { assertTestKey } from "../billing";
-import type { AdminInvoice, AdminStripe } from "./router";
+import type { AdminCharge, AdminInvoice, AdminStripe } from "./router";
 
 export function createAdminStripe(secretKey: string | undefined): AdminStripe {
   const stripe = new Stripe(assertTestKey(secretKey), { maxNetworkRetries: 2, timeout: 15_000 });
@@ -31,6 +31,30 @@ export function createAdminStripe(secretKey: string | undefined): AdminStripe {
     },
     async setCancelAtPeriodEnd(subscriptionId, cancel) {
       await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: cancel });
+    },
+    async listCharges(customerId) {
+      const { data } = await stripe.charges.list({ customer: customerId, limit: 50, expand: ["data.payment_intent"] });
+      return data.map((ch): AdminCharge => {
+        const pi = typeof ch.payment_intent === "object" && ch.payment_intent ? ch.payment_intent : null;
+        const purpose = pi?.metadata?.purpose ?? ch.metadata?.purpose;
+        return {
+          id: ch.id,
+          amount: ch.amount,
+          amount_refunded: ch.amount_refunded,
+          currency: ch.currency,
+          created: new Date(ch.created * 1000).toISOString(),
+          status: ch.status,
+          paid: ch.paid,
+          // Top-ups carry purpose=topup (Checkout); anything else on a customer with a plan is the plan.
+          purpose: purpose === "topup" ? "topup" : purpose === "plan" || !purpose ? "plan" : "other",
+          description: ch.description ?? null,
+          receipt_url: ch.receipt_url ?? null,
+        };
+      });
+    },
+    async refund(chargeId, amountCents, key, metadata) {
+      const r = await stripe.refunds.create({ charge: chargeId, amount: amountCents, reason: "requested_by_customer", metadata }, { idempotencyKey: key });
+      return { id: r.id, amount: r.amount, status: r.status ?? null };
     },
   };
 }
