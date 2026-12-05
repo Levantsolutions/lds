@@ -57,7 +57,7 @@ const CATALOG: Record<RelayErrorCode, { status: number; message: string }> = {
   insufficient_balance: {
     status: 402,
     message:
-      "Your Less Usage prepaid credit has run out, so your coding tool is working as usual, without the savings. Add credit in your Less Usage account to keep saving tokens.",
+      "There's no Less Usage prepaid credit left to pay for AI usage, so your coding tool is working as usual, without the savings. Add credit in your Less Usage account (from $5), or use your own AI key there, to keep saving tokens.",
   },
   provider_declined: {
     status: 422,

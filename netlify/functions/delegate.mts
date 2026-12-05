@@ -14,6 +14,8 @@ import type { Config, Context } from "@netlify/functions";
 import {
   RelayError,
   createAccounts,
+  pricingAllowance,
+  pricingMargin,
   createDelegateHandler,
   createLogger,
   dbAuthenticator,
@@ -51,7 +53,13 @@ async function build(): Promise<Handler> {
   }
   const db = await sharedDb();
   const pepper = loadPepper();
-  return createDelegateHandler({ ...base, authenticate: dbAuthenticator(db, pepper), accounts: createAccounts(db, loadAccountConfig()) });
+  // Prices and promotions come from the admin area's Pricing & promotions page.
+  return createDelegateHandler({
+    ...base,
+    authenticate: dbAuthenticator(db, pepper),
+    accounts: createAccounts(db, { ...loadAccountConfig(), allowance: pricingAllowance(db) }),
+    margin: pricingMargin(db),
+  });
 }
 
 export default async (req: Request, context: Context): Promise<Response> => {

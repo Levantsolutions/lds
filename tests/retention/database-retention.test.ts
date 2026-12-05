@@ -67,7 +67,8 @@ describe("zero retention: database", () => {
       createDelegateHandler({
         provider: new MockAdapter(respond),
         authenticate: dbAuthenticator(t.db, TEST_PEPPER),
-        accounts: createAccounts(t.db, loadAccountConfig({})),
+        // The free trial allowance switched on, so the trial-funded path is covered too.
+        accounts: createAccounts(t.db, loadAccountConfig({ LESSUSAGE_TRIAL_MONTHLY_MICROS: "3000000" })),
         logger: createLogger({ write: (l) => lines.push(l) }),
         config: loadRelayConfig(partTokens ? { LESSUSAGE_PART_TOKENS: partTokens } : {}),
       });

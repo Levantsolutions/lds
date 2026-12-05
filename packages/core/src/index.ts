@@ -26,3 +26,4 @@ export * from "./markdown";
 export * from "./email";
 export * from "./license";
 export * from "./license-routes";
+export * from "./pricing-settings";

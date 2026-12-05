@@ -5,6 +5,7 @@
 import { getJSON, type Me } from "./api";
 import { $ } from "./dom";
 import { date, daysUntil } from "./format";
+import { dollars, pricingOf } from "./pricing";
 
 export interface PlanSummary {
   title: string;
@@ -29,8 +30,8 @@ export function planSummary(me: Me): PlanSummary {
   if (p.status === "active") {
     const end = p.current_period_end ? date(p.current_period_end) : null;
     return p.cancel_at_period_end
-      ? { title: "Hosted plan", detail: end ? `Active until ${end} · won't renew` : "Won't renew", tone: "warn", live: true }
-      : { title: "Hosted plan", detail: end ? `$2/month · renews ${end}` : "$2/month", tone: "good", live: true };
+      ? { title: "Your plan", detail: end ? `Active until ${end} · won't renew` : "Won't renew", tone: "warn", live: true }
+      : { title: "Your plan", detail: end ? `Renews ${end}` : "Active", tone: "good", live: true };
   }
   return { title: "Plan", detail: p.status.replaceAll("_", " "), tone: "info", live: false };
 }

@@ -8,8 +8,8 @@ Solution Architecture document (all sections, including the Changelog), and the 
 | # | Decision |
 | --- | --- |
 | 1 | Models: **Claude Haiku 5.5** for bulk-read; **Claude Sonnet 5.5** for code-write *and* its self-check. Overridable per account. |
-| 2 | Pay-as-you-go = provider cost **+25%**; **$5** minimum top-up. |
-| 3 | Trial starts with **no card**. **$3/month** pooled usage allowance during the trial, with daily caps and abuse flags. |
+| 2 | Pay-as-you-go = provider cost **+25%**; **$5** minimum top-up. *(Changeable on the admin area, see 7a.)* |
+| 3 | Trial starts with **no card**. **The service is free for 3 months, then $3/month.** AI usage is paid from day one: prepaid credit, or free with the customer's own AI key (included in the plan; no separate Self-host plan). No free AI usage by default; the owner can switch on a free-usage promotion on the admin area (7a). *(Replaces the earlier $3/month pooled allowance.)* |
 | 4 | Every non-success relay response fails open with a visible one-line, plain-English notice. |
 | 5 | **No ZDR agreement with Anthropic.** FAQ and Terms describe Anthropic's standard API retention policy. Revisit later. |
 | 6 | `past_due` keeps serving during Stripe's retry window; block only on `unpaid` / `canceled`. |
@@ -217,8 +217,9 @@ Pipeline, in order; every step touches metadata only:
    calls that always run is taken and code-write's optional second attempt is skipped; the charge is never
    more than the hold. When the money is only tied up by requests still running, the answer is 429 "busy,
    try again in a minute" (a short pause on the client), not "you've run out" (a long one). Holds expire
-   after 2 minutes, so a killed function can't leave money stuck; no sweeper is needed. During the trial,
-   this month's $3 allowance and a $1 daily cap fund requests first, then prepaid credit. The daily cap is
+   after 2 minutes, so a killed function can't leave money stuck; no sweeper is needed. If the owner has
+   switched on the free-usage promotion (7a), during the trial this month's allowance and a daily cap fund
+   requests first, then prepaid credit; by default there is none and prepaid credit pays from day one. The daily cap is
    $1, not lower, because one code-write's worst case (32K-token output limit) is $0.55 or more.)*
 6. **Provider call** through the adapter. `code-write` runs generation, then a cheap **self-check pass** (parses?
    matches the reference's conventions?). On failure it makes one regeneration with the issues listed, then
@@ -325,16 +326,33 @@ are refused; existing accounts still sign in.)*
 
 ---
 
+## 7a. Pricing & promotions, set on the admin area (no code changes)
+
+The owner (or a team member given "Change prices and promotions") changes these on **Admin → Pricing &
+promotions**, with a live preview of the website text and a confirm step. Saved values reach the website,
+customers' accounts, checkout and the relay within a minute. Stored in `app_settings` (key `pricing`).
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| Free trial length | 90 days | New sign-ups only. 0 = no trial. Shown as "3 months". |
+| Monthly price | $3 | Every save makes Stripe charge this for **new** subscriptions (new Price, lookup key moved); existing subscribers keep theirs. If Stripe refuses, nothing is saved. The page warns when Stripe's price differs. |
+| Margin on AI usage | 25% | Customers pay the provider's price plus this. |
+| Smallest / largest top-up | $5 / $500 | |
+| Free AI usage during the trial (promotion) | $0 / month, $1 / day cap | Off at 0. When on, the owner pays the AI provider for it. |
+
+Every change is in the activity log with who changed what, from and to. Website text uses placeholders
+({trial}, {trial_adj}, {price}, {margin}, {topup_min}, {topup_max}, {free_usage}) so home-page copy edited on
+the control plane follows the settings too.
+
 ## 7. Billing flow — Stripe, **TEST MODE ONLY**
 
 - **Hard guard.** Every server entry point refuses to start if `STRIPE_SECRET_KEY` begins with `sk_live_` or
   `rk_live_`. A CI test asserts this guard. Switching to live keys needs your explicit go-ahead, every time.
 - **Setup script** (`npm run stripe:setup`, idempotent, test keys only). It creates:
-  - "Less Usage Hosted" at $2/mo;
-  - "Less Usage Self-Host" at $3/mo;
+  - "Less Usage Hosted" at $3/mo, only if there's no monthly price yet (after that the admin area sets it, 7a);
   - the wallet top-up configuration;
   - the Customer Portal configuration (cancel at period end only, invoices, payment methods).
-- **Trial:** `trial_period_days: 90`. How the trial starts (card or no card) is Q3.
+- **Trial:** 90 days by default, set on the admin area (7a). How the trial starts (card or no card) is Q3.
 - **Checkout page `/checkout`** (ours). The **No-refunds notice** is shown in full above the payment form, with
   a required acknowledgement checkbox. **Stripe Embedded Checkout is mounted only after the box is ticked**, so
   no payment field can appear before the policy has been read.

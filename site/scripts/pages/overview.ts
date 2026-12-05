@@ -1,5 +1,6 @@
 /** Overview: the four tiles, the chart and recent requests, for one date range. */
-import { ApiError, getJSON } from "../lib/api";
+import { ApiError, getJSON, type Me } from "../lib/api";
+import { fillTemplate, pricingOf } from "../lib/pricing";
 import { UsageChart, legend } from "../lib/chart";
 import { $, h, notice, setText } from "../lib/dom";
 import { rangeFilter, showRange } from "../lib/range";
@@ -48,7 +49,11 @@ function step(n: number, done: boolean, title: string, body: string, action?: HT
  * New customers see a short checklist instead of empty charts: what's done,
  * and the one next thing to do. It goes away after the first request.
  */
-async function gettingStarted(): Promise<void> {
+async function gettingStarted(me: Me): Promise<void> {
+  const pricing = pricingOf(me);
+  const trialOn = me.plan?.status === "trialing";
+  // Paying for AI work: credit in the wallet, or an own key (which only the extension knows about, so credit is what we can see).
+  const funded = (me.wallet?.balance_micros ?? 0) > 0;
   let connected = false;
   try {
     const { keys } = await getJSON<{ keys: unknown[] }>("/api/keys");
@@ -61,24 +66,31 @@ async function gettingStarted(): Promise<void> {
     h(
       "section",
       { class: "card card-pad stack-sm", "aria-labelledby": "gs-title" },
-      h("h2", { id: "gs-title" }, connected ? "Almost there" : "Welcome! Three steps to start saving"),
+      h("h2", { id: "gs-title" }, connected && funded ? "Almost there" : "Welcome! A few steps to start saving"),
       h(
         "ol",
         { class: "gs-steps" },
-        step(1, true, "Your free trial is on", "Three months free, with $3 of AI usage included each month. No card needed."),
+        step(1, true, trialOn ? "Your free trial is on" : "Your account is ready", trialOn ? fillTemplate("Less Usage is free for {trial}. No card needed.", pricing) : "Your plan is active."),
         step(
           2,
+          funded,
+          "Choose how to pay for the AI work",
+          fillTemplate("Add prepaid credit (from {topup_min}; you pay the AI provider’s price + {margin}), or add your own Anthropic, OpenAI or Google key in the extension and your provider bills you directly.", pricing),
+          h("span", { class: "actions" }, btn("/app/wallet.html", "Add credit"), btn("/app/selfhost.html", "Use my own AI key", "btn-secondary")),
+        ),
+        step(
+          3,
           connected,
           "Add Less Usage to your AI app",
           "Install it from Claude’s or your code editor’s extension store, then click Allow. About a minute, nothing to copy.",
           btn("/app/install.html", "Show me how"),
         ),
         step(
-          3,
+          4,
           false,
           "Ask your AI about your project",
           "For example: “Use Less Usage to explain how sign-in works in my project.” The answer shows the tokens saved, and this page fills up.",
-          connected ? undefined : h("span", { class: "hint" }, "After step 2."),
+          connected ? undefined : h("span", { class: "hint" }, "After steps 2 and 3."),
         ),
       ),
       h("p", { class: "hint" }, "Optional: pick which AI does the reading on the ", h("a", { href: "/app/models.html" }, "AI model"), " page. Recommended settings are already on."),
@@ -125,7 +137,7 @@ async function main(): Promise<void> {
       chart.set(s.chart);
       $("#recent").replaceChildren(recentTable(s.recent, { empty: "Requests your coding tool hands to Less Usage appear here." }));
       showRange(s.range.from, s.range.to);
-      if (first && s.tiles.requests === 0 && s.tiles.stepped_aside === 0) await gettingStarted();
+      if (first && s.tiles.requests === 0 && s.tiles.stepped_aside === 0) await gettingStarted(me);
       first = false;
     } catch (err) {
       $("#load-error").replaceChildren(notice("bad", "Couldn't load your usage", err instanceof ApiError ? err.message : "Please reload the page."));

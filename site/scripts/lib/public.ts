@@ -4,11 +4,13 @@
  * page-view beacon.
  */
 import { h } from "./dom";
+import { FALLBACK_PRICING, applyPricing, fillTemplate, hasFreeUsage, hasTrial, type Pricing } from "./pricing";
 
 interface SiteData {
   header: { href: string; title: string }[];
   footer: { href: string; title: string }[];
   content: Record<string, string>;
+  pricing?: Pricing;
 }
 
 const safeLink = (href: string) => /^\/(?![/\\])/.test(href) || /^https:\/\//i.test(href);
@@ -22,10 +24,18 @@ export async function applySite(): Promise<void> {
   } catch {
     return; // the built-in wording stays
   }
+  const pricing = s.pricing ?? FALLBACK_PRICING;
+  // Text edited on the admin area may use the same {price}-style placeholders.
   for (const el of document.querySelectorAll<HTMLElement>("[data-content]")) {
     const v = s.content[el.dataset.content!];
-    if (v) el.textContent = v;
+    if (v) el.dataset.tpl = v;
   }
+  applyPricing(pricing);
+  for (const el of document.querySelectorAll<HTMLElement>("[data-content]")) {
+    const v = s.content[el.dataset.content!];
+    if (v) el.textContent = fillTemplate(v, pricing);
+  }
+  pricingWording(pricing);
   const banner = s.content["banner.text"];
   if (banner) {
     const tone = ["info", "good", "warn"].includes(s.content["banner.tone"] ?? "") ? s.content["banner.tone"] : "info";
@@ -49,6 +59,18 @@ export async function applySite(): Promise<void> {
 }
 
 /** One page view: the path, the referring site, the time zone and screen width. No cookies or identifiers. */
+/** Sentences that change shape, not just numbers, with the settings. */
+function pricingWording(p: Pricing): void {
+  const trial = document.getElementById("term-trial");
+  if (trial && !hasTrial(p)) trial.textContent = "No card needed to sign up.";
+  const usage = document.getElementById("term-usage");
+  if (usage && hasFreeUsage(p)) usage.textContent = fillTemplate("{free_usage} of AI work is included each month of the trial. Beyond that, prepaid credit (the AI provider’s price + {margin}), or free with your own AI key.", p);
+  const after = document.getElementById("term-after");
+  if (after && !hasTrial(p)) after.textContent = fillTemplate("{price} a month. Cancel any time.", p);
+  const title = document.querySelector<HTMLElement>('[data-content="home.trial_title"]');
+  if (title && !hasTrial(p) && !title.dataset.tpl?.includes("{")) title.textContent = "Get started";
+}
+
 export function countView(): void {
   try {
     if (navigator.doNotTrack === "1" || (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) return;

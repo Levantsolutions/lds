@@ -66,7 +66,7 @@ const $1 = 1_000_000;
 
 describe("access keys", () => {
   it("are shown once, stored only as a peppered hash, and work until revoked", async () => {
-    const a = await createAccount(t.db);
+    const a = await createAccount(t.db, { balanceMicros: $1 });
     const created = await createApiKey(t.db, a.userId, { name: "  Laptop  ", env: "test", pepper: TEST_PEPPER });
     expect(created.key).toMatch(/^lu_test_[A-Za-z0-9]{40}$/);
     expect(created.prefix).toBe(created.key.slice(0, 12));
@@ -90,8 +90,8 @@ describe("access keys", () => {
   });
 
   it("can't be revoked by another user", async () => {
-    const a = await createAccount(t.db);
-    const b = await createAccount(t.db);
+    const a = await createAccount(t.db, { balanceMicros: $1 });
+    const b = await createAccount(t.db, { balanceMicros: $1 });
     expect(await revokeApiKey(t.db, b.userId, a.keyId)).toBe(false);
     expect((await relay().send(a.key)).status).toBe(200);
   });
@@ -131,7 +131,7 @@ describe("access keys", () => {
 
 describe("plan gate", () => {
   const cases: Array<[string, AccountSpec, number, string | null]> = [
-    ["trialing", { plan: "trialing" }, 200, null],
+    ["trialing, with credit", { plan: "trialing", balanceMicros: 1_000_000 }, 200, null],
     ["active", { plan: "active", balanceMicros: $1 }, 200, null],
     ["past_due (Stripe is retrying the card)", { plan: "past_due", balanceMicros: $1 }, 200, null],
     ["trialing, but the trial date has passed", { plan: "trialing", trialDays: -1 }, 402, "subscription_inactive"],
@@ -190,7 +190,8 @@ describe("prepaid credit", () => {
     const r = await send(a.key);
     expect(r.status).toBe(402);
     expect(r.json.error.code).toBe("insufficient_balance");
-    expect(r.json.error.message).toMatch(/prepaid credit has run out/);
+    expect(r.json.error.message).toMatch(/no Less Usage prepaid credit left/);
+    expect(r.json.error.message).toMatch(/own AI key/);
     expect((provider as MockAdapter).calls).toHaveLength(0);
   });
 
@@ -266,10 +267,29 @@ describe("prepaid credit", () => {
   });
 });
 
-describe("trial allowance", () => {
+describe("trial: the service is free, AI usage is not", () => {
+  it("by default the trial includes no free AI usage: with no credit, the request is refused before any model call", async () => {
+    const a = await createAccount(t.db, { plan: "trialing", balanceMicros: 0 });
+    const { send, provider } = relay();
+    const r = await send(a.key);
+    expect(r.status).toBe(402);
+    expect(r.json.error.code).toBe("insufficient_balance");
+    expect((provider as MockAdapter).calls).toHaveLength(0);
+  });
+
+  it("with credit, a trial customer pays for usage from it", async () => {
+    const a = await createAccount(t.db, { plan: "trialing", balanceMicros: $1 });
+    expect((await relay().send(a.key)).status).toBe(200);
+    expect((await usageRows(a.userId)).at(-1)!.funding).toBe("wallet");
+  });
+});
+
+// A free monthly allowance stays available as a setting (for a promotion), off by default.
+const ALLOWANCE = { LESSUSAGE_TRIAL_MONTHLY_MICROS: "3000000" };
+describe("trial allowance, when switched on", () => {
   it("trial usage is free to the customer and counts against the allowance", async () => {
     const a = await createAccount(t.db, { plan: "trialing", balanceMicros: 0 });
-    const r = await relay().send(a.key);
+    const r = await relay({ accountEnv: ALLOWANCE }).send(a.key);
     expect(r.status).toBe(200);
     const [row] = await usageRows(a.userId);
     expect(row!.funding).toBe("trial");
@@ -287,7 +307,7 @@ describe("trial allowance", () => {
   it("today's cap: refused with a message that says it renews tomorrow", async () => {
     const a = await createAccount(t.db, { plan: "trialing" });
     await spend(a.userId, $1);
-    const { send, provider } = relay();
+    const { send, provider } = relay({ accountEnv: ALLOWANCE });
     const r = await send(a.key);
     expect(r.status).toBe(402);
     expect(r.json.error.code).toBe("insufficient_balance");
@@ -302,14 +322,14 @@ describe("trial allowance", () => {
     const daysIntoMonth = now.getUTCDate() - 1;
     if (daysIntoMonth >= 3) {
       for (let d = 1; d <= 3; d++) await spend(a.userId, $1, d);
-      const r = await relay().send(a.key);
+      const r = await relay({ accountEnv: ALLOWANCE }).send(a.key);
       expect(r.status).toBe(402);
       expect(r.json.error.message).toMatch(/this month's free trial allowance/);
     } else {
-      const r = await relay({ accountEnv: { LESSUSAGE_TRIAL_DAILY_MICROS: String(10 * $1) } }).send(a.key);
+      const r = await relay({ accountEnv: { ...ALLOWANCE, LESSUSAGE_TRIAL_DAILY_MICROS: String(10 * $1) } }).send(a.key);
       expect(r.status).toBe(200);
       await spend(a.userId, 3 * $1);
-      const r2 = await relay({ accountEnv: { LESSUSAGE_TRIAL_DAILY_MICROS: String(10 * $1) } }).send(a.key);
+      const r2 = await relay({ accountEnv: { ...ALLOWANCE, LESSUSAGE_TRIAL_DAILY_MICROS: String(10 * $1) } }).send(a.key);
       expect(r2.json.error.message).toMatch(/this month's free trial allowance/);
     }
   });
@@ -317,13 +337,13 @@ describe("trial allowance", () => {
   it("last month's usage doesn't count against this month", async () => {
     const a = await createAccount(t.db, { plan: "trialing" });
     await spend(a.userId, 3 * $1, 40);
-    expect((await relay().send(a.key)).status).toBe(200);
+    expect((await relay({ accountEnv: ALLOWANCE }).send(a.key)).status).toBe(200);
   });
 
   it("with the allowance used, prepaid credit keeps it working", async () => {
     const a = await createAccount(t.db, { plan: "trialing", balanceMicros: $1 });
     await spend(a.userId, $1);
-    const r = await relay().send(a.key);
+    const r = await relay({ accountEnv: ALLOWANCE }).send(a.key);
     expect(r.status).toBe(200);
     expect((await usageRows(a.userId)).at(-1)!.funding).toBe("wallet");
     expect((await walletOf(t.db, a.userId)).balance).toBeLessThan($1);

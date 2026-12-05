@@ -13,7 +13,9 @@ import Stripe from "stripe";
 
 /** The no-refunds policy, worded as in the FAQ and Terms §8. Shown in full before any payment field. */
 export const NO_REFUNDS_NOTICE =
-  "No refunds. All subscription charges and pay-as-you-go usage are final once billed. Usage can't be refunded because the AI provider's cost is incurred the instant a request completes. If you're not sure yet, the 3-month free trial costs nothing, and you can cancel any time before it ends.";
+  "No refunds. All subscription charges and pay-as-you-go usage are final once billed. Usage can't be refunded because the AI provider's cost is incurred the instant a request completes.";
+/** Added after the notice while there is a free trial; {trial_adj} follows the trial length set on the admin area. */
+export const NO_REFUNDS_TRIAL_NOTE = "If you're not sure yet, the {trial_adj} free trial costs nothing, and you can cancel any time before it ends.";
 
 /** Repeated on Stripe's own form, beside the pay button (Stripe allows 1,200 characters). */
 export const NO_REFUNDS_SUBMIT = "No refunds: subscription charges and prepaid credit are final once paid, as stated above and in the Less Usage Terms.";
@@ -108,16 +110,17 @@ export interface StripeGatewayConfig {
 export function createStripeGateway(cfg: StripeGatewayConfig): BillingGateway {
   const stripe = new Stripe(assertTestKey(cfg.secretKey), { maxNetworkRetries: 2, timeout: 15_000 });
   const webhookSecret = cfg.webhookSecret ?? "";
-  const prices = new Map<string, string>();
+  // Cached for a few minutes: the owner can change the plan price from the admin area.
+  const prices = new Map<string, { id: string; at: number }>();
 
   async function priceId(plan: Plan): Promise<string> {
     const key = PRICE_LOOKUP[plan];
     const cached = prices.get(key);
-    if (cached) return cached;
+    if (cached && Date.now() - cached.at < 5 * 60_000) return cached.id;
     const { data } = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
     const id = data[0]?.id;
     if (!id) throw new Error(`No active Stripe price with lookup key ${key}; run npm run stripe:setup`);
-    prices.set(key, id);
+    prices.set(key, { id, at: Date.now() });
     return id;
   }
 

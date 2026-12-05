@@ -5,8 +5,9 @@
 //   STRIPE_SECRET_KEY=sk_test_... [LESSUSAGE_SITE_URL=https://...] npm run stripe:setup
 //
 // Creates:
-//   - "Less Usage Hosted"    $2/month   (lookup key lessusage_hosted_monthly)
-//   - "Less Usage Self-Host" $3/month   (lookup key lessusage_selfhost_monthly)
+//   - "Less Usage Hosted"    $3/month   (lookup key lessusage_hosted_monthly), only if
+//     there's no monthly price yet. After that the price is set on the admin area's
+//     Pricing & promotions page, and this script leaves it as it is.
 //   - the Customer Portal configuration: invoices, payment methods, and
 //     cancellation at the end of the period only (never immediately).
 // Prepaid credit top-ups need no setup: each Checkout session carries its amount.
@@ -37,15 +38,15 @@ const viaProxy = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
 const stripe = new Stripe(key, { maxNetworkRetries: 2, ...(viaProxy ? { httpClient: Stripe.createFetchHttpClient() } : {}) });
 
 const PLANS = [
-  { lookup: "lessusage_hosted_monthly", name: "Less Usage Hosted", cents: 200, description: "Token savings for your coding agent, hosted. Usage is billed from prepaid credit." },
-  { lookup: "lessusage_selfhost_monthly", name: "Less Usage Self-Host", cents: 300, description: "Run Less Usage with your own model provider key." },
+  { lookup: "lessusage_hosted_monthly", name: "Less Usage Hosted", cents: 300, description: "Token savings for your coding agent. AI usage is paid from prepaid credit, or free with your own AI key." },
 ];
 
 async function ensurePrice(plan) {
   const { data } = await stripe.prices.list({ lookup_keys: [plan.lookup], limit: 1, expand: ["data.product"] });
   const existing = data[0];
-  if (existing && existing.active && existing.unit_amount === plan.cents && existing.currency === "usd" && existing.recurring?.interval === "month") {
-    console.log(`  ok       ${plan.name}: ${existing.id} ($${(plan.cents / 100).toFixed(2)}/month)`);
+  // The price set on the admin area wins: any active monthly USD price is kept.
+  if (existing && existing.active && existing.currency === "usd" && existing.recurring?.interval === "month") {
+    console.log(`  ok       ${plan.name}: ${existing.id} ($${((existing.unit_amount ?? 0) / 100).toFixed(2)}/month, set on the admin area)`);
     return existing.id;
   }
   const productId = typeof existing?.product === "object" ? existing.product.id : undefined;

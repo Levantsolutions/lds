@@ -14,6 +14,7 @@
  * When sign-in doesn't complete, the person lands back on the home page with
  * ?auth=<reason>, and the page explains it in plain words.
  */
+import { loadPricing, publicPricing } from "./pricing-settings";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { clearCookie, hostCookie, readCookie } from "./cookies";
@@ -188,7 +189,9 @@ export function createAuthRoutes(deps: AuthDeps) {
 
       const claims = await oidc.exchange(code, state.v, state.n);
       const ipHash = meta.ip && deps.pepper ? hashIp(meta.ip, deps.pepper) : null;
-      const result = await signIn(db, claims, { trialDays: config.trialDays, ipHash });
+      // The trial length is set on the admin area's Pricing & promotions page (the environment's value until then).
+      const trialDays = (await db.query("SELECT 1 FROM app_settings WHERE key = 'pricing'")).rows.length ? (await loadPricing(db)).trial_days : config.trialDays;
+      const result = await signIn(db, claims, { trialDays, ipHash });
       if (!result.ok) return fail(result.reason);
       log.user_id = result.userId;
       if (result.created && deps.onSignedUp) {
@@ -276,14 +279,17 @@ export function createAuthRoutes(deps: AuthDeps) {
           }
         : null,
       wallet: { balance_micros: Number(r?.balance_micros ?? 0) },
-      self_host: r?.sh_status
+      // Own-key use: when the add-on last checked the plan (and the old separate Self-host plan, if any).
+      self_host: r?.sh_status || r?.sh_license_until
         ? {
-            status: r.sh_status,
+            status: r.sh_status ?? "included",
             current_period_end: r.sh_period_end?.toISOString() ?? null,
             cancel_at_period_end: r.sh_cancel ?? false,
             license_until: r.sh_license_until?.toISOString() ?? null,
           }
         : null,
+      // Prices and promotions from the admin area, so every page shows the current ones.
+      pricing: publicPricing(await loadPricing(db)),
       // Live Stripe keys are refused at start-up, so payments are always in test mode in this build.
       stripe_test_mode: true,
     });

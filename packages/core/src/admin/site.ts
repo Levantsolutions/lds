@@ -21,7 +21,7 @@ export const CONTENT_KEYS: Record<string, { label: string; help: string; max: nu
   "home.headline": { label: "Headline", help: "The big line at the top of the home page.", max: 120, group: "Home page" },
   "home.lede": { label: "Introduction", help: "The paragraph under the headline.", max: 600, group: "Home page" },
   "home.caveat": { label: "Small print under the introduction", help: "", max: 400, group: "Home page" },
-  "home.trial_title": { label: "Sign-up box title", help: "For example: Start your free 3-month trial", max: 80, group: "Home page" },
+  "home.trial_title": { label: "Sign-up box title", help: "For example: Start your free {trial_adj} trial. {trial_adj} and {trial} fill in the trial length from Pricing & promotions; {price} the monthly price", max: 80, group: "Home page" },
   "home.trial_sub": { label: "Sign-up box subtitle", help: "", max: 160, group: "Home page" },
   "footer.text": { label: "Footer text", help: "Shown at the bottom of public pages.", max: 300, group: "Every page" },
   "banner.text": { label: "Announcement", help: "A strip across the top of public pages. Leave empty for none.", max: 200, group: "Announcement banner" },

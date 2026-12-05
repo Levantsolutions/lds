@@ -6,6 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  DEFAULT_PRICING,
   SESSION_COOKIE,
   SIGNIN_COOKIE,
   createAuthRoutes,
@@ -15,6 +16,7 @@ import {
   loadAuthConfig,
   revokeUserSessions,
   safeReturnTo,
+  savePricing,
   type AuthMeta,
 } from "../../packages/core/src/index";
 import { freshDb, type TestDb } from "../helpers/db";
@@ -100,6 +102,20 @@ async function count(sql: string, params: unknown[] = []): Promise<number> {
 }
 
 describe("sign-up and sign-in", () => {
+  it("new customers get the free trial length set on the admin area's Pricing & promotions page", async () => {
+    const [owner] = (await t.db.query<{ id: string }>("INSERT INTO users (auth0_sub, email, email_verified) VALUES ('test|pricing-owner', 'pricing-owner@example.test', true) RETURNING id")).rows;
+    await savePricing(t.db, { ...DEFAULT_PRICING, trial_days: 14 }, owner!.id);
+    try {
+      const b = new Browser();
+      expect((await signInAs(b, google())).status).toBe(302);
+      const days = (Date.parse((await b.me()).plan.trial_ends_at) - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(13.9);
+      expect(days).toBeLessThan(14.1);
+    } finally {
+      await t.db.query("DELETE FROM app_settings");
+    }
+  });
+
   it("Google, first time: creates the account with its trial, starts a session, lands in the console", async () => {
     const b = new Browser();
     const user = google();

@@ -30,6 +30,7 @@ const REVIEWED: Record<string, string[]> = {
   schema_migrations: ["version", "applied_at"],
   refunds: ["id", "user_id", "charge_id", "purpose", "amount_micros", "currency", "reason", "credit_removed_micros", "actor_user_id", "created_at"],
   self_host_licenses: ["id", "user_id", "signed_license", "issued_at", "expires_at"],
+  app_settings: ["key", "value", "updated_at", "updated_by"],
   sessions: ["token_hash", "user_id", "mfa", "created_at", "last_seen_at", "expires_at", "revoked_at"],
   site_content: ["key", "draft", "published", "updated_by", "updated_at", "published_at"],
   site_page_versions: ["id", "page_id", "title", "summary", "body", "published_by", "published_at"],

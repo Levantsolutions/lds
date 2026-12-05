@@ -208,8 +208,8 @@ class Extension {
    */
   private async ownKey(): Promise<void> {
     const key = await vscode.window.showInputBox({
-      title: "Less Usage Self-host: your own AI provider key",
-      prompt: "Paste an Anthropic, OpenAI or Google (Gemini) API key. It stays on this computer; files then go straight to that provider. Needs the Self-host plan.",
+      title: "Less Usage: your own AI provider key",
+      prompt: "Paste an Anthropic, OpenAI or Google (Gemini) API key. It stays on this computer; files then go straight to that provider, who bills you for the AI work.",
       password: true,
       ignoreFocusOut: true,
       validateInput: (v) => (!v.trim() || providerForKey(v) ? null : "That doesn't look like an Anthropic (sk-ant-…), OpenAI (sk-…) or Google (AIza…) key."),
@@ -219,8 +219,8 @@ class Extension {
     updateConfig({ provider_key: key.trim() });
     forgetLicense();
     const pick = await vscode.window.showInformationMessage(
-      `Less Usage will now use your own ${PROVIDER_NAMES[provider]} key on this computer. Files go straight to ${PROVIDER_NAMES[provider]}; Less Usage only checks your Self-host plan once a day.`,
-      "Open Self-host page",
+      `Less Usage will now use your own ${PROVIDER_NAMES[provider]} key on this computer. Files go straight to ${PROVIDER_NAMES[provider]}; Less Usage only checks once a day that your plan is active.`,
+      "Open the Your own AI key page",
     );
     if (pick) void vscode.env.openExternal(vscode.Uri.parse(`${SITE}/app/selfhost.html`));
   }
@@ -228,7 +228,7 @@ class Extension {
   private async forgetOwnKey(): Promise<void> {
     updateConfig({ provider_key: null });
     forgetLicense();
-    void vscode.window.showInformationMessage("Your own AI key was removed from this computer. Less Usage goes back to the hosted service.");
+    void vscode.window.showInformationMessage("Your own AI key was removed from this computer. Less Usage goes back to using your prepaid credit.");
   }
 
   private async menu(): Promise<void> {
@@ -241,8 +241,8 @@ class Extension {
       const missing = apps.filter((id) => !this.consent.includes(id));
       if (missing.length) items.push({ label: `$(add) Turn on for ${and(missing.map((id) => APP_LABELS[id]))}`, run: () => this.applyApps(missing, true) });
     }
-    if (readConfig().providerKey) items.push({ label: "$(key) Stop using my own AI key (Self-host)", detail: "Go back to the hosted service.", run: () => this.forgetOwnKey() });
-    else items.push({ label: "$(key) Use my own AI key (Self-host)", detail: "Files go straight to your AI provider. Needs the Self-host plan.", run: () => this.ownKey() });
+    if (readConfig().providerKey) items.push({ label: "$(key) Stop using my own AI key", detail: "Go back to prepaid credit.", run: () => this.forgetOwnKey() });
+    else items.push({ label: "$(key) Use my own AI key", detail: "Files go straight to your AI provider, who bills you. Instead of prepaid credit.", run: () => this.ownKey() });
     items.push({ label: "$(link-external) Open my Less Usage account", detail: "Usage, credit, AI model and access keys.", run: () => vscode.env.openExternal(vscode.Uri.parse(`${SITE}/app/`)) });
     if (this.consent.length) items.push({ label: "$(circle-slash) Turn off Less Usage in other apps", run: () => this.turnOffOtherApps() });
     const pick = await vscode.window.showQuickPick(items, { title: "Less Usage" });

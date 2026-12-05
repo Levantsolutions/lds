@@ -38,6 +38,10 @@ export interface AdminStripe {
   listCharges(customerId: string): Promise<AdminCharge[]>;
   /** Refunds part or all of one payment. `key` makes a repeated click harmless. */
   refund(chargeId: string, amountCents: number, key: string, metadata: Record<string, string>): Promise<{ id: string; amount: number; status: string | null }>;
+  /** Makes `cents` a month the plan's price for new subscriptions (existing ones keep theirs). Returns the price id. */
+  setPlanPrice?(cents: number): Promise<string>;
+  /** What new subscriptions are charged right now, in cents (null if there's no price yet). */
+  getPlanPrice?(): Promise<number | null>;
 }
 
 export interface AdminCharge {

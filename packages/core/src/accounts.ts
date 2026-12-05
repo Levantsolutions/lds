@@ -28,10 +28,19 @@ import type { Db, Queryable } from "./db";
 import { RelayError } from "./errors";
 
 export interface AccountConfig {
-  /** Free usage per calendar month (UTC) during the trial. Default $3. */
+  /**
+   * Free AI usage per calendar month (UTC) during the trial. Default $0: the
+   * trial makes the service free, but AI usage is always paid by the customer
+   * (prepaid credit, or their own AI key). Kept as a setting for promotions.
+   */
   trialMonthlyMicros: number;
-  /** Free usage per day (UTC) during the trial. Default $1. */
+  /** Free AI usage per day (UTC) during the trial, when there is a monthly allowance. */
   trialDailyMicros: number;
+  /**
+   * When given, the allowance comes from the owner's pricing settings (the
+   * admin area), read per request, instead of the two numbers above.
+   */
+  allowance?: () => Promise<{ monthlyMicros: number; dailyMicros: number }>;
   /** Requests per minute per user, refilled continuously. */
   ratePerMinute: number;
   /** Requests allowed in a burst. */
@@ -45,10 +54,16 @@ function int(value: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
+/** Like int, but 0 is a valid setting. */
+function whole(value: string | undefined, fallback: number): number {
+  const n = Number(value);
+  return value !== undefined && value !== "" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
 export function loadAccountConfig(env: Record<string, string | undefined> = process.env): AccountConfig {
   return {
-    trialMonthlyMicros: int(env.LESSUSAGE_TRIAL_MONTHLY_MICROS, 3_000_000),
-    trialDailyMicros: int(env.LESSUSAGE_TRIAL_DAILY_MICROS, 1_000_000),
+    trialMonthlyMicros: whole(env.LESSUSAGE_TRIAL_MONTHLY_MICROS, 0),
+    trialDailyMicros: whole(env.LESSUSAGE_TRIAL_DAILY_MICROS, 1_000_000),
     ratePerMinute: int(env.LESSUSAGE_RATE_PER_MINUTE, 30),
     rateBurst: int(env.LESSUSAGE_RATE_BURST, 10),
     holdTtlMs: int(env.LESSUSAGE_HOLD_TTL_MS, 120_000),
@@ -179,12 +194,13 @@ export function createAccounts(db: Db, cfg: AccountConfig): Accounts {
         let busy = false;
         let trialMessage: string | undefined;
         let choice: { funding: Funding; room: number } | null = null;
-        if (sub.status === "trialing") {
+        const allow = cfg.allowance ? await cfg.allowance() : { monthlyMicros: cfg.trialMonthlyMicros, dailyMicros: cfg.trialDailyMicros };
+        if (sub.status === "trialing" && allow.monthlyMicros > 0) {
           const t = await trialUse(q, userId);
-          const unspent = Math.min(cfg.trialMonthlyMicros - t.month, cfg.trialDailyMicros - t.day);
+          const unspent = Math.min(allow.monthlyMicros - t.month, (allow.dailyMicros || allow.monthlyMicros) - t.day);
           if (unspent - t.held >= need) choice = { funding: "trial", room: unspent - t.held };
           else if (unspent >= need) busy = true;
-          else trialMessage = cfg.trialMonthlyMicros - t.month < need ? MESSAGES.trialMonth : MESSAGES.trialDay;
+          else trialMessage = allow.monthlyMicros - t.month < need ? MESSAGES.trialMonth : MESSAGES.trialDay;
         }
         if (!choice) {
           const balance = num(account.balance_micros);

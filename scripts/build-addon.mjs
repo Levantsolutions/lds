@@ -65,9 +65,9 @@ export function addonManifest(site, version) {
       },
       provider_key: {
         type: "string",
-        title: "Your own AI provider key (Self-host only)",
+        title: "Your own AI provider key (optional)",
         description:
-          "Leave empty unless you have the Self-host plan. An Anthropic, OpenAI or Google (Gemini) API key: files then go straight from this computer to that provider, and Less Usage never sees them.",
+          "Leave empty to pay for the AI work from your Less Usage prepaid credit. Or paste an Anthropic, OpenAI or Google (Gemini) API key: files then go straight from this computer to that provider, which bills you, and Less Usage never sees them.",
         sensitive: true,
         required: false,
       },

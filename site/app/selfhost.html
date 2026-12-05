@@ -3,16 +3,16 @@
 <head>
   <!-- @include head-console -->
   <meta name="lu-page" content="selfhost">
-  <meta name="lu-title" content="Self-host">
-  <title>Self-host · Less Usage</title>
+  <meta name="lu-title" content="Your own AI key">
+  <title>Your own AI key · Less Usage</title>
   <script type="module" src="/scripts/selfhost.js"></script>
 </head>
 <body>
 <!-- @include console-start -->
       <div class="page-head">
         <div>
-          <h1>Self-host</h1>
-          <p>For maximum privacy: your files go from your computer straight to your own AI provider, using your own key. Less Usage never sees them.</p>
+          <h1>Your own AI key</h1>
+          <p>Instead of prepaid credit, Less Usage can use your own Anthropic, OpenAI or Google key. Your files then go from your computer straight to your AI provider, never through our servers, and your provider bills you for the AI work directly.</p>
         </div>
       </div>
 
@@ -21,8 +21,8 @@
         <section class="card" aria-labelledby="sh-title">
           <div class="card-head">
             <div>
-              <h2 id="sh-title">Your Self-host plan</h2>
-              <p>Less Usage Self-host, $3 a month. AI usage is billed by your own provider.</p>
+              <h2 id="sh-title">Included in your plan</h2>
+              <p>No extra charge from Less Usage. You pay your AI provider for what you use.</p>
             </div>
             <span class="badge" id="sh-badge">—</span>
           </div>
@@ -34,23 +34,17 @@
         </section>
 
         <section class="card card-pad stack-sm" aria-labelledby="steps-title">
-          <h2 id="steps-title">Set it up in 3 steps</h2>
+          <h2 id="steps-title">Set it up in 2 steps</h2>
           <ol class="numbered">
-            <li><strong>Start the Self-host plan</strong> with the button above.</li>
-            <li><strong>Get an API key</strong> from your AI provider: Anthropic (Claude), OpenAI or Google (Gemini). Your choice on the <a href="/app/models.html">AI model</a> page applies when it’s for the same provider.</li>
+            <li><strong>Get an API key</strong> from your AI provider’s website: Anthropic (Claude), OpenAI or Google (Gemini). Your choice on the <a href="/app/models.html">AI model</a> page applies when it’s for the same provider.</li>
             <li><strong>Add the key once, on your computer:</strong>
               <ul class="bullets">
                 <li><strong>Claude desktop:</strong> Settings → Extensions → Less Usage → Configure → “Your own AI provider key”.</li>
-                <li><strong>VS Code, Cursor or Windsurf:</strong> click Less Usage in the status bar → “Use my own AI key (Self-host)”. This also covers Claude Code, Codex and Gemini CLI on that computer.</li>
+                <li><strong>VS Code, Cursor or Windsurf:</strong> click Less Usage in the status bar → “Use my own AI key”. This also covers Claude Code, Codex and Gemini CLI on that computer.</li>
               </ul>
             </li>
           </ol>
-          <p class="hint">Your key stays in your computer’s Less Usage settings file, readable only by you. Less Usage checks your plan about once a day (only your Less Usage key is sent), and keeps working offline until your licence date. If the plan ends, Less Usage stops and your AI app reads files the usual way.</p>
-        </section>
-
-        <section class="card card-pad stack-sm" aria-labelledby="policy-title">
-          <h2 id="policy-title">Refunds</h2>
-          <!-- @include no-refunds -->
+          <p class="hint">Your key stays in your computer’s Less Usage settings file, readable only by you; it is never sent to Less Usage. About once a day Less Usage checks that your plan is active (only your connection to Less Usage is checked), and it keeps working offline until that check is due again. To go back to prepaid credit, remove the key in the same place.</p>
         </section>
       </div>
 <!-- @include console-end -->

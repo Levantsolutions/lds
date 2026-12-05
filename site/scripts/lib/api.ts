@@ -61,6 +61,8 @@ export interface Me {
   email?: string;
   plan?: { status: string; trial_ends_at: string | null; current_period_end: string | null; cancel_at_period_end: boolean; has_payment_method: boolean } | null;
   wallet?: { balance_micros: number };
+  /** Prices and promotions from the admin area. */
+  pricing?: import("./pricing").Pricing;
   self_host?: { status: string; current_period_end: string | null; cancel_at_period_end: boolean; license_until: string | null } | null;
   stripe_test_mode?: boolean;
 }

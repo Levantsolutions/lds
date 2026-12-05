@@ -1,4 +1,5 @@
 /** Prepaid credit: balance, add credit, and the history of the ledger. */
+import { applyPricing, fillTemplate, hasFreeUsage, pricingOf } from "../lib/pricing";
 import { ApiError, getJSON } from "../lib/api";
 import { $, h, notice, setText } from "../lib/dom";
 import { date, money } from "../lib/format";
@@ -63,6 +64,12 @@ function parseDollars(v: string): number | null {
 async function main(): Promise<void> {
   const me = await startShell();
   const trial = me.plan?.status === "trialing";
+  const pricing = pricingOf(me);
+  applyPricing(pricing);
+  // Preset amounts below the smallest top-up aren't offered.
+  for (const r of document.querySelectorAll<HTMLInputElement>("input[name=amount]")) {
+    if (r.value !== "custom" && (Number(r.value) < pricing.topup_min_cents || Number(r.value) > pricing.topup_max_cents)) r.closest<HTMLElement>(".amount")!.hidden = true;
+  }
 
   async function load(): Promise<void> {
     try {
@@ -76,7 +83,11 @@ async function main(): Promise<void> {
       setText(
         "#balance-note",
         trial
-          ? "During your free trial, Less Usage uses the trial’s $3 a month first (up to $1 a day). Prepaid credit only covers anything beyond that."
+          ? hasFreeUsage(pricing)
+            ? fillTemplate("During your free trial, the first {free_usage} of AI work each month is included. Prepaid credit covers anything beyond that.", pricing)
+            : w.balance_micros <= 0
+              ? "Your trial makes Less Usage itself free. The AI work is paid from this credit (or with your own AI key), so add some to start saving tokens."
+              : "Your trial makes Less Usage itself free. The AI work is paid from this credit, at the AI provider’s price plus our margin."
           : w.balance_micros <= 0
             ? "Your balance is empty, so your coding tool is working as usual, without the savings. Add credit to start saving again."
             : "When the balance runs out, your coding tool simply works as usual, without the savings, until you add more.",
@@ -163,14 +174,14 @@ async function main(): Promise<void> {
     if (
       cents === null ||
       !Number.isInteger(cents) ||
-      cents < 500 ||
-      cents > 50_000
+      cents < pricing.topup_min_cents ||
+      cents > pricing.topup_max_cents
     ) {
       $("#topup-error").replaceChildren(
         notice(
           "warn",
           "Check the amount",
-          "Enter an amount between $5 and $500, like 25 or 25.50.",
+          fillTemplate("Enter an amount between {topup_min} and {topup_max}, like 25 or 25.50.", pricing),
         ),
       );
       customInput.focus();

@@ -2,6 +2,7 @@
 import { ApiError, getJSON, postJSON, type Me } from "../lib/api";
 import { $, h, notice, toast } from "../lib/dom";
 import { date, daysUntil } from "../lib/format";
+import { applyPricing, dollars, pricingOf } from "../lib/pricing";
 import { showSidePlan, startShell } from "../lib/shell";
 
 type Tone = "good" | "warn" | "bad" | "info";
@@ -25,6 +26,7 @@ function errorText(err: unknown): string {
 
 async function main(): Promise<void> {
   let me = await startShell();
+  applyPricing(pricingOf(me));
   const dialog = $("#cancel-dialog") as HTMLDialogElement;
   const msg = $("#page-msg");
 
@@ -56,20 +58,21 @@ async function main(): Promise<void> {
   }
 
   function view(): View {
+    const price = dollars(pricingOf(me).monthly_price_cents);
     const p = me.plan;
     const ended = !p || ["canceled", "incomplete_expired", "unpaid", "incomplete"].includes(p.status);
     if (ended) {
       return {
         badge: ["bad", "Not active"],
         headline: "You don't have an active plan",
-        detail: "Your coding tool works as usual, just without the savings. Start the hosted plan to pick up where you left off: $2 a month, charged today and then monthly.",
-        actions: [link("/checkout/?purpose=plan", "Start the hosted plan")],
+        detail: `Your coding tool works as usual, just without the savings. Start the plan to pick up where you left off: ${price} a month, charged today and then monthly.`,
+        actions: [link("/checkout/?purpose=plan", "Start the plan")],
       };
     }
     if (p.status === "trialing") {
       const end = p.trial_ends_at;
       if (end && Date.parse(end) <= Date.now()) {
-        return { badge: ["bad", "Trial ended"], headline: "Your free trial has ended", detail: "Start the hosted plan to keep saving tokens: $2 a month.", actions: [link("/checkout/?purpose=plan", "Start the hosted plan")] };
+        return { badge: ["bad", "Trial ended"], headline: "Your free trial has ended", detail: `Start the plan to keep saving tokens: ${price} a month.`, actions: [link("/checkout/?purpose=plan", "Start the plan")] };
       }
       const left = end ? daysUntil(end) : null;
       const when = end ? date(end) : "the end of your trial";
@@ -85,14 +88,14 @@ async function main(): Promise<void> {
         return {
           badge: ["info", "Free trial"],
           headline: `Free trial · ${left} day${left === 1 ? "" : "s"} left`,
-          detail: `Your card is on file. From ${when} the plan is $2 a month. Nothing is charged before then, and you can cancel any time before it.`,
+          detail: `Your card is on file. From ${when} the plan is ${price} a month. Nothing is charged before then, and you can cancel any time before it.`,
           actions: [button("Cancel trial", "btn-secondary", () => askCancel(true, end))],
         };
       }
       return {
         badge: ["info", "Free trial"],
         headline: `Free trial · ${left} day${left === 1 ? "" : "s"} left`,
-        detail: `Your trial ends on ${when}. To keep Less Usage going after that, add a card: nothing is charged until ${when}, then $2 a month. Without a card, the trial simply ends.`,
+        detail: `Your trial ends on ${when}. To keep Less Usage going after that, add a card: nothing is charged until ${when}, then ${price} a month. Without a card, the trial simply ends.`,
         actions: [link("/checkout/?purpose=card", "Add a card"), button("Cancel trial", "btn-ghost", () => askCancel(true, end))],
       };
     }
@@ -115,7 +118,7 @@ async function main(): Promise<void> {
     }
     return {
       badge: ["good", "Active"],
-      headline: `Hosted plan · $2 a month`,
+      headline: "Your plan is active",
       detail: end ? `Renews on ${date(end)}. Cancel any time; it stays active until the end of the period you've paid for.` : "Active.",
       actions: [button("Cancel plan", "btn-secondary", () => askCancel(false, end))],
     };

@@ -19,6 +19,7 @@ import type Stripe from "stripe";
 import { apiError, requirePost } from "./api";
 import { TOPUP_MAX_CENTS, TOPUP_MIN_CENTS, snapshotOf, type BillingGateway, type SubscriptionSnapshot } from "./billing";
 import type { Db, Queryable } from "./db";
+import { loadPricing } from "./pricing-settings";
 import { json, readBodyLimited } from "./http";
 import type { LogFields, Logger } from "./logger";
 import type { Session } from "./sessions";
@@ -133,8 +134,12 @@ export function createBillingRoutes(deps: BillingDeps) {
       let session: { id: string; clientSecret: string };
       if (body.purpose === "topup") {
         const cents = body.amount_cents;
-        if (typeof cents !== "number" || !Number.isInteger(cents) || cents < TOPUP_MIN_CENTS || cents > TOPUP_MAX_CENTS) {
-          return apiError(400, "invalid_amount", `Choose an amount between $${TOPUP_MIN_CENTS / 100} and $${TOPUP_MAX_CENTS / 100}, in whole cents.`);
+        // Limits from the admin area's Pricing & promotions page.
+        const p = await loadPricing(db);
+        const min = p.topup_min_cents ?? TOPUP_MIN_CENTS;
+        const max = p.topup_max_cents ?? TOPUP_MAX_CENTS;
+        if (typeof cents !== "number" || !Number.isInteger(cents) || cents < min || cents > max) {
+          return apiError(400, "invalid_amount", `Choose an amount between $${(min / 100).toFixed(2)} and $${(max / 100).toFixed(2)}, in whole cents.`);
         }
         const customerId = await ensureCustomer(s.userId);
         session = await gateway.createCheckoutSession({ purpose: "topup", amountCents: cents, customerId, userId: s.userId, ackAt, returnUrl });

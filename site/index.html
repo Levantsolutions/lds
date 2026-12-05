@@ -27,12 +27,12 @@
           <h1 data-content="home.headline">We built this so we can’t see your code.</h1>
           <p class="lede" data-content="home.lede">No content logs, no storage, no staff access, by design rather than by promise. Less Usage hands your coding agent’s biggest file reads and routine file writing to a smaller model, and gives back only what it needs, so it spends far fewer tokens.</p>
           <p class="caveat" data-content="home.caveat">The AI model you choose still has to read your file to answer, the same as if you used it directly. We just never add our own copy on top.</p>
-          <a class="self-host" href="#self-host">Maximum privacy? Self-host instead: nothing ever reaches our servers.</a>
+          <a class="self-host" href="#self-host">Maximum privacy? Use your own AI key: your files never reach our servers.</a>
         </div>
         <div class="panel" id="start" tabindex="-1">
           <div id="auth-message"></div>
           <div id="signed-out">
-            <h2 data-content="home.trial_title">Start your free 3-month trial</h2>
+            <h2 data-content="home.trial_title" data-tpl="Start your free {trial_adj} trial">Start your free 3-month trial</h2>
             <p class="sub" data-content="home.trial_sub">No card needed. Set up in about two minutes.</p>
             <div class="panel-stack">
               <a class="btn btn-primary btn-lg btn-block" id="google" href="/api/auth/login?connection=google-oauth2&amp;screen_hint=signup">Continue with Google</a>
@@ -47,9 +47,9 @@
               </form>
               <p class="switch">Already have an account? <a href="/api/auth/login?screen_hint=login" id="signin-link">Sign in</a></p>
               <ul class="terms" aria-label="Trial terms">
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Free for 3 months, with $3 of AI usage included each month.</li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Then $2 a month, plus prepaid usage at the AI provider’s cost + 25%.</li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Cancel any time before the trial ends and pay nothing.</li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-trial" data-tpl="Less Usage is free for {trial}. No card needed.">Less Usage is free for 3 months. No card needed.</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-usage" data-tpl="You pay only for the AI work: from prepaid credit (the AI provider’s price + {margin}), or free with your own AI key.">You pay only for the AI work: from prepaid credit (the AI provider’s price + 25%), or free with your own AI key.</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-after" data-tpl="Then {price} a month. Cancel any time before the trial ends and pay nothing for the plan.">Then $3 a month. Cancel any time before the trial ends and pay nothing for the plan.</span></li>
               </ul>
               <div class="fine"><!-- @include no-refunds --></div>
             </div>
@@ -73,8 +73,8 @@
       <article class="card step"><div class="step-num">3</div><h3>Your agent gets the answer</h3><p>Just the lines and names it needs, with file and line numbers. If anything goes wrong, your agent simply reads the file itself.</p></article>
     </section>
     <section id="self-host" class="card card-pad">
-      <h2>Self-host</h2>
-      <p class="hint">Run Less Usage with your own Anthropic, OpenAI or Google key, so your files go from your computer straight to your AI provider and never reach our servers. $3 a month; you pay your provider for the AI usage directly. Start it from the Self-host page in your account.</p>
+      <h2>Use your own AI key</h2>
+      <p class="hint">Prefer to keep everything between you and your AI provider? Add your own Anthropic, OpenAI or Google key in the extension: your files go from your computer straight to your provider, never through our servers, and your provider bills you for the AI work directly. It’s included in the plan.</p>
     </section>
   </main>
   <footer class="wrap site-foot"><span data-foot-text>© 2026 Less Usage. Payments run in Stripe’s test mode while we build; no real money moves.</span></footer>

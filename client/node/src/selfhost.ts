@@ -117,7 +117,7 @@ export async function ensureLicense(
       writeLicense({ ...cached, failed_at: now.toISOString() }, env);
       return { ok: true, payload: valid, cached };
     }
-    return { ok: false, code: "network", message: "Couldn't reach Less Usage to check your Self-host licence. Check the internet connection." };
+    return { ok: false, code: "network", message: "Couldn't reach Less Usage to check that your plan is active (needed to use your own AI key). Check the internet connection." };
   }
   let data: any = null;
   try {
@@ -137,13 +137,13 @@ export async function ensureLicense(
   // Less Usage answered no (plan ended, key switched off): stop using the old licence.
   if (res.status === 401 || res.status === 402 || res.status === 403) {
     forgetLicense(env);
-    return { ok: false, code: res.status === 401 ? "unauthorized" : "no_license", message: data?.error?.message ?? "Your Self-host plan isn't active." };
+    return { ok: false, code: res.status === 401 ? "unauthorized" : "no_license", message: data?.error?.message ?? "Your Less Usage plan isn't active." };
   }
   if (valid && cached) {
     writeLicense({ ...cached, failed_at: now.toISOString() }, env);
     return { ok: true, payload: valid, cached };
   }
-  return { ok: false, code: "license_unavailable", message: data?.error?.message ?? "Couldn't check your Self-host licence just now." };
+  return { ok: false, code: "license_unavailable", message: data?.error?.message ?? "Couldn't check that your plan is active just now." };
 }
 
 /** A provider that is never meant to answer (the route always uses the customer's own). */
@@ -164,7 +164,7 @@ export async function delegateLocally(
   opts: { choice: ModelChoice | null; fetch?: FetchLike; deadlineMs?: number },
 ): Promise<RelayResult> {
   const provider = providerForKey(providerKey);
-  if (!provider) return { ok: false, code: "provider_key", status: 0, message: "The AI provider key saved for Self-host doesn't look like an Anthropic, OpenAI or Google key." };
+  if (!provider) return { ok: false, code: "provider_key", status: 0, message: "The AI provider key you saved doesn't look like an Anthropic, OpenAI or Google key." };
   const adapter = adapterFor(provider, providerKey, opts.fetch);
   // The account's model choice applies when it's for the same provider as the key; otherwise that provider's recommended models.
   const choice: ModelChoice = opts.choice?.provider === provider ? opts.choice : { provider, readModel: null, readEffort: null, writeModel: null, writeEffort: null };
@@ -193,7 +193,7 @@ export async function delegateLocally(
   if (res.ok && data && typeof data.answer === "string") return { ok: true, reply: data };
   const code = typeof data?.error?.code === "string" ? data.error.code : "bad_response";
   let message = typeof data?.error?.message === "string" ? data.error.message : "The AI provider didn't answer.";
-  if (failure === "provider_misconfigured") message = `${PROVIDER_NAMES[provider]} didn't accept the AI provider key saved for Self-host, or doesn't offer the chosen model to it. Check the key in your provider's account and save it again.`;
+  if (failure === "provider_misconfigured") message = `${PROVIDER_NAMES[provider]} didn't accept the AI provider key you saved, or doesn't offer the chosen model to it. Check the key in your provider's account and save it again.`;
   if (failure === "provider_quota") message = `Your ${PROVIDER_NAMES[provider]} account has run out of credit or reached its spending limit. Add credit there, then ask again.`;
   return { ok: false, code, status: res.status, message };
 }

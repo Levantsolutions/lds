@@ -33,6 +33,7 @@ export const PERMISSIONS = {
     "billing.manage": "Cancel or resume a customer's plan",
     "credits.adjust": "Add or remove prepaid credit (with a reason)",
     "billing.refund": "Refund a customer's payment, case by case (moves real money)",
+    "pricing.manage": "Change prices and promotions (trial length, monthly price, free usage, top-ups, margin)",
   },
   "Reports": {
     "reports.view": "See customer and usage reports",

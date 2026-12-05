@@ -5,7 +5,7 @@
  * (assertTestKey) until the owner says to go live.
  */
 import Stripe from "stripe";
-import { assertTestKey } from "../billing";
+import { PRICE_LOOKUP, assertTestKey } from "../billing";
 import type { AdminCharge, AdminInvoice, AdminStripe } from "./router";
 
 export function createAdminStripe(secretKey: string | undefined): AdminStripe {
@@ -55,6 +55,31 @@ export function createAdminStripe(secretKey: string | undefined): AdminStripe {
     async refund(chargeId, amountCents, key, metadata) {
       const r = await stripe.refunds.create({ charge: chargeId, amount: amountCents, reason: "requested_by_customer", metadata }, { idempotencyKey: key });
       return { id: r.id, amount: r.amount, status: r.status ?? null };
+    },
+    /**
+     * Stripe prices can't be edited, so a new price is made and the plan's
+     * lookup key moved to it. New subscriptions use it; existing ones keep the
+     * price they signed up at, as Stripe does.
+     */
+    async getPlanPrice() {
+      const { data } = await stripe.prices.list({ lookup_keys: [PRICE_LOOKUP.hosted], active: true, limit: 1 });
+      return data[0]?.unit_amount ?? null;
+    },
+    async setPlanPrice(cents) {
+      const lookup = PRICE_LOOKUP.hosted;
+      const { data } = await stripe.prices.list({ lookup_keys: [lookup], active: true, limit: 1 });
+      const current = data[0];
+      if (current && current.unit_amount === cents && current.currency === "usd" && current.recurring?.interval === "month") return current.id;
+      const product = typeof current?.product === "string" ? current.product : current?.product?.id;
+      const price = await stripe.prices.create({
+        ...(product ? { product } : { product_data: { name: "Less Usage" } }),
+        currency: "usd",
+        unit_amount: cents,
+        recurring: { interval: "month" },
+        lookup_key: lookup,
+        transfer_lookup_key: true,
+      });
+      return price.id;
     },
   };
 }

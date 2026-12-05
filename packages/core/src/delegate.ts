@@ -33,7 +33,7 @@ import {
   type BulkReadPart,
   type CodeWriteInput,
 } from "../../prompts/src/index";
-import { ProviderError, isPriced, priceCall, type DelegationResult, type PartialUsage, type ProviderAdapter } from "../../providers/src/index";
+import { PLATFORM_MARGIN, ProviderError, isPriced, priceCall, type DelegationResult, type PartialUsage, type ProviderAdapter } from "../../providers/src/index";
 import type { Accounts, Reservation } from "./accounts";
 import type { AuthContext, Authenticator } from "./auth";
 import type { ModeConfig, RelayConfig } from "./config";
@@ -112,6 +112,8 @@ export interface DelegateDeps {
    * user; without it (Phase 0, self-host) requests are not metered to anyone.
    */
   accounts?: Accounts;
+  /** The usage margin from the owner's pricing settings (0.25 = provider price + 25%). Default: PLATFORM_MARGIN. */
+  margin?: () => Promise<number>;
   /** Milliseconds clock; injectable for tests. */
   now?: () => number;
 }
@@ -132,13 +134,15 @@ interface CallRecord {
 /** Every model call made for one request, priced, including calls that failed part-way. */
 class Ledger {
   readonly calls: CallRecord[] = [];
+  /** What the customer pays on top of the provider's price (0.25 = +25%); set from the owner's pricing settings. */
+  margin = PLATFORM_MARGIN;
   /** What the calls cost us. */
   providerCents(): number {
     return this.calls.reduce((s, c) => s + c.providerCostCents, 0);
   }
   /** What the customer pays: finished calls only, and nothing when the request fails. */
   chargedCents(succeeded: boolean): number {
-    return succeeded ? this.calls.reduce((s, c) => s + (c.completed ? c.chargedCents : 0), 0) : 0;
+    return succeeded ? this.calls.reduce((s, c) => s + (c.completed ? c.providerCostCents * (1 + this.margin) : 0), 0) : 0;
   }
   estimated(): boolean {
     return this.calls.some((c) => c.estimated);
@@ -272,10 +276,10 @@ export function createDelegateHandler(deps: DelegateDeps) {
    * account hold is taken for this before any call, so a request can't spend
    * money the account doesn't have, even with other requests running at once.
    */
-  function costCeiling(body: DelegateBody, parts: BulkReadPart[] | null, route: Route): { requiredCents: number; retryCents: number } {
+  function costCeiling(body: DelegateBody, parts: BulkReadPart[] | null, route: Route, margin: number): { requiredCents: number; retryCents: number } {
     const est = (s: string | undefined) => estimateTokens(s ?? "");
     const ceiling = (mode: ModeConfig, inputTokens: number) =>
-      priceCall(mode.model, { inputTokens: Math.ceil(inputTokens * INPUT_SAFETY), cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: mode.maxTokens }).chargedCents;
+      priceCall(mode.model, { inputTokens: Math.ceil(inputTokens * INPUT_SAFETY), cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: mode.maxTokens }).providerCostCents * (1 + margin);
     const paths = body.files.reduce((n, f) => n + est(f.path), 0);
     const files = estimateFileTokens(body.files) + paths;
     if (body.mode === "bulk-read") {
@@ -478,7 +482,8 @@ export function createDelegateHandler(deps: DelegateDeps) {
       // Plan, rate limit and money, before any model call.
       let retryCents = 0;
       if (deps.accounts && auth.userId) {
-        const ceiling = costCeiling(body, parts, route);
+        if (deps.margin) ledger.margin = await deps.margin();
+        const ceiling = costCeiling(body, parts, route, ledger.margin);
         retryCents = ceiling.retryCents;
         const userId = auth.userId;
         reservation = await deps.accounts

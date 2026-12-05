@@ -87,12 +87,17 @@ describe("licences", () => {
 describe("GET /api/license", () => {
   const routes = () => createLicenseRoutes({ db: t.db, pepper: TEST_PEPPER, keys: licenseKeysFrom(SECRET), logger });
 
-  it("issues a licence only for a live Self-host plan, good until the paid period ends plus grace", async () => {
-    const a = await createAccount(t.db, { plan: "active" });
-    const none = await routes().issue(get(a.key), meta);
+  it("using your own key is part of the plan: any live plan gets a licence, good until the paid period ends plus grace", async () => {
+    const ended = await createAccount(t.db, { plan: "canceled" });
+    const none = await routes().issue(get(ended.key), meta);
     expect(none.status).toBe(402);
-    expect(((await none.json()) as any).error.message).toMatch(/Self-host plan/);
+    expect(((await none.json()) as any).error.message).toMatch(/plan has ended/);
 
+    const trial = await createAccount(t.db, { plan: "trialing", trialDays: 30 });
+    const tr = (await (await routes().issue(get(trial.key), meta)).json()) as any;
+    expect(Math.abs(verifyLicense(tr.public_key, tr.license)!.exp * 1000 - (Date.now() + (30 + GRACE_DAYS) * DAY))).toBeLessThan(5000);
+
+    const a = await createAccount(t.db, { plan: null });
     const periodEnd = new Date(Date.now() + 20 * DAY);
     await selfHostPlan(a.userId, "active", periodEnd);
     lines.length = 0;
@@ -115,8 +120,7 @@ describe("GET /api/license", () => {
     const paused = await createAccount(t.db, { status: "suspended" });
     await selfHostPlan(paused.userId);
     expect((await routes().issue(get(paused.key), meta)).status).toBe(403);
-    const ended = await createAccount(t.db);
-    await selfHostPlan(ended.userId, "canceled");
+    const ended = await createAccount(t.db, { plan: "canceled" });
     expect((await routes().issue(get(ended.key), meta)).status).toBe(402);
     const off = createLicenseRoutes({ db: t.db, pepper: TEST_PEPPER, keys: null, logger });
     expect((await off.issue(get(ended.key), meta)).status).toBe(503);
@@ -244,13 +248,13 @@ describe("the add-on in self-host mode", () => {
 
     // The plan ends: the next check says no, the licence is dropped, and nothing is sent anywhere.
     offline = false;
-    await t.db.query("UPDATE subscriptions SET status = 'canceled' WHERE user_id = $1 AND plan = 'self_host'", [a.userId]);
+    await t.db.query("UPDATE subscriptions SET status = 'canceled' WHERE user_id = $1", [a.userId]);
     const saved = readLicense()!;
     fs.writeFileSync(path.join(tmp, "config", "lessusage", "license.json"), JSON.stringify({ ...saved, checked_at: new Date(Date.now() - 2 * DAY).toISOString() }));
     seen.length = 0;
     const r3 = await askAboutFiles(ctx, { question: "What is total?", paths: ["cart.ts"] });
     expect(r3.isError).toBe(true);
-    expect(r3.text).toMatch(/Self-host plan/);
+    expect(r3.text).toMatch(/plan has ended/);
     expect(r3.text).toMatch(/Nothing was sent anywhere/);
     expect(seen.filter((s) => s.url.startsWith("https://api.openai.com"))).toHaveLength(0);
     expect(readLicense()).toBeNull();

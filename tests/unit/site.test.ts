@@ -7,7 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { NO_REFUNDS_NOTICE } from "../../packages/core/src/billing";
+import { NO_REFUNDS_NOTICE, NO_REFUNDS_TRIAL_NOTE } from "../../packages/core/src/billing";
 
 let out = "";
 const pages: Record<string, string> = {};
@@ -35,7 +35,7 @@ const csp = (html: string) => /<meta http-equiv="Content-Security-Policy" conten
 
 describe("the built site", () => {
   it("has every console page, the admin pages, the home page and checkout", () => {
-    const admin = ["index", "customers", "customer", "support", "ticket", "finance", "reports", "safety", "audit", "pages", "page", "content", "analytics", "team", "accept"].map((p) => `admin/${p}.html`);
+    const admin = ["index", "customers", "customer", "support", "ticket", "finance", "reports", "safety", "audit", "pages", "page", "content", "analytics", "team", "accept", "pricing"].map((p) => `admin/${p}.html`);
     expect(Object.keys(pages).sort()).toEqual(
       [
         ...admin,
@@ -64,8 +64,10 @@ describe("the built site", () => {
 
   it("shows the no-refunds notice word for word as the server and Stripe's form state it", () => {
     for (const name of ["index.html", "checkout/index.html", "app/billing.html"]) {
-      const found = /<p class="no-refunds">([^<]+)<\/p>/.exec(pages[name]!)?.[1];
-      expect(found, name).toBe(NO_REFUNDS_NOTICE);
+      const m = /<p class="no-refunds">([^<]+?) <span data-if-trial data-tpl="([^"]+)">[^<]*<\/span><\/p>/.exec(pages[name]!);
+      expect(m?.[1], name).toBe(NO_REFUNDS_NOTICE);
+      // The trial sentence follows the trial length set on the admin area, and is hidden when there's no trial.
+      expect(m?.[2]?.replace(/&#39;|&apos;/g, "'"), name).toBe(NO_REFUNDS_TRIAL_NOTE);
     }
   });
 

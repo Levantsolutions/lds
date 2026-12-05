@@ -8,6 +8,7 @@
  *   GET  /api/wallet
  *   GET  /api/models          POST /api/models {provider, read: {model, effort}, write: {model, effort}}
  */
+import { loadPricing } from "./pricing-settings";
 import {
   CATALOG,
   EFFORT_LABELS,
@@ -47,7 +48,8 @@ export interface ConsoleDeps {
 }
 
 /** Customer price per million tokens: list price plus the platform margin, to the tenth of a cent. */
-const customerPrice = (usd: number) => Math.round(usd * (1 + PLATFORM_MARGIN) * 1000) / 1000;
+/** What the customer pays per million tokens: the provider's list price plus the margin set on the admin area. */
+const customerPrice = (usd: number, margin = PLATFORM_MARGIN) => Math.round(usd * (1 + margin) * 1000) / 1000;
 
 const BAD_REQUEST = "Something was wrong with that request. Please reload the page and try again.";
 
@@ -247,6 +249,7 @@ export function createConsoleRoutes(deps: ConsoleDeps) {
 
   /** The AI model page: what can be chosen, and what this account uses now. */
   async function models(req: Request): Promise<Response> {
+    const margin = (await loadPricing(db)).usage_margin_percent / 100;
     const available = deps.availableProviders;
     if (req.method === "GET") {
       const s = await signedIn(req);
@@ -263,7 +266,7 @@ export function createConsoleRoutes(deps: ConsoleDeps) {
             blurb: m.blurb,
             efforts: m.efforts.map((e) => ({ id: e, label: EFFORT_LABELS[e] })),
             default_effort: m.defaultEffort,
-            price: { read_usd_per_mtok: customerPrice(listInputPrice(m.id)), write_usd_per_mtok: customerPrice(listOutputPrice(m.id)) },
+            price: { read_usd_per_mtok: customerPrice(listInputPrice(m.id), margin), write_usd_per_mtok: customerPrice(listOutputPrice(m.id), margin) },
           })),
         })),
         choice: effectiveChoice(await storedChoice(s.userId), available),
