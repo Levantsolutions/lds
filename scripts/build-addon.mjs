@@ -5,10 +5,11 @@
 // Node that ships with Claude desktop. The site address is fixed at build time
 // (LESSUSAGE_SITE_URL, else Netlify's URL), so customers never type one.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
+import { filesIn, writeZip } from "./zip.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -61,6 +62,35 @@ export function addonManifest(site, version) {
   };
 }
 
+/**
+ * The checks Claude desktop makes before installing (MCPB manifest 0.3): the
+ * required fields, and that the files the manifest names are in the package.
+ * Returns the problems found; empty means valid.
+ */
+export function manifestProblems(m, dir) {
+  const problems = [];
+  const need = (ok, what) => ok || problems.push(what);
+  need(m.manifest_version === "0.3", "manifest_version must be 0.3");
+  need(typeof m.name === "string" && /^[a-z0-9-]+$/.test(m.name), "name must be lowercase letters, digits and dashes");
+  need(typeof m.version === "string" && /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(m.version), "version must be semantic (1.2.3)");
+  need(typeof m.description === "string" && m.description.length > 0, "description is required");
+  need(typeof m.author?.name === "string" && m.author.name.length > 0, "author.name is required");
+  need(m.server?.type === "node", "server.type must be node");
+  need(typeof m.server?.entry_point === "string", "server.entry_point is required");
+  need(typeof m.server?.mcp_config?.command === "string" && Array.isArray(m.server?.mcp_config?.args), "server.mcp_config needs command and args");
+  for (const t of m.tools ?? []) need(typeof t.name === "string" && typeof t.description === "string", "each tool needs a name and description");
+  for (const [k, f] of Object.entries(m.user_config ?? {})) {
+    need(["string", "number", "boolean", "directory", "file"].includes(f.type), `user_config.${k}.type is not a known type`);
+    need(typeof f.title === "string" && typeof f.description === "string", `user_config.${k} needs a title and description`);
+  }
+  for (const p of m.compatibility?.platforms ?? []) need(["darwin", "win32", "linux"].includes(p), `unknown platform ${p}`);
+  if (dir) {
+    need(existsSync(join(dir, m.server?.entry_point ?? "")), "the server entry point file is missing");
+    if (m.icon) need(existsSync(join(dir, m.icon)), "the icon file is missing");
+  }
+  return problems;
+}
+
 /** Builds the add-on into `outDir` and returns its path. */
 export async function buildAddon({ outDir = join(ROOT, "dist/downloads"), site, version = pkg.version } = {}) {
   const siteUrl = (site || process.env.LESSUSAGE_SITE_URL || process.env.URL || "https://lessusage.netlify.app").replace(/\/+$/, "");
@@ -80,14 +110,16 @@ export async function buildAddon({ outDir = join(ROOT, "dist/downloads"), site, 
       logLevel: "warning",
     });
     copyFileSync(join(ROOT, "client/claude-desktop/icon.png"), join(stage, "icon.png"));
-    writeFileSync(join(stage, "manifest.json"), `${JSON.stringify(addonManifest(siteUrl, version), null, 2)}\n`);
+    const manifest = addonManifest(siteUrl, version);
+    writeFileSync(join(stage, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    const problems = manifestProblems(manifest, stage);
+    if (problems.length) throw new Error(`Add-on manifest is invalid: ${problems.join("; ")}`);
     // Nothing secret may ship inside the add-on.
     execFileSync(process.execPath, [join(ROOT, "scripts/scan-secrets.mjs"), stage], { stdio: "inherit" });
     mkdirSync(outDir, { recursive: true });
     const out = join(outDir, ADDON_FILE);
     rmSync(out, { force: true });
-    const cli = join(ROOT, "node_modules/@anthropic-ai/mcpb/dist/cli/cli.js");
-    execFileSync(process.execPath, [cli, "pack", stage, out], { stdio: "ignore" });
+    writeZip(out, filesIn(stage));
     return out;
   } finally {
     rmSync(stage, { recursive: true, force: true });

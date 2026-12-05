@@ -38,6 +38,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Dependency audit (every package, build tools included; any finding fails)
+        run: npm audit --audit-level=low
+
       - name: Typecheck
         run: npm run typecheck
 

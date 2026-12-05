@@ -89,6 +89,12 @@ path; Gemini CLI's read hook (not added yet, only its MCP server); Codex reads f
 gets the tools but no read hook. Publishing to the VS Code Marketplace and Open VSX (free, needs the owner's
 publisher account) would turn the download into a single Install button.
 
+Both downloads are packaged by our own code (`scripts/zip.mjs`, using Node's zlib), with our own manifest checks,
+so no third-party packaging tool is needed: `npm audit` reports 0 findings for every package, build tools included,
+and CI fails on any new finding. The add-on manifest was cross-checked once with the official MCPB validator,
+outside the repository. The add-on is not code-signed (owner decision 14: no paid code-signing for now), so
+Claude desktop says it isn't from a verified developer.
+
 ---
 
 ## 1. Decisions taken without asking (framework, layout, naming)
