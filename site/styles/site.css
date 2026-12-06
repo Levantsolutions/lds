@@ -478,3 +478,145 @@
     padding-top: 40px;
   }
 }
+/* "The whole journey": numbered steps, each with a real screenshot. */
+.j-part {
+  margin-top: 36px;
+}
+.j-part:first-of-type {
+  margin-top: 8px;
+}
+.j-part-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.j-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.j-steps {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: jstep;
+}
+.j-step {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 28px;
+  align-items: start;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  counter-increment: jstep;
+}
+.j-text {
+  position: relative;
+  padding-left: 46px;
+}
+.j-text::before {
+  content: counter(jstep);
+  position: absolute;
+  top: -2px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 760;
+}
+.j-text h4 {
+  font-size: 17px;
+  line-height: 1.35;
+}
+.j-text p {
+  margin-top: 6px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.j-shot {
+  margin: 0;
+}
+.j-shot a {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.j-shot a:hover {
+  border-color: var(--line-strong);
+}
+.j-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.j-shot figcaption {
+  margin-top: 8px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.j-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.j-tabs [role="tab"] {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.j-tabs [role="tab"]:hover {
+  border-color: var(--line-strong);
+}
+.j-tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+.j-panel + .j-panel {
+  margin-top: 28px;
+}
+.j-tabs:not([hidden]) ~ .j-panel {
+  margin-top: 0;
+}
+.j-panel-lede {
+  max-width: 760px;
+  margin-bottom: 16px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.j-panel-lede strong {
+  color: var(--ink);
+}
+@media (max-width: 820px) {
+  .j-step {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 18px;
+  }
+}
