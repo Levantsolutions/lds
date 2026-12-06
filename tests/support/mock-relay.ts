@@ -9,6 +9,10 @@
  *   MOCK_CHECK_FAIL  code-write's self-check finds a problem
  *   MOCK_BAD_SYNTAX  code-write returns a JavaScript file with a syntax error
  *
+ * One-click connect (/api/connect/start and /poll): the customer "clicks Allow"
+ * at the second poll. Under a /deny prefix (endpoint http://127.0.0.1:<port>/deny)
+ * they click Don't allow instead.
+ *
  * Prints "PORT=<n>" once listening. Test-only: never deployed.
  */
 import { createServer } from "node:http";
@@ -47,12 +51,39 @@ const handle = createDelegateHandler({
   config: loadRelayConfig({}),
 });
 
+let devices = 0;
+const polls = new Map<string, number>();
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname === "/v1/health") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, service: "lessusage-relay", api: "v1" }));
     return;
+  }
+  const connect = /^(\/deny)?\/api\/connect\/(start|poll)$/.exec(url.pathname);
+  if (connect && req.method === "POST") {
+    const deny = Boolean(connect[1]);
+    const send = (status: number, body: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (connect[2] === "start") {
+      const port = (server.address() as { port: number }).port;
+      const device = `dev-${++devices}${deny ? "-deny" : ""}`;
+      polls.set(device, 0);
+      send(201, { device_code: device, user_code: "ABCD-EFGH", verification_url: `http://127.0.0.1:${port}${connect[1] ?? ""}/app/connect.html?code=ABCD-EFGH`, expires_in: 600, interval: 1 });
+      return;
+    }
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const device = String(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}").device_code ?? "");
+    const n = (polls.get(device) ?? -1) + 1;
+    if (n === 0) return send(404, { status: "expired" });
+    polls.set(device, n);
+    if (n < 2) return send(200, { status: "pending" });
+    polls.delete(device);
+    return send(200, device.endsWith("-deny") ? { status: "denied" } : { status: "approved", key: KEY, name: "Claude Code (Linux)" });
   }
   if (url.pathname !== "/v1/delegate") {
     res.writeHead(404).end();

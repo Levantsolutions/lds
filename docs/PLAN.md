@@ -550,7 +550,12 @@ visitor analytics. Built as static `/admin/*.html` pages in the same shell, over
   will raise it again at that gate.
 - **Two-minute onboarding, one screen, three steps:**
   1. **Signed up** with Google (card per Q3). The trial is active.
-  2. **One pasted command:** `curl -fsSL https://lessusage.com/install/<one-time-code> | bash`.
+  2. **One pasted command:** `curl -fsSL https://<site>/install.sh | bash`. **Built 2026-12-06 (task #38):**
+     the site publishes `/install.sh` and `/downloads/lessusage-cli.tar.gz` (`scripts/build-cli.mjs`; the
+     bundle has the site address built in, and `install.sh` carries its sha256). The installer fetches jq
+     1.8.1 from jq's own releases, checked against jq's published checksums, when the computer has none.
+     Connecting uses the same Allow page as the apps (`lessusage setup` opens it; nothing is pasted), so
+     the one-time-code design below was not needed.
      - The code is single-use with a 15-minute life.
      - It is exchanged server-side for a **freshly minted API key**, written to `~/.config/lessusage` (0600),
        so the key never appears in shell history.

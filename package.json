@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p site/tsconfig.json",
     "test": "vitest run",
     "test:client": "bats tests/client",
-    "lint:sh": "shellcheck -x client/plugin/bin/* client/plugin/lib/*.sh client/plugin/hooks/check-* tests/client/helpers.bash",
+    "lint:sh": "shellcheck -x client/install.sh client/plugin/bin/* client/plugin/lib/*.sh client/plugin/hooks/check-* tests/client/helpers.bash",
     "audit": "npm audit --audit-level=low",
     "check": "npm run audit && npm run typecheck && npm test && npm run test:client && npm run lint:sh",
     "db:migrate": "node scripts/migrate.mjs",

@@ -16,7 +16,16 @@
 # Copyright (c) 2026 Levant Digital Solutions Inc. (placeholder operating name). All rights reserved.
 
 LU_VERSION="0.1.0"
-LU_DEFAULT_ENDPOINT="https://lessusage.com"
+# The published bundle replaces this with the site it was built for.
+LU_DEFAULT_ENDPOINT="https://lessusage.netlify.app"
+
+# The installer puts its own jq here when the computer has none.
+if [ -d "${LESSUSAGE_HOME:-$HOME/.lessusage}/bin" ]; then
+  case ":$PATH:" in
+  *":${LESSUSAGE_HOME:-$HOME/.lessusage}/bin:"*) ;;
+  *) PATH="$PATH:${LESSUSAGE_HOME:-$HOME/.lessusage}/bin" ;;
+  esac
+fi
 
 # Exit codes shared by every command.
 LU_EXIT_OK=0

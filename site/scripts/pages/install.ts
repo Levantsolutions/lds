@@ -9,6 +9,8 @@ interface Key {
 
 async function main(): Promise<void> {
   await startShell();
+  // The command for this site, whichever address it's served from.
+  $("#cli-cmd").textContent = `curl -fsSL ${location.origin}/install.sh | bash`;
   try {
     const { keys } = await getJSON<{ keys: Key[] }>("/api/keys");
     // Keys made by Allow are named after the app and the computer, e.g. "Claude desktop (Mac)" or "VS Code (Windows)".

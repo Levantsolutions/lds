@@ -18,10 +18,11 @@ checked before they are saved.
 
 ## Setup
 
-1. Run the installer from your Less Usage dashboard.
-2. Run `lessusage setup` and paste your access key: the private code, starting
-   with `lu_`, that connects this computer to your Less Usage account.
-3. Run `lessusage doctor` to check everything works.
+1. Run the one-line installer from the Connect apps page of your Less Usage
+   account (`curl -fsSL https://<site>/install.sh | bash`).
+2. Your browser opens a Less Usage page: click **Allow**. Nothing to copy or
+   paste. (Run `lessusage setup` to connect again later.)
+3. Run `lessusage doctor` at any time to check everything works.
 
 If Less Usage can't help with a request (no internet connection, or your plan
 isn't active), it steps aside for a few minutes, tells you why in one line, and

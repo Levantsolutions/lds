@@ -22,14 +22,15 @@ usage() {
 Usage: lessusage <command>
 
 Commands:
-  setup     Save your access key on this computer (asks for it; nothing is shown as you type).
+  setup     Connect this computer: your browser opens, you click Allow, done.
+            (setup --paste asks for an access key instead; piping a key in works too.)
   doctor    Check that everything Less Usage needs is installed and reachable.
   status    Show whether Less Usage is active, paused, or not set up.
   resume    End a pause now, so large files go through Less Usage again.
   version   Show the version.
 
-Your access key is the "lu_..." key from your Less Usage dashboard. It lets this
-computer use your account, so keep it private, like a password.
+Connecting saves an access key for this computer in a private file. It lets
+this computer use your account, so keep it private, like a password.
 EOF
 }
 
@@ -38,6 +39,10 @@ bad() { printf '  [fix]  %s\n' "$*"; }
 info() { printf '  [info] %s\n' "$*"; }
 
 install_hint() { # TOOL
+  if [ "$1" = "jq" ]; then
+    printf 'Run the Less Usage installer again: it adds jq for you.'
+    return
+  fi
   case "$(uname -s 2>/dev/null)" in
   Darwin) printf 'Install it with Homebrew: brew install %s' "$1" ;;
   Linux) printf 'Install it with your package manager, for example: sudo apt install %s' "$1" ;;
@@ -45,41 +50,13 @@ install_hint() { # TOOL
   esac
 }
 
-cmd_setup() {
-  local key endpoint="" file dir tmp
-  while [ $# -gt 0 ]; do
-    case "$1" in
-    --endpoint)
-      endpoint="${2:-}"
-      shift 2
-      ;;
-    --endpoint=*)
-      endpoint="${1#--endpoint=}"
-      shift
-      ;;
-    --key-stdin) shift ;;
-    *)
-      lu_err "lessusage setup: unknown option $1"
-      return "$LU_EXIT_USAGE"
-      ;;
-    esac
-  done
-  if [ -t 0 ]; then
-    printf 'Paste your Less Usage access key (it starts with lu_), then press Enter: '
-    IFS= read -rs key
-    printf '\n'
-  else
-    IFS= read -r key
-  fi
-  key="$(lu_trim "$key")"
-  if ! [[ $key =~ ^lu_(live|test|dev)_[A-Za-z0-9]{20,100}$ ]]; then
-    lu_err "That doesn't look like a Less Usage access key. Copy it again from your dashboard; it starts with lu_."
-    return "$LU_EXIT_USAGE"
-  fi
-  if [ -n "$endpoint" ] && ! lu_endpoint_is_safe "$endpoint"; then
-    lu_err "The service address must start with https:// (plain http is only allowed for this computer)."
-    return "$LU_EXIT_USAGE"
-  fi
+NL=$'\n'
+KEY_RE='^lu_(live|test|dev)_[A-Za-z0-9]{20,100}$'
+CODE_RE='^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$'
+
+# Saves the key (and the service address, if one was given) to the private config file.
+save_key() { # KEY ENDPOINT
+  local key="$1" endpoint="$2" file dir tmp
   dir="$(lu_config_dir)"
   file="$(lu_config_file)"
   (umask 077 && mkdir -p "$dir") || {
@@ -112,6 +89,149 @@ cmd_setup() {
     return 1
   fi
   lu_resume
+}
+
+platform_name() {
+  case "$(uname -s 2>/dev/null)" in
+  Darwin) printf 'mac' ;;
+  Linux) printf 'linux' ;;
+  MINGW* | MSYS* | CYGWIN*) printf 'windows' ;;
+  *) printf 'other' ;;
+  esac
+}
+
+# Opens our own Allow page. The address is checked before this is called; it's never run through a shell.
+open_browser() { # URL
+  [ "${LESSUSAGE_NO_BROWSER:-}" = "1" ] && return 1
+  case "$(platform_name)" in
+  mac) open "$1" >/dev/null 2>&1 ;;
+  windows) rundll32 url.dll,FileProtocolHandler "$1" >/dev/null 2>&1 ;;
+  *) command -v xdg-open >/dev/null 2>&1 && xdg-open "$1" >/dev/null 2>&1 ;;
+  esac
+}
+
+post_json() { # URL JSON: prints the body, then the status code on the last line
+  curl --silent --show-error --max-time 15 --connect-timeout 10 -X POST \
+    -H 'content-type: application/json' -H 'accept: application/json' \
+    -A "lessusage-cli/$LU_VERSION" --data-binary "$2" -w '\n%{http_code}' "$1"
+}
+
+# Connect without copying anything: the same Allow page the apps use.
+connect() { # ENDPOINT
+  local endpoint="$1" out code body device user url expires interval deadline status key start_body poll_body
+  if ! command -v jq >/dev/null 2>&1; then
+    lu_err "Less Usage needs jq. $(install_hint jq)"
+    return 1
+  fi
+  start_body="$(jq -cn --arg p "$(platform_name)" '{app: "claude_code", platform: $p}')"
+  out="$(post_json "$endpoint/api/connect/start" "$start_body")" || {
+    lu_err "Couldn't reach Less Usage at $endpoint. Check the internet connection and run \`lessusage setup\` again."
+    return 1
+  }
+  code="${out##*"$NL"}"
+  body="${out%"$NL"*}"
+  device="$(printf '%s' "$body" | jq -r '.device_code // empty' 2>/dev/null)"
+  user="$(printf '%s' "$body" | jq -r '.user_code // empty' 2>/dev/null)"
+  url="$(printf '%s' "$body" | jq -r '.verification_url // empty' 2>/dev/null)"
+  if [ "$code" != "201" ] || [ -z "$device" ] || ! [[ $user =~ $CODE_RE ]] || [ "$url" != "$endpoint/app/connect.html?code=$user" ]; then
+    body="$(printf '%s' "$body" | jq -r '.error.message // empty' 2>/dev/null || true)"
+    [ -n "$body" ] || body="Less Usage couldn't start connecting. Please try again in a minute."
+    lu_err "$body"
+    return 1
+  fi
+  expires="$(printf '%s' "$body" | jq -r '.expires_in // 600' 2>/dev/null)"
+  interval="$(printf '%s' "$body" | jq -r '.interval // 2' 2>/dev/null)"
+  [[ $expires =~ ^[0-9]+$ ]] && [ "$expires" -le 900 ] || expires=600
+  [[ $interval =~ ^[0-9]+$ ]] && [ "$interval" -ge 1 ] && [ "$interval" -le 10 ] || interval=2
+
+  printf 'Connecting this computer to your Less Usage account.\n\n'
+  if open_browser "$url"; then
+    printf 'Your browser is opening. Sign in if asked, check the page shows %s, then click Allow.\n' "$user"
+  else
+    printf 'Open this page in your browser, check it shows %s, then click Allow:\n  %s\n' "$user" "$url"
+  fi
+  printf '\nWaiting for you to click Allow (this page works for %s minutes)...\n' "$((expires / 60))"
+
+  poll_body="$(jq -cn --arg d "$device" '{device_code: $d}')"
+  deadline=$(($(date +%s) + expires))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    sleep "$interval"
+    out="$(post_json "$endpoint/api/connect/poll" "$poll_body" 2>/dev/null)" || continue
+    body="${out%"$NL"*}"
+    status="$(printf '%s' "$body" | jq -r '.status // empty' 2>/dev/null)"
+    case "$status" in
+    pending | '') continue ;;
+    approved)
+      key="$(printf '%s' "$body" | jq -r '.key // empty' 2>/dev/null)"
+      if ! [[ $key =~ $KEY_RE ]]; then
+        lu_err "Less Usage sent back something unexpected. Run \`lessusage setup\` again."
+        return 1
+      fi
+      save_key "$key" "$endpoint" || return 1
+      printf '\nConnected. Less Usage is set up on this computer.\n'
+      return 0
+      ;;
+    denied)
+      lu_err "You chose Don't allow, so nothing was connected. Run \`lessusage setup\` to try again."
+      return 1
+      ;;
+    *)
+      lu_err "That connection page has expired or was already used. Run \`lessusage setup\` to start again."
+      return 1
+      ;;
+    esac
+  done
+  lu_err "Nobody clicked Allow in time. Run \`lessusage setup\` to start again."
+  return 1
+}
+
+cmd_setup() {
+  local key endpoint="" mode=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --endpoint)
+      endpoint="${2:-}"
+      shift 2
+      ;;
+    --endpoint=*)
+      endpoint="${1#--endpoint=}"
+      shift
+      ;;
+    --connect) mode="connect" && shift ;;
+    --paste) mode="paste" && shift ;;
+    --key-stdin) mode="paste" && shift ;;
+    *)
+      lu_err "lessusage setup: unknown option $1"
+      return "$LU_EXIT_USAGE"
+      ;;
+    esac
+  done
+  if [ -n "$endpoint" ] && ! lu_endpoint_is_safe "$endpoint"; then
+    lu_err "The service address must start with https:// (plain http is only allowed for this computer)."
+    return "$LU_EXIT_USAGE"
+  fi
+  # At a terminal, connect through the browser; a key piped in is saved as it is.
+  if [ -z "$mode" ]; then
+    if [ -t 0 ]; then mode="connect"; else mode="paste"; fi
+  fi
+  if [ "$mode" = "connect" ]; then
+    connect "${endpoint:-$(lu_endpoint)}" || return 1
+    printf '%s\n' 'Run `lessusage doctor` at any time to check everything is working.'
+    return 0
+  fi
+  if [ -t 0 ]; then
+    printf 'Paste your Less Usage access key (it starts with lu_), then press Enter: '
+    IFS= read -rs key
+    printf '\n'
+  else
+    IFS= read -r key
+  fi
+  key="$(lu_trim "$key")"
+  if ! [[ $key =~ ^lu_(live|test|dev)_[A-Za-z0-9]{20,100}$ ]]; then
+    lu_err "That doesn't look like a Less Usage access key. Copy it again from your dashboard; it starts with lu_."
+    return "$LU_EXIT_USAGE"
+  fi
+  save_key "$key" "$endpoint" || return 1
   printf 'Saved. Less Usage is set up on this computer.\n'
   printf '%s\n' 'Run `lessusage doctor` to check the connection.'
 }
