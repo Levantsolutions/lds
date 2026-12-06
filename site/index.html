@@ -70,13 +70,10 @@
     <section class="section" id="how" aria-labelledby="how-title">
       <div class="section-head">
         <h2 id="how-title">How it works</h2>
-        <p>Your AI coding agent pays for every line it reads. Less Usage gives it a cheaper way to read big files and write routine ones.</p>
+        <p>A cheaper model reads the big file. Your agent gets only the answer. Nothing is kept.</p>
       </div>
-      <div class="steps">
-        <article class="card step"><div class="step-num">1</div><h3>Your agent reaches for a big file</h3><p>Instead of reading thousands of lines into its own chat, it asks Less Usage a question about the file.</p></article>
-        <article class="card step"><div class="step-num">2</div><h3>A smaller model reads it</h3><p>Less Usage sends the file to a cheaper model you choose and keeps nothing afterwards: no copy, no log of what was in it.</p></article>
-        <article class="card step"><div class="step-num">3</div><h3>Your agent gets the answer</h3><p>Just the lines and names it needs, with file and line numbers. If anything goes wrong, your agent simply reads the file itself.</p></article>
-      </div>
+      <!-- @include flow-diagram -->
+      <p class="more"><a href="/privacy.html">Your files and privacy, in detail</a></p>
     </section>
 
     <section class="section" id="savings" aria-labelledby="savings-title">
@@ -118,37 +115,6 @@
         <li>Claude desktop</li><li>Claude Code</li><li>VS Code</li><li>Cursor</li><li>Windsurf</li><li>OpenAI Codex</li><li>Gemini CLI</li><li>GitHub Copilot CLI</li><li>Cline</li><li>Kiro</li><li>Antigravity</li>
       </ul>
       <p class="hint">Choose the AI that does the reading: Anthropic, OpenAI or Google, and the model and effort, from a menu in your account.</p>
-    </section>
-
-    <section class="section" id="safe" aria-labelledby="safe-title">
-      <div class="section-head">
-        <h2 id="safe-title">Why it’s safe to use</h2>
-        <p>Less Usage is built so we can’t see your code, and an automated test checks that on every change.</p>
-      </div>
-      <div class="steps">
-        <article class="card step"><h3>Nothing is kept</h3><p>Your files, questions and answers are never written to a log, a file or a database. They exist in memory for the few seconds the AI takes to answer.</p></article>
-        <article class="card step"><h3>You choose what it can read</h3><p>The add-on reads only the folders you allow, and never files that usually hold passwords or keys, such as <code>.env</code> files.</p></article>
-        <article class="card step"><h3>It never gets in the way</h3><p>If Less Usage is unavailable or your credit runs out, your agent carries on reading files itself, exactly as before.</p></article>
-      </div>
-      <p class="more"><a href="/privacy.html">How your files are handled, step by step</a></p>
-    </section>
-
-    <section class="section" id="compare" aria-labelledby="compare-title">
-      <div class="section-head">
-        <h2 id="compare-title">With and without Less Usage</h2>
-      </div>
-      <div class="table-scroll card">
-        <table class="compare">
-          <thead><tr><th scope="col"></th><th scope="col">Your agent reads files itself</th><th scope="col">With Less Usage</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">A 2,000-line file</th><td>Thousands of tokens in the chat, every time it’s read</td><td>A short answer with the lines that matter</td></tr>
-            <tr><th scope="row">Your chat</th><td>Fills up fast and gets summarised or cut</td><td>Stays small, so the agent remembers more of your work</td></tr>
-            <tr><th scope="row">Who reads the file</th><td>Your main, most expensive model</td><td>A smaller, cheaper model you choose</td></tr>
-            <tr><th scope="row">Routine new files</th><td>Written line by line by the main model</td><td>Written by the smaller model, then checked</td></tr>
-            <tr><th scope="row">Your code</th><td>Goes to your AI provider</td><td>Goes to your AI provider; nothing is kept by us</td></tr>
-          </tbody>
-        </table>
-      </div>
     </section>
 
     <section class="section" id="pricing" aria-labelledby="pricing-title">
