@@ -472,15 +472,13 @@ visitor analytics. Built as static `/admin/*.html` pages in the same shell, over
   verified address) and given one role. A role is any set of the 22 permissions the owner ticks (Customers,
   Support, Payments, Reports, Safety, Website, Team). Only the owner can hand out team management.
   Three starting roles: Support agent, Finance, Website editor. Switching someone off ends their sessions.
-- **The owner's own sign-in** (2026-12-06, owner's request): a hidden page at `/<LESSUSAGE_OWNER_PATH>/`
-  (default `/rbMnjpfjbYbfK49D/`), opened with **Shift+A** on any public page. By the owner's choice the
-  shortcut works for anyone, so the address is not a secret: the username, password (scrypt) and a 6-digit
-  authenticator code (TOTP; or one of 8 single-use recovery codes) protect it. Setting it up needs the owner
-  signed in the usual way with two-step sign-in. Once set up, only sessions from this page (12 hours at most)
-  open the admin area as owner; the usual sign-in still opens the console. Ten wrong tries lock it for 15
-  minutes (audited), on top of 10 tries a minute per address. Lost password or phone: set
-  `LESSUSAGE_OWNER_RECOVERY=auth0` in Netlify, sign in the usual way, open the page and set it up again,
-  then remove the setting. Staff keep signing in the usual way.
+- **The owner's own sign-in** (2026-12-06, owner's request, simplified the same day): a hidden page at
+  `/<LESSUSAGE_OWNER_PATH>/` (default `/rbMnjpfjbYbfK49D/`), opened with **Shift+A** on any public page.
+  Just a username and password, both set in Netlify (`LESSUSAGE_OWNER_USERNAME`, `LESSUSAGE_OWNER_PASSWORD`,
+  12+ characters); changing them there is the reset. No setup step and no authenticator code, by the owner's
+  choice. While they're set, only sessions from this page (12 hours at most) open the admin area as owner; the
+  usual sign-in still opens the console. Ten wrong tries lock it for 15 minutes (audited), on top of 10 tries
+  a minute per address. Staff keep signing in the usual way, with two-step sign-in.
 - **Two-step sign-in** is required for the whole admin area (decision 10): `/api/auth/login?mfa=1` asks
   Auth0 for it, and the session records it from the `amr` claim. Needs MFA switched on in Auth0.
 - **Every check is on the server**; the pages only hide what a role can't use. Every change writes an

@@ -26,6 +26,7 @@ import {
   createGitHubRoutes,
   createOAuthRoutes,
   createOwnerSignin,
+  ownerSigninConfigured,
   loadFeatures,
   loadGitHubAppConfig,
   createLogger,
@@ -104,9 +105,9 @@ async function build(): Promise<App> {
   const keyEnv = process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test";
   // Two-step sign-in for the admin area (PLAN decision 10). Only for testing may it be switched off.
   const requireMfa = process.env.LESSUSAGE_ADMIN_REQUIRE_MFA !== "0";
-  // The owner's recovery switch: set to "auth0" to sign in as owner the usual way again
-  // (for example after losing the authenticator), then set the hidden page up again.
-  const ownerRecovery = process.env.LESSUSAGE_OWNER_RECOVERY === "auth0";
+  // The owner's hidden sign-in page: a username and password set here, in Netlify.
+  const ownerUser = process.env.LESSUSAGE_OWNER_USERNAME;
+  const ownerPass = process.env.LESSUSAGE_OWNER_PASSWORD;
   const admin = createAdminApi({
     db,
     siteUrl: config.siteUrl,
@@ -115,7 +116,7 @@ async function build(): Promise<App> {
     mailer,
     githubApp: { configured: Boolean(githubApp), missing: gh.missing },
     requireMfa,
-    ownerRecovery,
+    ownerSignin: ownerSigninConfigured(ownerUser, ownerPass),
     stripe: process.env.STRIPE_SECRET_KEY ? createAdminStripe(process.env.STRIPE_SECRET_KEY) : null,
     passwordReset: auth0PasswordReset({
       domain: auth0Domain,
@@ -130,7 +131,7 @@ async function build(): Promise<App> {
     githubApp,
     connectorOn,
     oauth: createOAuthRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv, enabled: connectorOn }),
-    owner: createOwnerSignin({ db, siteUrl: config.siteUrl, pepper, owners, requireMfa, recovery: ownerRecovery }),
+    owner: createOwnerSignin({ db, siteUrl: config.siteUrl, pepper, owners, username: ownerUser, password: ownerPass }),
     github: createGitHubRoutes({ db, siteUrl: config.siteUrl, github: githubApp, enabled: connectorOn }),
     billing,
     admin,

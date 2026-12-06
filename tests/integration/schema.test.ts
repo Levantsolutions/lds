@@ -36,9 +36,8 @@ const REVIEWED: Record<string, string[]> = {
   oauth_clients: ["id", "name", "redirect_uris", "created_at", "last_used_at"],
   oauth_grants: ["id", "client_id", "redirect_uri", "state", "code_challenge", "created_at", "expires_at", "user_id", "allowed", "decided_at", "code_hash", "code_expires_at", "used_at"],
   sessions: ["token_hash", "user_id", "mfa", "created_at", "last_seen_at", "expires_at", "revoked_at", "method"],
-  // The owner's hidden sign-in: a password hash, an encrypted authenticator secret, recovery-code HMACs.
-  owner_credentials: ["id", "user_id", "username", "password_hash", "totp_secret", "totp_last_step", "recovery_hashes", "failed_count", "locked_until", "created_at", "updated_at"],
-  owner_setup: ["id", "user_id", "totp_secret", "expires_at"],
+  // The owner's hidden sign-in: only the lock after ten wrong tries (the username and password live in Netlify).
+  owner_signin_guard: ["id", "failed_count", "locked_until"],
   site_content: ["key", "draft", "published", "updated_by", "updated_at", "published_at"],
   site_page_versions: ["id", "page_id", "title", "summary", "body", "published_by", "published_at"],
   site_pages: ["id", "slug", "title", "summary", "body", "nav", "nav_order", "published_title", "published_summary", "published_body", "published_at", "updated_by", "created_at", "updated_at"],

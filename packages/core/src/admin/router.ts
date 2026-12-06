@@ -21,7 +21,8 @@ export interface AdminDeps {
   owners: string[];
   requireMfa: boolean;
   /** The owner's recovery switch: the usual sign-in opens the admin area as owner again. */
-  ownerRecovery?: boolean;
+  /** Whether the owner's username and password are set: then only the hidden page signs the owner in. */
+  ownerSignin?: boolean;
   /** Optional services: features that need them say so when they're missing. */
   stripe?: AdminStripe | null;
   passwordReset?: ((email: string) => Promise<boolean>) | null;
@@ -160,7 +161,7 @@ export function createAdminRouter(deps: AdminDeps, routes: Route[]) {
         ? { ok: true, staff: { userId: s.userId, email: s.email, owner: false, roleName: "", permissions: new Set(), mfa: s.mfa, tokenHash: s.tokenHash } }
         : { ok: false, reason: "signed_out" };
     } else {
-      who = await loadStaff(deps.db, req, { owners: deps.owners, requireMfa: deps.requireMfa, ownerRecovery: deps.ownerRecovery });
+      who = await loadStaff(deps.db, req, { owners: deps.owners, requireMfa: deps.requireMfa, ownerSignin: deps.ownerSignin });
     }
     if (!who.ok) {
       if (who.reason === "signed_out") return apiError(401, "signed_out", "You've been signed out. Please sign in again.");

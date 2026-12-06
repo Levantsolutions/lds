@@ -6,15 +6,9 @@
 import type { Config } from "@netlify/functions";
 import { serve } from "../lib/app";
 
-export default serve((app, req) => {
-  const path = new URL(req.url).pathname;
-  if (path === "/api/owner/status") return app.owner.status(req);
-  if (path === "/api/owner/setup/start") return app.owner.setupStart(req);
-  if (path === "/api/owner/setup/confirm") return app.owner.setupConfirm(req);
-  return app.owner.login(req);
-});
+export default serve((app, req) => app.owner.login(req));
 
 export const config: Config = {
-  path: ["/api/owner/status", "/api/owner/setup/start", "/api/owner/setup/confirm", "/api/owner/login"],
+  path: ["/api/owner/login"],
   rateLimit: { windowLimit: 10, windowSize: 60, aggregateBy: ["ip", "domain"] },
 };

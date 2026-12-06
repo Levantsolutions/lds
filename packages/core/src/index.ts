@@ -33,4 +33,3 @@ export * from "./github-routes";
 export * from "./oauth";
 export * from "./remote-mcp";
 export * from "./owner-signin";
-export * from "./totp";

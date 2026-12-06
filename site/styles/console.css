@@ -1245,21 +1245,3 @@ code.details {
 .checkout.owner {
   max-width: 480px;
 }
-.owner-qr {
-  width: 200px;
-  height: 200px;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  background: #ffffff;
-}
-.owner-key {
-  font-family: var(--mono);
-  word-break: break-all;
-}
-.owner-codes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 16px;
-  padding-left: 22px;
-  font-family: var(--mono);
-}
