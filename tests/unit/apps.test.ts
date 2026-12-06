@@ -150,6 +150,94 @@ describe("connecting other apps", () => {
     expect(hookCommand({ command: '/a "b"/node', env: {}, script: "/x/$HOME/lessusage-agent.js" }, "claude")).toBe('"/a \\"b\\"/node" "/x/\\$HOME/lessusage-agent.js" hook claude');
   });
 
+  it("adds GitHub Copilot CLI, Cline, Kiro and Antigravity through their documented settings files", () => {
+    const sys: Runtime = { ...rt, system: true };
+    write(".copilot/mcp-config.json", JSON.stringify({ mcpServers: { docs: { type: "local", command: "docs-mcp", tools: ["*"] } } }));
+    write(".cline/data/settings/cline_mcp_settings.json", JSON.stringify({ mcpServers: {} }));
+    write(".kiro/settings/mcp.json", JSON.stringify({ mcpServers: { aws: { command: "uvx" } } }));
+    write(".gemini/config/hooks.json", JSON.stringify({ "my-linter": { PostToolUse: [{ matcher: "write_file", hooks: [{ command: "lint.sh" }] }] } }));
+    expect(detectApps(env)).toEqual(["gemini_cli", "copilot_cli", "cline", "kiro", "antigravity"]);
+    const ids = ["copilot_cli", "cline", "kiro", "antigravity"] as const;
+    expect(connectApps(sys, [...ids], env, "linux").map((r) => [r.label, r.status])).toEqual([
+      ["GitHub Copilot CLI", "connected"],
+      ["Cline", "connected"],
+      ["Kiro", "connected"],
+      ["Antigravity", "connected"],
+    ]);
+    const args = (app: string) => [rt.script, "mcp", "--app", app];
+
+    expect(json(".copilot/mcp-config.json").mcpServers).toEqual({
+      docs: { type: "local", command: "docs-mcp", tools: ["*"] },
+      "less-usage": { type: "local", command: rt.command, args: args("copilot_cli"), tools: ["*"] },
+    });
+    // Copilot's hook runs the program directly, no shell.
+    expect(json(".copilot/hooks/less-usage.json")).toEqual({
+      version: 1,
+      hooks: { preToolUse: [{ type: "command", exec: rt.command, args: [rt.script, "hook", "copilot"], matcher: "view", timeoutSec: 10 }] },
+    });
+
+    expect(json(".cline/data/settings/cline_mcp_settings.json").mcpServers["less-usage"]).toEqual({ command: rt.command, args: args("cline"), disabled: false });
+    expect(fs.existsSync(path.join(home, ".cline/hooks"))).toBe(false); // a Cline hook that stops a tool ends the whole task
+
+    expect(json(".kiro/settings/mcp.json").mcpServers).toEqual({ aws: { command: "uvx" }, "less-usage": { command: rt.command, args: args("kiro"), disabled: false } });
+    const kh = json(".kiro/hooks/less-usage.json");
+    expect(kh.version).toBe("v1");
+    expect(kh.hooks[0]).toMatchObject({ trigger: "PreToolUse", matcher: "^read_file$", action: { type: "command", command: `'${rt.command}' '${rt.script}' hook kiro` }, timeout: 10 });
+
+    expect(json(".gemini/config/mcp_config.json").mcpServers["less-usage"]).toEqual({ command: rt.command, args: args("antigravity") });
+    expect(json(".gemini/config/hooks.json")).toEqual({
+      "my-linter": { PostToolUse: [{ matcher: "write_file", hooks: [{ command: "lint.sh" }] }] },
+      "less-usage": { PreToolUse: [{ matcher: "^read_file$", hooks: [{ type: "command", command: `'${rt.command}' '${rt.script}' hook antigravity`, timeout: 10 }] }] },
+    });
+
+    // Again: nothing changes.
+    const files = [".copilot/mcp-config.json", ".copilot/hooks/less-usage.json", ".cline/data/settings/cline_mcp_settings.json", ".kiro/settings/mcp.json", ".kiro/hooks/less-usage.json", ".gemini/config/mcp_config.json", ".gemini/config/hooks.json"];
+    const before = files.map(read);
+    connectApps(sys, [...ids], env, "linux");
+    expect(files.map(read)).toEqual(before);
+
+    // Off: only Less Usage goes.
+    disconnectApps([...ids], env, "linux");
+    expect(json(".copilot/mcp-config.json").mcpServers).toEqual({ docs: { type: "local", command: "docs-mcp", tools: ["*"] } });
+    expect(fs.existsSync(path.join(home, ".copilot/hooks/less-usage.json"))).toBe(false);
+    expect(json(".kiro/settings/mcp.json").mcpServers).toEqual({ aws: { command: "uvx" } });
+    expect(fs.existsSync(path.join(home, ".kiro/hooks/less-usage.json"))).toBe(false);
+    expect(json(".gemini/config/hooks.json")).toEqual({ "my-linter": { PostToolUse: [{ matcher: "write_file", hooks: [{ command: "lint.sh" }] }] } });
+    expect(json(".cline/data/settings/cline_mcp_settings.json").mcpServers).toEqual({});
+  });
+
+  it("adds the hooks that block when they can't start only with Node installed, and the shell ones not on Windows", () => {
+    write(".copilot/mcp-config.json", "{}");
+    write(".kiro/settings/mcp.json", "{}");
+    write(".gemini/config/mcp_config.json", "{}");
+    const ids = ["copilot_cli", "kiro", "antigravity"] as const;
+    // An app's own runtime (no Node on the computer): tools only.
+    connectApps(electron, [...ids], env, "win32");
+    expect(json(".copilot/mcp-config.json").mcpServers["less-usage"].env).toEqual({ ELECTRON_RUN_AS_NODE: "1" });
+    expect(fs.existsSync(path.join(home, ".copilot/hooks/less-usage.json"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".kiro/hooks/less-usage.json"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".gemini/config/hooks.json"))).toBe(false);
+    // Node on Windows: Copilot's hook runs without a shell; the shell ones stay off.
+    connectApps({ ...rt, system: true }, [...ids], env, "win32");
+    expect(fs.existsSync(path.join(home, ".copilot/hooks/less-usage.json"))).toBe(true);
+    expect(fs.existsSync(path.join(home, ".kiro/hooks/less-usage.json"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".gemini/config/hooks.json"))).toBe(false);
+    // Moving to a runtime without Node takes the Copilot hook out again.
+    connectApps(rt, [...ids], env, "win32");
+    expect(fs.existsSync(path.join(home, ".copilot/hooks/less-usage.json"))).toBe(false);
+  });
+
+  it("follows the folders Copilot and Cline let people move their settings to", () => {
+    const copilotHome = path.join(home, "cfg/copilot");
+    const clineFile = path.join(home, "cfg/cline/mcp.json");
+    fs.mkdirSync(copilotHome, { recursive: true });
+    fs.mkdirSync(path.dirname(clineFile), { recursive: true });
+    const moved = { ...env, COPILOT_HOME: copilotHome, CLINE_MCP_SETTINGS_PATH: clineFile };
+    expect(connectApps(rt, ["copilot_cli", "cline"], moved, "linux").map((r) => r.status)).toEqual(["connected", "connected"]);
+    expect(JSON.parse(fs.readFileSync(path.join(copilotHome, "mcp-config.json"), "utf8")).mcpServers["less-usage"].type).toBe("local");
+    expect(JSON.parse(fs.readFileSync(clineFile, "utf8")).mcpServers["less-usage"].args).toEqual([rt.script, "mcp", "--app", "cline"]);
+  });
+
   it("keeps the program in the usual per-user folder for each system", () => {
     expect(programDir({ HOME: "/Users/u" }, "darwin")).toBe("/Users/u/Library/Application Support/Less Usage");
     expect(programDir({ HOME: "/home/u" }, "linux")).toBe("/home/u/.local/share/lessusage");

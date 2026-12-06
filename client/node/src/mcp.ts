@@ -1,7 +1,8 @@
 /**
  * The Less Usage MCP server, shared by every app: the Claude desktop add-on,
  * and the server the editor extension registers for VS Code, Grok Build
- * (Cursor), Devin Desktop (Windsurf), Claude Code, Codex and Gemini CLI.
+ * (Cursor), Devin Desktop (Windsurf), Claude Code, Codex, Gemini CLI, GitHub
+ * Copilot CLI, Cline, Kiro and Antigravity.
  *
  * Zero retention: nothing here logs. stdout carries only the MCP protocol, and
  * nothing is written to stderr, which apps keep in their logs.

@@ -25,7 +25,7 @@ export function installProgram(source: string, env: NodeJS.ProcessEnv = process.
     /* keep whatever copy is there */
   }
   const node = findNode(env);
-  if (node) return { command: node, env: {}, script: dest };
+  if (node) return { command: node, env: {}, script: dest, system: true };
   // No Node on the computer: run it on the runtime we're running on (an editor's or Claude's own).
   return { command: process.execPath, env: process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}, script: dest };
 }

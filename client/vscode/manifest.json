@@ -1,7 +1,7 @@
 {
   "name": "less-usage",
   "displayName": "Less Usage",
-  "description": "Keeps big files out of your AI chats: a cheaper model reads them and your agent gets only the answer. Works with VS Code, Claude Code, Codex, Gemini CLI, Grok Build and Devin Desktop.",
+  "description": "Keeps big files out of your AI chats: a cheaper model reads them and your agent gets only the answer. Works with VS Code, Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cline, Kiro, Antigravity, Grok Build and Devin Desktop.",
   "publisher": "lessusage",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "icon.png",

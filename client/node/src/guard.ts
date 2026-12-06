@@ -98,6 +98,12 @@ export interface GuardOptions {
   partialRead: string;
   /** Whether a whole read over 256 KB is refused by the app itself (Claude Code). */
   appRefusesHuge?: boolean;
+  /**
+   * For apps whose read tool has no documented line range (GitHub Copilot CLI,
+   * Kiro): stop a file once, then let the next read of it through, so the agent
+   * can still open a file it needs to change.
+   */
+  secondReadPasses?: boolean;
   env?: Env;
 }
 
@@ -148,6 +154,7 @@ function decide(req: ReadRequest, opts: GuardOptions): Decision {
   }
   if ((s.bypass?.[hash(abs)] ?? 0) > now()) return { block: false };
 
+  if (opts.secondReadPasses) writeState(STATE, { ...s, bypass: { ...pruned(s.bypass), [hash(abs)]: now() + BYPASS_MINUTES * 60_000 } }, env);
   const name = path.basename(abs);
   const tokens = Math.round((stat.size * 10) / 19); // about 1.9 bytes per token on real code
   const size = `${commas(lines)} lines, about ${commas(tokens)} tokens`;
@@ -158,6 +165,8 @@ function decide(req: ReadRequest, opts: GuardOptions): Decision {
       `Less Usage: ${name} is a large file (${size}). Use the ${opts.toolName} tool to answer your question about it, with the question and the path ${where}: ` +
       `a smaller model reads the file and returns only the answer, with exact line numbers, for a small fraction of these tokens. ` +
       `Use it rather than searching plus partial reads for anything beyond finding one exact name: how something works, where something happens, or a list of things. ` +
-      `To change the file afterwards, ${opts.partialRead} only the lines the answer points to (up to ${LARGE_LINES} lines at a time).`,
+      (opts.secondReadPasses
+        ? `If you need the whole file anyway, for example to change it, read it again: Less Usage lets the next read of this file through.`
+        : `To change the file afterwards, ${opts.partialRead} only the lines the answer points to (up to ${LARGE_LINES} lines at a time).`),
   };
 }

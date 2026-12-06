@@ -4,7 +4,8 @@
  * After install, one notification: "Connect". The browser opens the Allow
  * page; one click there, and Less Usage is on for this editor and for the
  * other coding apps found on this computer (Claude Code, Codex, Gemini CLI,
- * Cursor, Windsurf). Nothing is typed or copied.
+ * GitHub Copilot CLI, Cline, Kiro, Antigravity, Cursor, Windsurf). Nothing is
+ * typed or copied.
  *
  * What it does on the computer:
  *  - keeps the Less Usage program in a fixed folder (so other apps can start it);

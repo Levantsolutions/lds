@@ -6,7 +6,18 @@
 import { spawn } from "node:child_process";
 import { updateConfig } from "./config";
 
-export type ConnectApp = "claude_desktop" | "claude_code" | "vscode" | "cursor" | "windsurf" | "codex" | "gemini_cli";
+export type ConnectApp =
+  | "claude_desktop"
+  | "claude_code"
+  | "vscode"
+  | "cursor"
+  | "windsurf"
+  | "codex"
+  | "gemini_cli"
+  | "copilot_cli"
+  | "cline"
+  | "kiro"
+  | "antigravity";
 
 export interface PendingConnect {
   userCode: string;
@@ -15,7 +26,7 @@ export interface PendingConnect {
 }
 
 /** Other apps an app can set up on the same computer (it offers them on the Allow page). */
-export type AlsoApp = "claude_code" | "codex" | "gemini_cli" | "cursor" | "windsurf";
+export type AlsoApp = "claude_code" | "codex" | "gemini_cli" | "cursor" | "windsurf" | "copilot_cli" | "cline" | "kiro" | "antigravity";
 
 export type ConnectOutcome =
   | { status: "connected"; key: string; endpoint: string; also: AlsoApp[] }

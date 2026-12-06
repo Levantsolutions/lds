@@ -152,6 +152,21 @@ describe("one-click connect", () => {
     expect((await start("claude_desktop", "mac", "203.0.113.7", { offer: "claude_code" })).status).toBe(400);
   });
 
+  it("the newer coding agents connect themselves and can be offered by another app", async () => {
+    const c = await customer();
+    for (const [app, label] of [["copilot_cli", "GitHub Copilot CLI"], ["cline", "Cline"], ["kiro", "Kiro"], ["antigravity", "Antigravity"]] as const) {
+      const s = await start(app, "linux");
+      expect(s.status, app).toBe(201);
+      expect((await c.info(s.body.user_code)).body).toMatchObject({ app_label: label, key_name: `${label} (Linux)` });
+      expect((await c.decide(s.body.user_code, true)).body.allowed).toBe(true);
+      expect((await poll(s.body.device_code)).body).toMatchObject({ status: "approved", name: `${label} (Linux)` });
+    }
+    const offer = ["copilot_cli", "cline", "kiro", "antigravity"];
+    const s = await start("claude_desktop", "mac", "203.0.113.7", { offer });
+    expect((await c.info(s.body.user_code)).body.also_offered.map((o: any) => o.id)).toEqual(offer);
+    expect((await c.decide(s.body.user_code, true, {}, { also: ["kiro"] })).body).toMatchObject({ allowed: true, also: ["kiro"] });
+  });
+
   it("rejects unknown apps, platforms and malformed codes", async () => {
     expect((await start("notepad", "mac")).status).toBe(400);
     expect((await start("claude_desktop", "amiga")).status).toBe(400);

@@ -7,9 +7,10 @@
  *     MCP "roots" the app reports), the folder it was started in, and any
  *     folders given here, never secret files.
  *
- *   lessusage-agent.js hook <claude|gemini>
+ *   lessusage-agent.js hook <claude|gemini|copilot|kiro|antigravity>
  *     The read hook: stops a whole read of a large file and points the agent
- *     at ask_about_files. Reads one JSON object on stdin, answers on stdout.
+ *     at ask_about_files. Reads one JSON object on stdin, answers on stdout
+ *     (Kiro: exit code 2 and the reason on stderr).
  *
  * It never logs. Every hook path that isn't a deliberate block allows the read.
  */
@@ -29,7 +30,7 @@ declare const __LU_VERSION__: string;
 
 const BUILT_SITE = typeof __LU_SITE__ === "string" ? __LU_SITE__ : "https://lessusage.netlify.app";
 const VERSION = typeof __LU_VERSION__ === "string" ? __LU_VERSION__ : "0.0.0-dev";
-const APPS: ConnectApp[] = ["claude_code", "vscode", "cursor", "windsurf", "codex", "gemini_cli"];
+const APPS: ConnectApp[] = ["claude_code", "vscode", "cursor", "windsurf", "codex", "gemini_cli", "copilot_cli", "cline", "kiro", "antigravity"];
 
 function site(): string {
   return (process.env.LESSUSAGE_ENDPOINT || readConfig().endpoint || BUILT_SITE).replace(/\/+$/, "");
@@ -87,6 +88,25 @@ async function stdinJson(): Promise<any> {
   }
 }
 
+/** Tool arguments that may arrive as an object or as a JSON string. */
+function args(v: unknown): Record<string, any> {
+  if (v && typeof v === "object") return v as Record<string, any>;
+  if (typeof v === "string") {
+    try {
+      const o = JSON.parse(v);
+      if (o && typeof o === "object") return o;
+    } catch {
+      /* not JSON */
+    }
+  }
+  return {};
+}
+
+/** A line range [start, end] as a number of lines, when it's a real range. */
+function rangeLines(start: number | undefined, end: number | undefined): number | undefined {
+  return start && end && end >= start ? end - start + 1 : undefined;
+}
+
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : undefined);
 
 async function hook(kind: string): Promise<void> {
@@ -115,6 +135,46 @@ async function hook(kind: string): Promise<void> {
     process.stdout.write(JSON.stringify(d.block ? { decision: "deny", reason: d.reason } : {}));
     return;
   }
+  if (kind === "copilot") {
+    // GitHub Copilot CLI preToolUse, matcher view. Empty output lets it run as usual.
+    if (input?.toolName !== "view") return;
+    const t = args(input.toolArgs);
+    const range = Array.isArray(t.view_range) ? t.view_range.map(num) : [];
+    const d = decideRead(
+      { filePath: String(t.path ?? t.file_path ?? ""), cwd: input?.cwd, limit: rangeLines(range[0], range[1]), offset: range[0] },
+      { toolName: "Less Usage ask_about_files", partialRead: "view", secondReadPasses: true },
+    );
+    if (d.block) process.stdout.write(JSON.stringify({ permissionDecision: "deny", permissionDecisionReason: d.reason }));
+    return;
+  }
+  if (kind === "kiro") {
+    // Kiro PreToolUse, matcher ^read_file$ (kiro.dev/docs/hooks/types): exit 2 blocks and gives stderr to the agent.
+    const t = args(input?.tool_input);
+    const d = decideRead(
+      { filePath: String(t.path ?? ""), cwd: input?.cwd, limit: rangeLines(num(t.start_line), num(t.end_line)), offset: num(t.start_line) },
+      { toolName: "Less Usage ask_about_files", partialRead: "read_file", secondReadPasses: true },
+    );
+    if (d.block) {
+      process.stderr.write(d.reason);
+      process.exitCode = 2;
+    }
+    return;
+  }
+  if (kind === "antigravity") {
+    // Antigravity PreToolUse, matcher ^read_file$ (antigravity.google/docs/hooks): a decision is required.
+    const call = input?.toolCall ?? {};
+    const t = args(call.args);
+    const start = num(t.StartLine);
+    const d =
+      call.name === "read_file"
+        ? decideRead(
+            { filePath: String(t.Path ?? ""), cwd: input?.cwd, limit: rangeLines(start, num(t.EndLine)), offset: start ?? (num(t.ByteOffset) ? 1 : undefined) },
+            { toolName: "Less Usage ask_about_files", partialRead: "read_file with StartLine and EndLine" },
+          )
+        : { block: false as const };
+    process.stdout.write(JSON.stringify(d.block ? { decision: "deny", reason: d.reason } : { decision: "allow" }));
+    return;
+  }
 }
 
 async function main(): Promise<void> {
@@ -124,7 +184,8 @@ async function main(): Promise<void> {
     try {
       await hook(rest[0] ?? "");
     } catch {
-      /* a hook must never get in the way */
+      // A hook must never get in the way. Antigravity needs a decision, so give it one.
+      if (rest[0] === "antigravity") process.stdout.write(JSON.stringify({ decision: "allow" }));
     }
     return;
   }

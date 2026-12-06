@@ -8,7 +8,7 @@
  *  - is written atomically, and skipped if the file can't be read safely.
  *
  * Where each app keeps its settings comes from its own documentation (see
- * docs/research/agents-and-providers.md).
+ * docs/research/agents-and-providers.md and docs/research/agents.md).
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -23,9 +23,11 @@ export interface Runtime {
   /** For an editor's built-in runtime (Electron), ELECTRON_RUN_AS_NODE=1. */
   env: Record<string, string>;
   script: string;
+  /** Node installed on the computer (not an app's own runtime): safe for hooks that block when they can't start. */
+  system?: boolean;
 }
 
-export type AppId = "claude_code" | "codex" | "gemini_cli" | "cursor" | "windsurf";
+export type AppId = "claude_code" | "codex" | "gemini_cli" | "cursor" | "windsurf" | "copilot_cli" | "cline" | "kiro" | "antigravity";
 
 export interface AppResult {
   id: AppId;
@@ -40,6 +42,10 @@ export const APP_LABELS: Record<AppId, string> = {
   gemini_cli: "Gemini CLI",
   cursor: "Grok Build (Cursor)",
   windsurf: "Devin Desktop (Windsurf)",
+  copilot_cli: "GitHub Copilot CLI",
+  cline: "Cline",
+  kiro: "Kiro",
+  antigravity: "Antigravity",
 };
 
 /** Marks Less Usage's own hook entries, so they can be found and replaced. */
@@ -63,6 +69,14 @@ function paths(env: Env) {
       path.join(env.XDG_CONFIG_HOME || path.join(h, ".config"), "devin", "mcp_config.json"),
       ...(env.APPDATA ? [path.join(env.APPDATA, "devin", "mcp_config.json")] : []),
     ],
+    copilotDir: env.COPILOT_HOME || path.join(h, ".copilot"),
+    clineDir: env.CLINE_DIR || path.join(h, ".cline"),
+    clineMcp:
+      env.CLINE_MCP_SETTINGS_PATH ||
+      path.join(env.CLINE_DATA_DIR || path.join(env.CLINE_DIR || path.join(h, ".cline"), "data"), "settings", "cline_mcp_settings.json"),
+    kiroDir: path.join(h, ".kiro"),
+    // Antigravity (app, editor and command line) shares ~/.gemini/config with nothing else.
+    antigravityDir: path.join(h, ".gemini", "config"),
   };
 }
 
@@ -130,6 +144,20 @@ export function hookCommand(rt: Runtime, kind: string): string {
   const envs = Object.entries(rt.env).map(([k, v]) => `${k}=${v} `).join("");
   return `${envs}${q(rt.command)} ${q(rt.script)} hook ${kind}`;
 }
+
+/** A hook command for apps that run it through the system shell (Kiro, Antigravity): plain POSIX quoting. */
+function shellHook(rt: Runtime, kind: string): string {
+  const sq = (x: string) => `'${x.replace(/'/g, "'\\''")}'`;
+  return `${sq(rt.command)} ${sq(rt.script)} hook ${kind}`;
+}
+
+/**
+ * Whether a read hook is safe to add for an app whose hook blocks the tool, or
+ * whose behaviour on a failed hook isn't documented, if the program can't start.
+ * Only with Node installed on the computer; and, for hooks run through a shell,
+ * not on Windows, where the shell isn't documented.
+ */
+const hookSafe = (rt: Runtime, viaShell: boolean, platform: NodeJS.Platform) => rt.system === true && !(viaShell && platform === "win32");
 
 function serverEntry(rt: Runtime, app: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
   return { command: rt.command, args: [rt.script, "mcp", "--app", app], ...(Object.keys(rt.env).length ? { env: rt.env } : {}), ...extra };
@@ -247,7 +275,120 @@ function windsurf(env: Env, rt: Runtime | null): void {
   }
 }
 
-const APPLY: Record<AppId, (env: Env, rt: Runtime | null) => void> = { claude_code: claudeCode, codex, gemini_cli: gemini, cursor, windsurf };
+/**
+ * GitHub Copilot CLI: the server in mcp-config.json, and a preToolUse hook on
+ * its `view` tool in a hooks file of our own. Copilot denies the tool when a
+ * command hook can't run, so the hook is added only with Node installed, and
+ * is run directly (no shell).
+ */
+function copilot(env: Env, rt: Runtime | null, platform: NodeJS.Platform): void {
+  const dir = paths(env).copilotDir;
+  editJson(path.join(dir, "mcp-config.json"), (j) =>
+    setServer(j, "mcpServers", rt ? { type: "local", ...serverEntry(rt, "copilot_cli"), tools: ["*"] } : null),
+  );
+  ourHookFile(
+    path.join(dir, "hooks", "less-usage.json"),
+    rt && hookSafe(rt, false, platform)
+      ? { version: 1, hooks: { preToolUse: [{ type: "command", exec: rt.command, args: [rt.script, "hook", "copilot"], matcher: "view", timeoutSec: 10 }] } }
+      : null,
+  );
+}
+
+/**
+ * Cline: the tools only. A Cline hook that stops a tool ends the whole task,
+ * not just that read, so a read hook would do more harm than good.
+ */
+function cline(env: Env, rt: Runtime | null): void {
+  editJson(paths(env).clineMcp, (j) => setServer(j, "mcpServers", rt ? { ...serverEntry(rt, "cline"), disabled: false } : null));
+}
+
+/** Writes (or, with null, removes) a hooks file that belongs to Less Usage alone. */
+function ourHookFile(file: string, want: Record<string, unknown> | null): void {
+  if (!want) {
+    fs.rmSync(file, { force: true });
+    return;
+  }
+  const text = `${JSON.stringify(want, null, 2)}\n`;
+  let cur = "";
+  try {
+    cur = fs.readFileSync(file, "utf8");
+  } catch {
+    /* not there yet */
+  }
+  if (cur !== text) writeAtomic(file, text);
+}
+
+/**
+ * Kiro (editor and command line share ~/.kiro/settings/mcp.json). The command
+ * line also loads global hooks from ~/.kiro/hooks/: a PreToolUse hook on
+ * read_file. A Kiro hook that fails lets the read through, but it runs through
+ * a shell, so it's added only where that shell is known.
+ */
+function kiro(env: Env, rt: Runtime | null, platform: NodeJS.Platform): void {
+  const dir = paths(env).kiroDir;
+  editJson(path.join(dir, "settings", "mcp.json"), (j) => setServer(j, "mcpServers", rt ? { ...serverEntry(rt, "kiro"), disabled: false } : null));
+  ourHookFile(
+    path.join(dir, "hooks", "less-usage.json"),
+    rt && hookSafe(rt, true, platform)
+      ? {
+          version: "v1",
+          hooks: [
+            {
+              name: "Less Usage",
+              description: "Points the agent at Less Usage instead of reading a large file whole.",
+              trigger: "PreToolUse",
+              matcher: "^read_file$",
+              action: { type: "command", command: shellHook(rt, "kiro") },
+              timeout: 10,
+            },
+          ],
+        }
+      : null,
+  );
+}
+
+/**
+ * Antigravity (app, editor and command line): the server in
+ * ~/.gemini/config/mcp_config.json and a PreToolUse hook on read_file in
+ * ~/.gemini/config/hooks.json, which is shared, so only our own entry changes.
+ * What Antigravity does when a hook fails isn't documented, so the hook is
+ * added only with Node installed, and not on Windows.
+ */
+function antigravity(env: Env, rt: Runtime | null, platform: NodeJS.Platform): void {
+  const dir = paths(env).antigravityDir;
+  editJson(path.join(dir, "mcp_config.json"), (j) => setServer(j, "mcpServers", rt ? serverEntry(rt, "antigravity") : null));
+  const hookFile = path.join(dir, "hooks.json");
+  const want =
+    rt && hookSafe(rt, true, platform)
+      ? { PreToolUse: [{ matcher: "^read_file$", hooks: [{ type: "command", command: shellHook(rt, "antigravity"), timeout: 10 }] }] }
+      : null;
+  if (!want && !fs.existsSync(hookFile)) return;
+  editJson(hookFile, (j) => setTop(j, want));
+}
+
+/** Sets or removes Less Usage's own top-level entry in a file keyed by name (Antigravity's hooks.json). */
+function setTop(j: Record<string, any>, entry: Record<string, unknown> | null): boolean {
+  if (entry === null) {
+    if (!(SERVER_NAME in j)) return false;
+    delete j[SERVER_NAME];
+    return true;
+  }
+  if (same(j[SERVER_NAME], entry)) return false;
+  j[SERVER_NAME] = entry;
+  return true;
+}
+
+const APPLY: Record<AppId, (env: Env, rt: Runtime | null, platform: NodeJS.Platform) => void> = {
+  claude_code: claudeCode,
+  codex,
+  gemini_cli: gemini,
+  cursor,
+  windsurf,
+  copilot_cli: copilot,
+  cline,
+  kiro,
+  antigravity,
+};
 
 /** Which apps are on this computer (each one's settings folder exists). */
 export function detectApps(env: Env = process.env): AppId[] {
@@ -258,16 +399,22 @@ export function detectApps(env: Env = process.env): AppId[] {
   if (fs.existsSync(p.geminiDir)) found.push("gemini_cli");
   if (fs.existsSync(p.cursorDir)) found.push("cursor");
   if (p.windsurfFiles.some((f) => fs.existsSync(path.dirname(f)))) found.push("windsurf");
+  if (fs.existsSync(p.copilotDir)) found.push("copilot_cli");
+  if (fs.existsSync(p.clineDir) || fs.existsSync(path.dirname(p.clineMcp))) found.push("cline");
+  if (fs.existsSync(p.kiroDir)) found.push("kiro");
+  if (fs.existsSync(p.antigravityDir) || ["antigravity", "antigravity-cli", "antigravity-ide"].some((d) => fs.existsSync(path.join(home(env), ".gemini", d)))) {
+    found.push("antigravity");
+  }
   return found;
 }
 
-function each(ids: AppId[], env: Env, rt: Runtime | null): AppResult[] {
+function each(ids: AppId[], env: Env, rt: Runtime | null, platform: NodeJS.Platform): AppResult[] {
   const present = new Set(detectApps(env));
   return ids.map((id) => {
     const label = APP_LABELS[id];
     if (!present.has(id)) return { id, label, status: "not_found" };
     try {
-      APPLY[id](env, rt);
+      APPLY[id](env, rt, platform);
       return { id, label, status: rt ? "connected" : "removed" };
     } catch (err) {
       return { id, label, status: "failed", message: err instanceof Unreadable ? err.message : "its settings couldn't be changed" };
@@ -276,13 +423,13 @@ function each(ids: AppId[], env: Env, rt: Runtime | null): AppResult[] {
 }
 
 /** Adds Less Usage to each of these apps that is on this computer. */
-export function connectApps(rt: Runtime, ids: AppId[] = detectApps(), env: Env = process.env): AppResult[] {
-  return each(ids, env, rt);
+export function connectApps(rt: Runtime, ids: AppId[] = detectApps(), env: Env = process.env, platform: NodeJS.Platform = process.platform): AppResult[] {
+  return each(ids, env, rt, platform);
 }
 
 /** Takes Less Usage out of every app it was added to. */
-export function disconnectApps(ids: AppId[] = Object.keys(APPLY) as AppId[], env: Env = process.env): AppResult[] {
-  return each(ids, env, null);
+export function disconnectApps(ids: AppId[] = Object.keys(APPLY) as AppId[], env: Env = process.env, platform: NodeJS.Platform = process.platform): AppResult[] {
+  return each(ids, env, null, platform);
 }
 
 /** Where the extension keeps the Less Usage program, outside its own (versioned) folder. */

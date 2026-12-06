@@ -39,6 +39,10 @@ export const CONNECT_APPS = {
   windsurf: "Devin Desktop (Windsurf)",
   codex: "Codex",
   gemini_cli: "Gemini CLI",
+  copilot_cli: "GitHub Copilot CLI",
+  cline: "Cline",
+  kiro: "Kiro",
+  antigravity: "Antigravity",
 } as const;
 export type ConnectApp = keyof typeof CONNECT_APPS;
 
@@ -49,6 +53,10 @@ export const ALSO_APPS = {
   gemini_cli: "Gemini CLI",
   cursor: "Grok Build (Cursor)",
   windsurf: "Devin Desktop (Windsurf)",
+  copilot_cli: "GitHub Copilot CLI",
+  cline: "Cline",
+  kiro: "Kiro",
+  antigravity: "Antigravity",
 } as const;
 export type AlsoApp = keyof typeof ALSO_APPS;
 

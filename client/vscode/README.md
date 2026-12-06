@@ -8,7 +8,7 @@ Keeps big files out of your AI chats. When your coding agent is about to read a 
 2. Click **Connect** in the message that appears.
 3. Click **Allow** in the browser window that opens.
 
-That's it. Less Usage is on for this editor and for the other coding apps it finds on your computer: Claude Code, Codex, Gemini CLI, Grok Build (Cursor) and Devin Desktop (Windsurf). Start a new chat or session in those apps to begin saving.
+That's it. Less Usage is on for this editor and for the other coding apps it finds on your computer: Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cline, Kiro, Antigravity, Grok Build (Cursor) and Devin Desktop (Windsurf). Start a new chat or session in those apps to begin saving.
 
 Click **Less Usage** in the status bar for options, or to turn it off in the other apps.
 

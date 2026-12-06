@@ -59,6 +59,7 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(project, "src/tiny.ts"), "export const x = 1;\n");
   fs.mkdirSync(path.join(home, "third"), { recursive: true });
   fs.writeFileSync(path.join(home, "third/notes.ts"), bigFile());
+  for (const name of ["copilot", "kiro", "antigravity"]) fs.writeFileSync(path.join(project, `src/${name}.ts`), bigFile());
 
   const handle = createDelegateHandler({
     provider,
@@ -129,6 +130,43 @@ describe("Less Usage program for coding apps, end to end", () => {
     expect(d.reason).toContain("Less Usage ask_about_files");
     expect(JSON.parse(hook({ tool_input: { file_path: "src/tiny.ts" }, cwd: project }, "gemini"))).toEqual({});
     expect(JSON.parse(hook({ tool_input: { file_path: "src/cart.ts", start_line: 10, end_line: 60 }, cwd: project }, "gemini"))).toEqual({});
+  });
+
+  it("the GitHub Copilot CLI hook denies once in Copilot's format, then lets the next read of that file through", () => {
+    // toolArgs may arrive as a JSON string.
+    const ask = { toolName: "view", toolArgs: JSON.stringify({ path: "src/copilot.ts" }), cwd: project };
+    const d = JSON.parse(hook(ask, "copilot"));
+    expect(d.permissionDecision).toBe("deny");
+    expect(d.permissionDecisionReason).toContain("Less Usage ask_about_files");
+    expect(d.permissionDecisionReason).toContain("read it again");
+    expect(hook(ask, "copilot")).toBe(""); // the agent can still open a file it needs to change
+    expect(hook({ toolName: "view", toolArgs: { path: "src/tiny.ts" }, cwd: project }, "copilot")).toBe("");
+    expect(hook({ toolName: "bash", toolArgs: { command: "cat src/cart.ts" }, cwd: project }, "copilot")).toBe("");
+    expect(hook("not json", "copilot")).toBe("");
+  });
+
+  it("the Kiro hook blocks with exit code 2 and the reason on stderr, as Kiro documents", () => {
+    const run = (input: unknown) => spawnSync(process.execPath, [program, "hook", "kiro"], { input: JSON.stringify(input), env: childEnv, encoding: "utf8" });
+    const ask = { hook_event_name: "PreToolUse", tool_name: "read_file", tool_input: { path: "src/kiro.ts" }, cwd: project };
+    const blocked = run(ask);
+    expect(blocked.status).toBe(2);
+    expect(blocked.stderr).toContain("Less Usage ask_about_files");
+    expect(blocked.stdout).toBe("");
+    expect(run(ask).status).toBe(0);
+    const small = run({ tool_name: "read_file", tool_input: { path: "src/tiny.ts" }, cwd: project });
+    expect([small.status, small.stderr]).toEqual([0, ""]);
+    expect(run("not json").status).toBe(0);
+  });
+
+  it("the Antigravity hook always answers with a decision", () => {
+    const ask = (args: unknown, name = "read_file") => JSON.parse(hook({ hookEventName: "PreToolUse", toolCall: { id: "t1", name, args }, cwd: project }, "antigravity"));
+    const d = ask({ Path: "src/antigravity.ts" });
+    expect(d.decision).toBe("deny");
+    expect(d.reason).toContain("read_file with StartLine and EndLine");
+    expect(ask({ Path: "src/antigravity.ts", StartLine: 10, EndLine: 80 })).toEqual({ decision: "allow" });
+    expect(ask({ Path: "src/tiny.ts" })).toEqual({ decision: "allow" });
+    expect(ask({ CommandLine: "npm test" }, "run_command")).toEqual({ decision: "allow" });
+    expect(JSON.parse(hook("not json", "antigravity"))).toEqual({ decision: "allow" });
   });
 
   it("answers about files in the app's project, using the folders the app reports", async () => {

@@ -60,7 +60,8 @@ const ctx: ToolContext = {
     endpoint: SITE,
     app: "claude_desktop",
     userAgent: USER_AGENT,
-    offer: () => detectApps().filter((id): id is AlsoApp & AppId => id === "claude_code" || id === "codex" || id === "gemini_cli"),
+    // Editors (Grok Build, Devin Desktop) get the editor extension instead.
+    offer: () => detectApps().filter((id): id is AlsoApp & AppId => id !== "cursor" && id !== "windsurf"),
     onConnected: (o) => void turnOn(o.also),
   }),
   connectWaitMs: 25_000,
@@ -73,7 +74,7 @@ server.registerTool(
   {
     title: "Less Usage in other apps",
     description:
-      "Shows which other coding apps on this computer (Claude Code, Codex, Gemini CLI) have Less Usage turned on, and turns it off in them when asked. " +
+      "Shows which other coding apps on this computer (Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cline, Kiro, Antigravity) have Less Usage turned on, and turns it off in them when asked. " +
       "Use only when the person asks about Less Usage in those apps.",
     inputSchema: {
       turn_off: z.boolean().optional().describe("true to turn Less Usage off in the other apps; leave out to just see where it's on"),

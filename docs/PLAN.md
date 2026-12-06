@@ -593,6 +593,18 @@ visitor analytics. Built as static `/admin/*.html` pages in the same shell, over
   - Then build adapters only where confirmed. Each calls the same `bin/bulk-read` and `bin/code-write`.
   - The "Antigravity" cell is not built until verified.
   - Needs network access to those docs sites.
+  - **Built 2026-12-06** (findings in `docs/research/agents.md`):
+    - GitHub Copilot CLI: tools, plus a `view` read hook when Node is installed (a crashed Copilot
+      hook blocks the tool, so it needs a runtime that won't move).
+    - Cline: tools only (a Cline hook that cancels a read stops the whole task).
+    - Kiro (was Amazon Q Developer CLI): tools in the editor and CLI, plus a `read_file` hook for the
+      CLI on Mac and Linux.
+    - Antigravity (verified from its own docs): tools, plus a `read_file` hook on Mac and Linux with
+      Node.
+    - Copilot's and Kiro's read tools have no documented line range, so their hook stops a large file
+      once and lets the next read of it through.
+    - The Claude desktop add-on offers all of these on the Allow page; the editor extension sets up
+      whichever it finds. Migration `0012_more_agents.sql` lets them connect.
 - **Phase 5.**
   - The doc's MCP server (`delegate_read`, `delegate_write`) calling the identical `/v1/delegate` with the
     same per-user key. This covers Claude Desktop and Claude Code over stdio.

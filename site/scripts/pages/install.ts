@@ -12,7 +12,7 @@ async function main(): Promise<void> {
   try {
     const { keys } = await getJSON<{ keys: Key[] }>("/api/keys");
     // Keys made by Allow are named after the app and the computer, e.g. "Claude desktop (Mac)" or "VS Code (Windows)".
-    const apps = keys.filter((k) => /^(Claude desktop|Claude Code|VS Code|Grok Build|Cursor|Devin Desktop|Windsurf|Codex|Gemini CLI) \(/.test(k.name));
+    const apps = keys.filter((k) => /^(Claude desktop|Claude Code|VS Code|Grok Build|Cursor|Devin Desktop|Windsurf|Codex|Gemini CLI|GitHub Copilot CLI|Cline|Kiro|Antigravity) \(/.test(k.name));
     if (apps.length) {
       $("#state").replaceChildren(
         notice("good", "Connected", `${apps.map((k) => k.name).join(", ")}. To connect another computer, install Less Usage there too.`),
