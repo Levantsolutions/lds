@@ -27,6 +27,8 @@ export interface AdminDeps {
   mailer?: Mailer | null;
   pepper: Buffer;
   now?: () => Date;
+  /** Whether the GitHub App's settings are in the environment (names of any missing, never values). */
+  githubApp?: { configured: boolean; missing: string[] } | null;
 }
 
 /** The Stripe calls the control panel makes. */

@@ -15,6 +15,7 @@
  * ?auth=<reason>, and the page explains it in plain words.
  */
 import { loadPricing, publicPricing } from "./pricing-settings";
+import { loadFeatures } from "./features";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { clearCookie, hostCookie, readCookie } from "./cookies";
@@ -290,6 +291,8 @@ export function createAuthRoutes(deps: AuthDeps) {
         : null,
       // Prices and promotions from the admin area, so every page shows the current ones.
       pricing: publicPricing(await loadPricing(db)),
+      // The owner's switches, so the console shows only what's on.
+      features: await loadFeatures(db),
       // Live Stripe keys are refused at start-up, so payments are always in test mode in this build.
       stripe_test_mode: true,
     });

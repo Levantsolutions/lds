@@ -35,12 +35,14 @@ const csp = (html: string) => /<meta http-equiv="Content-Security-Policy" conten
 
 describe("the built site", () => {
   it("has every console page, the admin pages, the home page and checkout", () => {
-    const admin = ["index", "customers", "customer", "support", "ticket", "finance", "reports", "safety", "audit", "pages", "page", "content", "analytics", "team", "accept", "pricing"].map((p) => `admin/${p}.html`);
+    const admin = ["index", "customers", "customer", "support", "ticket", "finance", "reports", "safety", "audit", "pages", "page", "content", "analytics", "team", "accept", "pricing", "features"].map((p) => `admin/${p}.html`);
     expect(Object.keys(pages).sort()).toEqual(
       [
         ...admin,
+        "app/authorize.html",
         "app/billing.html",
         "app/connect.html",
+        "app/github.html",
         "app/help.html",
         "app/index.html",
         "app/install.html",

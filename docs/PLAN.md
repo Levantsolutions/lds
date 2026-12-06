@@ -617,6 +617,30 @@ visitor analytics. Built as static `/admin/*.html` pages in the same shell, over
     remote MCP endpoint as one more Netlify Function using Auth0 as the OAuth server. It is the same relay and
     the same billing, but it is a new endpoint, so I'll confirm before building it.
   - Surfaces with no tool-calling at all are flagged to you, not worked around.
+  - **Built 2026-12-06: the GitHub connector** (approved with one condition: an owner on/off switch).
+    Findings in `docs/research/phase5.md`.
+    - **Switch:** admin area → Features (`features.manage`, owner has it), stored in `app_settings`
+      `features`, off by default, read within 30 s everywhere. Off means `/mcp` and the sign-in
+      addresses answer 404, the console hides the page, and nothing is deleted.
+    - **Sign-in for chat apps:** our own small OAuth 2.1 server rather than Auth0 (Auth0's free tier
+      and no custom domain made its dynamic registration a poor fit). Dynamic client registration,
+      PKCE S256 only, public clients only, one-time codes (5 min) hashed with the pepper, and an Allow
+      page in the console that names the app and the site it returns to. The token is an ordinary
+      Less Usage access key named "<app> (connector)", so it is listed, revocable and metered like
+      any other; signing the same app in again replaces it. Migration `0013_github_connector.sql`.
+    - **GitHub:** a GitHub App the owner registers (free). Which installations a customer may use
+      comes only from `GET /user/installations` with their own GitHub sign-in (never an id from a
+      link); that token is revoked straight away. Each read makes a one-hour token limited to one
+      repository and read-only contents. Only account names and installation ids are stored.
+    - **`/mcp`:** stateless Streamable HTTP (JSON responses). Tools `list_repositories`,
+      `list_files`, `read_lines` (free) and `ask_about_files` (the same relay handler as
+      `/v1/delegate`, so the same checks, prices and metering; deadline 20 s to leave time for
+      GitHub). Secret-looking files are never listed, read or sent. Limits: 64 files, 1 MB each,
+      4 MB in all.
+    - **Local:** `scripts/dev-stack.mjs` starts a stand-in GitHub serving `tests/fixtures/demo-shop`.
+    - **Owner steps before customers can use it:** register the GitHub App and put
+      `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` and
+      `GITHUB_APP_SLUG` in Netlify; then switch it on. The Features page lists anything missing.
 
 ---
 

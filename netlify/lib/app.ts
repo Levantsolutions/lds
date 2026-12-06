@@ -22,6 +22,11 @@ import {
   createBillingRoutes,
   createConnectRoutes,
   createConsoleRoutes,
+  createGitHubApp,
+  createGitHubRoutes,
+  createOAuthRoutes,
+  loadFeatures,
+  loadGitHubAppConfig,
   createLogger,
   createLicenseRoutes,
   loadLicenseKeys,
@@ -45,6 +50,7 @@ type Billing = ReturnType<typeof createBillingRoutes>;
 
 export interface App {
   db: Db;
+  siteUrl: string;
   auth: ReturnType<typeof createAuthRoutes>;
   console: ReturnType<typeof createConsoleRoutes>;
   connect: ReturnType<typeof createConnectRoutes>;
@@ -55,6 +61,13 @@ export interface App {
   site: ReturnType<typeof createSiteRoutes>;
   collect: ReturnType<typeof createCollector>;
   license: ReturnType<typeof createLicenseRoutes>;
+  /** Sign-in for chat apps (the GitHub connector). */
+  oauth: ReturnType<typeof createOAuthRoutes>;
+  github: ReturnType<typeof createGitHubRoutes>;
+  /** Null until the owner has put the GitHub App's settings in the environment. */
+  githubApp: ReturnType<typeof createGitHubApp> | null;
+  /** The owner's switch for the GitHub connector (Features page). */
+  connectorOn: () => Promise<boolean>;
 }
 
 let app: Promise<App> | null = null;
@@ -83,12 +96,17 @@ async function build(): Promise<App> {
   const emailConfig = loadEmailConfig();
   const mailer = emailConfig ? createEmailJsMailer(emailConfig) : null;
   const owners = ownerEmails();
+  const gh = loadGitHubAppConfig();
+  const githubApp = gh.config ? createGitHubApp(gh.config) : null;
+  const connectorOn = async () => (await loadFeatures(db)).github_connector;
+  const keyEnv = process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test";
   const admin = createAdminApi({
     db,
     siteUrl: config.siteUrl,
     pepper,
     owners,
     mailer,
+    githubApp: { configured: Boolean(githubApp), missing: gh.missing },
     // Two-step sign-in for the admin area (PLAN decision 10). Only for testing may it be switched off.
     requireMfa: process.env.LESSUSAGE_ADMIN_REQUIRE_MFA !== "0",
     stripe: process.env.STRIPE_SECRET_KEY ? createAdminStripe(process.env.STRIPE_SECRET_KEY) : null,
@@ -101,6 +119,11 @@ async function build(): Promise<App> {
   const onSignedUp = billing ? (userId: string) => billing.ensureStripeTrial(userId) : undefined;
   return {
     db,
+    siteUrl: config.siteUrl,
+    githubApp,
+    connectorOn,
+    oauth: createOAuthRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv, enabled: connectorOn }),
+    github: createGitHubRoutes({ db, siteUrl: config.siteUrl, github: githubApp, enabled: connectorOn }),
     billing,
     admin,
     support: createSupportRoutes({ db, siteUrl: config.siteUrl, mailer, teamEmails: owners }),
@@ -108,12 +131,12 @@ async function build(): Promise<App> {
     collect: createCollector({ db, siteUrl: config.siteUrl }),
     license: createLicenseRoutes({ db, pepper, keys: loadLicenseKeys(), logger }),
     auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),
-    connect: createConnectRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test" }),
+    connect: createConnectRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv }),
     console: createConsoleRoutes({
       db,
       siteUrl: config.siteUrl,
       pepper,
-      keyEnv: process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test",
+      keyEnv,
       availableProviders: availableProviders(),
       deadlineSeconds: Math.round(loadRelayConfig().deadlineMs / 1000),
     }),

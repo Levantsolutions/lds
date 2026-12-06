@@ -53,6 +53,9 @@ export const PERMISSIONS = {
   "Team": {
     "staff.manage": "Invite staff, and create and change roles",
   },
+  "Features": {
+    "features.manage": "Switch features on and off for every customer (the GitHub connector)",
+  },
 } as const;
 
 type Groups = typeof PERMISSIONS;

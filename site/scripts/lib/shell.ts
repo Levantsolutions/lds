@@ -117,6 +117,10 @@ export async function startShell(): Promise<Me> {
   $("#avatar").textContent = (email[0] ?? "?").toUpperCase();
   $("#account-btn").setAttribute("aria-label", `Account menu for ${email}`);
   $("#test-mode").hidden = !me.stripe_test_mode;
+  // Links to features the owner has switched on.
+  for (const el of document.querySelectorAll<HTMLElement>("[data-feature]")) {
+    el.hidden = !me.features?.[el.dataset.feature as keyof NonNullable<Me["features"]>];
+  }
   showSidePlan(me);
   // A dot on "Help & support" when the team has replied and it's the customer's turn.
   void getJSON<{ tickets: { status: string }[] }>("/api/support")

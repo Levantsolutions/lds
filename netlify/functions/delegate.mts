@@ -1,72 +1,23 @@
 /**
  * Netlify Function: POST /v1/delegate
- * Thin wiring only. All relay logic lives in packages/core (runtime-agnostic).
+ * Thin wiring only. All relay logic lives in packages/core (runtime-agnostic);
+ * the handler is built in ../lib/relay.ts.
  *
  * The provider, model and effort come from the account's AI model choice
  * (console), among the providers with a server key set.
- *
- * With LESSUSAGE_DATABASE_URL set, keys are per-user keys from the database and
- * every request goes through the account checks (plan, rate limit, trial
- * allowance, prepaid credit) and is metered. Without it (Phase 0), the single
- * key in LESSUSAGE_PHASE0_KEY_SHA256 is accepted and nothing is metered.
  */
 import type { Config, Context } from "@netlify/functions";
-import {
-  RelayError,
-  createAccounts,
-  pricingAllowance,
-  pricingMargin,
-  createDelegateHandler,
-  createLogger,
-  dbAuthenticator,
-  errorResponse,
-  loadAccountConfig,
-  loadPepper,
-  loadRelayConfig,
-  phase0Authenticator,
-  refuseLiveStripeKeys,
-  sharedDb,
-  type ProviderSet,
-} from "../../packages/core/src/index";
-import { AnthropicAdapter, GoogleAdapter, OpenAIAdapter } from "../../packages/providers/src/index";
-
-type Handler = ReturnType<typeof createDelegateHandler>;
+import { RelayError, createLogger, errorResponse } from "../../packages/core/src/index";
+import { buildRelay, type RelayHandler } from "../lib/relay";
 
 const logger = createLogger();
-let handler: Promise<Handler> | null = null;
-
-async function build(): Promise<Handler> {
-  refuseLiveStripeKeys();
-  // Anthropic is the service default. OpenAI and Google can be chosen once their server key is set.
-  const anthropic = new AnthropicAdapter({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const providers: ProviderSet = { anthropic };
-  if (process.env.OPENAI_API_KEY) providers.openai = new OpenAIAdapter({ apiKey: process.env.OPENAI_API_KEY });
-  if (process.env.GEMINI_API_KEY) providers.google = new GoogleAdapter({ apiKey: process.env.GEMINI_API_KEY });
-  const base = {
-    provider: anthropic,
-    providers,
-    logger,
-    config: loadRelayConfig(),
-  };
-  if (!process.env.LESSUSAGE_DATABASE_URL) {
-    return createDelegateHandler({ ...base, authenticate: phase0Authenticator(process.env.LESSUSAGE_PHASE0_KEY_SHA256) });
-  }
-  const db = await sharedDb();
-  const pepper = loadPepper();
-  // Prices and promotions come from the admin area's Pricing & promotions page.
-  return createDelegateHandler({
-    ...base,
-    authenticate: dbAuthenticator(db, pepper),
-    accounts: createAccounts(db, { ...loadAccountConfig(), allowance: pricingAllowance(db) }),
-    margin: pricingMargin(db),
-  });
-}
+let handler: Promise<RelayHandler> | null = null;
 
 export default async (req: Request, context: Context): Promise<Response> => {
   const requestId = context.requestId || crypto.randomUUID();
-  let handle: Handler;
+  let handle: RelayHandler;
   try {
-    handle = await (handler ??= build());
+    handle = await (handler ??= buildRelay(logger));
   } catch {
     // Missing or invalid server settings. Nothing from the error is logged: it could name a setting's value.
     handler = null;

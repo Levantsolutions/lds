@@ -65,4 +65,6 @@ export interface Me {
   pricing?: import("./pricing").Pricing;
   self_host?: { status: string; current_period_end: string | null; cancel_at_period_end: boolean; license_until: string | null } | null;
   stripe_test_mode?: boolean;
+  /** The owner's on/off switches. */
+  features?: { github_connector: boolean };
 }

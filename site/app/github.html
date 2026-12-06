@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="lu-page" content="github">
+  <meta name="lu-title" content="Use in Claude.ai">
+  <title>Use in Claude.ai · Less Usage</title>
+  <script type="module" src="/scripts/github.js"></script>
+</head>
+<body>
+<!-- @include console-start -->
+      <div class="page-head">
+        <div>
+          <h1>Use in Claude.ai</h1>
+          <p>Ask Claude about your GitHub repositories in a normal chat. Less Usage reads the files and sends Claude only the answer, so your chat stays short.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div id="page-msg"></div>
+        <div id="off" hidden></div>
+
+        <section class="card" id="step-github" hidden aria-labelledby="gh-title">
+          <div class="card-head">
+            <div>
+              <h2 id="gh-title">1. Share your GitHub repositories</h2>
+              <p>Read only. You pick which repositories; Less Usage can’t change anything.</p>
+            </div>
+            <span class="badge" id="gh-badge"></span>
+          </div>
+          <div class="card-pad stack-sm">
+            <div id="gh-accounts"></div>
+            <div class="actions">
+              <a class="btn btn-primary" id="gh-connect" href="/api/github/connect">Connect GitHub</a>
+              <a class="btn btn-ghost" id="gh-manage" href="https://github.com/settings/installations" target="_blank" rel="noopener" hidden>Choose repositories on GitHub</a>
+              <button class="btn btn-ghost" type="button" id="gh-disconnect" hidden>Disconnect</button>
+            </div>
+            <p class="hint">GitHub asks which repositories to share. You can add or remove them later on GitHub, under Settings → Applications.</p>
+          </div>
+        </section>
+
+        <section class="card" id="step-claude" hidden aria-labelledby="cl-title">
+          <div class="card-head">
+            <div>
+              <h2 id="cl-title">2. Add Less Usage to Claude</h2>
+              <p>Once, on claude.ai or in the Claude app. Works on every Claude plan.</p>
+            </div>
+          </div>
+          <div class="card-pad stack-sm">
+            <ol class="numbered">
+              <li>In Claude, open <strong>Customize → Connectors</strong>, click <strong>+ Add</strong>, then <strong>Add custom connector</strong>.</li>
+              <li>Paste this address and click <strong>Continue</strong>, then <strong>Add</strong>:
+                <div class="copy"><code id="mcp-url">https://lessusage.netlify.app/mcp</code><button type="button" data-copy="mcp-url">Copy</button></div>
+              </li>
+              <li>Click <strong>Connect</strong>. A Less Usage page opens: check it says Claude, and click <strong>Allow</strong>.</li>
+            </ol>
+            <p class="hint">On a Claude Team or Enterprise plan, an owner adds it once under <strong>Organization settings → Connectors</strong>; then each person clicks Connect.</p>
+          </div>
+        </section>
+
+        <section class="card card-pad stack-sm" id="step-ask" hidden aria-labelledby="ask-title">
+          <h2 id="ask-title">3. Ask</h2>
+          <p>In a new chat, make sure Less Usage is on (the <strong>+</strong> button → <strong>Connectors</strong>), then ask, for example:</p>
+          <p class="example">“Use Less Usage to explain how sign-in works in my-org/shop.”</p>
+          <p class="hint">Each answer ends with how many tokens stayed out of the chat and what it cost. Your <a href="/app/usage.html">Usage</a> page adds them up. Answers are paid from your <a href="/app/wallet.html">prepaid credit</a>, like any other app.</p>
+        </section>
+
+        <section class="card card-pad stack-sm" id="step-off" hidden aria-labelledby="stop-title">
+          <h2 id="stop-title">Turning it off</h2>
+          <ul class="plain-list">
+            <li><strong>Claude:</strong> Customize → Connectors → Less Usage → Disconnect.</li>
+            <li><strong>Here:</strong> switch off “Claude (connector)” on <a href="/app/keys.html">Connected apps</a>, or click Disconnect above to stop sharing GitHub.</li>
+            <li><strong>GitHub:</strong> Settings → Applications → Less Usage → Uninstall.</li>
+          </ul>
+        </section>
+      </div>
+<!-- @include console-end -->
+</body>
+</html>

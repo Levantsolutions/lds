@@ -27,3 +27,8 @@ export * from "./email";
 export * from "./license";
 export * from "./license-routes";
 export * from "./pricing-settings";
+export * from "./features";
+export * from "./github";
+export * from "./github-routes";
+export * from "./oauth";
+export * from "./remote-mcp";

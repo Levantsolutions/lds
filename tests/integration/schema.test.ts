@@ -17,7 +17,7 @@ afterAll(async () => {
 
 const REVIEWED: Record<string, string[]> = {
   abuse_flags: ["id", "user_id", "kind", "created_at", "resolved_at"],
-  api_keys: ["id", "user_id", "name", "prefix", "key_hash", "created_at", "last_used_at", "revoked_at"],
+  api_keys: ["id", "user_id", "name", "prefix", "key_hash", "created_at", "last_used_at", "revoked_at", "oauth_client_id"],
   audit_log: ["id", "ts", "actor_user_id", "action", "target_user_id", "details"],
   connect_codes: ["id", "device_hash", "user_code", "app", "platform", "ip_hash", "created_at", "expires_at", "decided_by", "decided_at", "allowed", "claimed_at", "api_key_id", "offered", "also"],
   customer_notes: ["id", "user_id", "author_id", "body", "created_at"],
@@ -31,6 +31,10 @@ const REVIEWED: Record<string, string[]> = {
   refunds: ["id", "user_id", "charge_id", "purpose", "amount_micros", "currency", "reason", "credit_removed_micros", "actor_user_id", "created_at"],
   self_host_licenses: ["id", "user_id", "signed_license", "issued_at", "expires_at"],
   app_settings: ["key", "value", "updated_at", "updated_by"],
+  // Phase 5: the GitHub connector. Account names and ids only; no tokens, files or questions.
+  github_installations: ["user_id", "installation_id", "account_login", "created_at"],
+  oauth_clients: ["id", "name", "redirect_uris", "created_at", "last_used_at"],
+  oauth_grants: ["id", "client_id", "redirect_uri", "state", "code_challenge", "created_at", "expires_at", "user_id", "allowed", "decided_at", "code_hash", "code_expires_at", "used_at"],
   sessions: ["token_hash", "user_id", "mfa", "created_at", "last_seen_at", "expires_at", "revoked_at"],
   site_content: ["key", "draft", "published", "updated_by", "updated_at", "published_at"],
   site_page_versions: ["id", "page_id", "title", "summary", "body", "published_by", "published_at"],

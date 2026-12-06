@@ -27,5 +27,7 @@
     "netlify/**/*.mts",
     "tests/**/*.ts",
     "vitest.config.ts"
-  ]
+  ],
+  // Sample files the stand-in GitHub serves: data, not our code.
+  "exclude": ["tests/fixtures/**"]
 }
