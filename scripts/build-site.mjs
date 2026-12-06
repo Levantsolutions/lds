@@ -47,6 +47,19 @@ export function cspFor(kind) {
     .join("; ");
 }
 
+/**
+ * The owner's hidden sign-in page (site/owner.html) is published only at this
+ * address. Shift+A on the public pages goes there: the owner chose that anyone
+ * may find it, so the address is not a secret; the username, password and
+ * 6-digit code are what protect it. Change it with LESSUSAGE_OWNER_PATH.
+ */
+export const DEFAULT_OWNER_PATH = "rbMnjpfjbYbfK49D";
+export function ownerPath(env = process.env) {
+  const p = (env.LESSUSAGE_OWNER_PATH ?? "").trim() || DEFAULT_OWNER_PATH;
+  if (!/^[A-Za-z0-9]{16,64}$/.test(p)) throw new Error("LESSUSAGE_OWNER_PATH must be 16 to 64 letters and numbers");
+  return p;
+}
+
 function walk(dir, out = []) {
   for (const e of readdirSync(dir)) {
     const p = join(dir, e);
@@ -123,7 +136,7 @@ export async function buildSite({ minify = true, out = "dist" } = {}) {
   for (const file of walk(SITE)) {
     const rel = relative(SITE, file);
     if (rel.startsWith("_partials") || rel.startsWith("scripts") || rel.startsWith("styles") || rel === "tsconfig.json") continue;
-    const dest = join(OUT, rel);
+    const dest = rel === "owner.html" ? join(OUT, ownerPath(), "index.html") : join(OUT, rel);
     mkdirSync(dirname(dest), { recursive: true });
     if (file.endsWith(".html")) writeFileSync(dest, renderHtml(file));
     else cpSync(file, dest);
@@ -137,6 +150,7 @@ export async function buildSite({ minify = true, out = "dist" } = {}) {
       bundle: true,
       format: "esm",
       target: "es2022",
+      define: { __OWNER_PATH__: JSON.stringify(ownerPath()) },
       minify,
       sourcemap: false,
       legalComments: "none",

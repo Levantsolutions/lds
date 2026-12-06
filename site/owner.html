@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- @include head-console -->
+  <meta name="referrer" content="no-referrer">
+  <title>Sign in · Less Usage</title>
+  <script type="module" src="/scripts/owner.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="checkout-bar">
+    <a class="brand" href="/" aria-label="Less Usage home">
+      <!-- @include brand-mark -->
+    </a>
+  </header>
+  <main class="checkout-main" id="main" tabindex="-1">
+    <div class="checkout owner">
+      <div>
+        <h1 id="o-title">Sign in</h1>
+        <p class="lede" id="o-lede"></p>
+      </div>
+      <div id="o-msg" aria-live="polite"></div>
+
+      <form class="card card-pad stack" id="login" hidden novalidate>
+        <div class="field">
+          <label for="l-user">Username</label>
+          <input class="input" id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="l-pass">Password</label>
+          <input class="input" id="l-pass" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="l-code">6-digit code</label>
+          <input class="input" id="l-code" name="code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" required>
+          <p class="hint">From your authenticator app. Lost it? Type one of your recovery codes instead.</p>
+        </div>
+        <button class="btn btn-primary" type="submit" id="l-go">Sign in</button>
+      </form>
+
+      <section class="card card-pad stack" id="need" hidden aria-labelledby="need-title">
+        <h2 id="need-title">Set up your owner sign-in</h2>
+        <p>To prove it’s you, first sign in the usual way, with two-step sign-in, as the owner. You come straight back here to choose your username and password and link your authenticator app.</p>
+        <a class="btn btn-primary" id="need-go" href="/api/auth/login?mfa=1">Sign in the usual way</a>
+      </section>
+
+      <form class="card card-pad stack" id="setup" hidden novalidate>
+        <h2>Choose your username and password</h2>
+        <div class="field">
+          <label for="s-user">Username</label>
+          <input class="input" id="s-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          <p class="hint">3 to 64 letters, numbers, dots, dashes or underscores.</p>
+        </div>
+        <div class="field">
+          <label for="s-pass">Password</label>
+          <input class="input" id="s-pass" name="password" type="password" autocomplete="new-password" minlength="12" required>
+          <p class="hint">At least 12 characters. A password manager can make one for you.</p>
+        </div>
+        <div class="field">
+          <label for="s-pass2">Password again</label>
+          <input class="input" id="s-pass2" type="password" autocomplete="new-password" required>
+        </div>
+        <div id="s-qr-step" hidden class="stack">
+          <h2>Link your authenticator app</h2>
+          <p>In Google Authenticator, 1Password or a similar app, add an account and scan this code. Or type the setup key.</p>
+          <img class="owner-qr" id="s-qr" alt="QR code for your authenticator app" width="200" height="200">
+          <p class="hint">Setup key: <code class="owner-key" id="s-key"></code></p>
+          <div class="field">
+            <label for="s-code">The 6-digit code it shows</label>
+            <input class="input" id="s-code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false">
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" id="s-go">Next: link your authenticator app</button>
+      </form>
+
+      <section class="card card-pad stack" id="codes" hidden aria-labelledby="codes-title">
+        <h2 id="codes-title">Save your recovery codes</h2>
+        <p>If you lose your phone, type one of these instead of the 6-digit code. Each works once. Keep them somewhere safe, such as your password manager. They won’t be shown again.</p>
+        <ol class="owner-codes" id="codes-list"></ol>
+        <a class="btn btn-primary" href="/admin/">I’ve saved them: open the control panel</a>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

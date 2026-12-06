@@ -56,6 +56,7 @@ describe("the built site", () => {
         "index.html",
         "page.html",
         "privacy.html",
+        "rbMnjpfjbYbfK49D/index.html",
       ].sort(),
     );
     for (const [name, html] of Object.entries(pages)) {

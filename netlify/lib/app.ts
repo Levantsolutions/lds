@@ -25,6 +25,7 @@ import {
   createGitHubApp,
   createGitHubRoutes,
   createOAuthRoutes,
+  createOwnerSignin,
   loadFeatures,
   loadGitHubAppConfig,
   createLogger,
@@ -63,6 +64,7 @@ export interface App {
   license: ReturnType<typeof createLicenseRoutes>;
   /** Sign-in for chat apps (the GitHub connector). */
   oauth: ReturnType<typeof createOAuthRoutes>;
+  owner: ReturnType<typeof createOwnerSignin>;
   github: ReturnType<typeof createGitHubRoutes>;
   /** Null until the owner has put the GitHub App's settings in the environment. */
   githubApp: ReturnType<typeof createGitHubApp> | null;
@@ -100,6 +102,11 @@ async function build(): Promise<App> {
   const githubApp = gh.config ? createGitHubApp(gh.config) : null;
   const connectorOn = async () => (await loadFeatures(db)).github_connector;
   const keyEnv = process.env.LESSUSAGE_KEY_ENV === "live" ? "live" : "test";
+  // Two-step sign-in for the admin area (PLAN decision 10). Only for testing may it be switched off.
+  const requireMfa = process.env.LESSUSAGE_ADMIN_REQUIRE_MFA !== "0";
+  // The owner's recovery switch: set to "auth0" to sign in as owner the usual way again
+  // (for example after losing the authenticator), then set the hidden page up again.
+  const ownerRecovery = process.env.LESSUSAGE_OWNER_RECOVERY === "auth0";
   const admin = createAdminApi({
     db,
     siteUrl: config.siteUrl,
@@ -107,8 +114,8 @@ async function build(): Promise<App> {
     owners,
     mailer,
     githubApp: { configured: Boolean(githubApp), missing: gh.missing },
-    // Two-step sign-in for the admin area (PLAN decision 10). Only for testing may it be switched off.
-    requireMfa: process.env.LESSUSAGE_ADMIN_REQUIRE_MFA !== "0",
+    requireMfa,
+    ownerRecovery,
     stripe: process.env.STRIPE_SECRET_KEY ? createAdminStripe(process.env.STRIPE_SECRET_KEY) : null,
     passwordReset: auth0PasswordReset({
       domain: auth0Domain,
@@ -123,6 +130,7 @@ async function build(): Promise<App> {
     githubApp,
     connectorOn,
     oauth: createOAuthRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv, enabled: connectorOn }),
+    owner: createOwnerSignin({ db, siteUrl: config.siteUrl, pepper, owners, requireMfa, recovery: ownerRecovery }),
     github: createGitHubRoutes({ db, siteUrl: config.siteUrl, github: githubApp, enabled: connectorOn }),
     billing,
     admin,

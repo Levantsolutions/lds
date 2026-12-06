@@ -94,7 +94,26 @@ export function countView(): void {
   }
 }
 
+/** Set at build time (scripts/build-site.mjs): the owner's sign-in page. */
+declare const __OWNER_PATH__: string;
+
+/**
+ * Shift+A opens the owner's sign-in page. It does nothing while typing in a
+ * box (so a capital A still types), or with Ctrl, Cmd or Alt held.
+ */
+export function ownerShortcut(): void {
+  if (typeof __OWNER_PATH__ !== "string" || !__OWNER_PATH__) return;
+  document.addEventListener("keydown", (e) => {
+    if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.toUpperCase() !== "A") return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    location.assign(`/${__OWNER_PATH__}/`);
+  });
+}
+
 export function startPublic(): void {
   void applySite();
   countView();
+  ownerShortcut();
 }

@@ -91,11 +91,19 @@ export type StaffCheck = { ok: true; staff: Staff } | { ok: false; reason: "sign
  * The signed-in person, if they're the owner or active staff. Staff must have
  * signed in with two-step verification unless `requireMfa` is off.
  */
-export async function loadStaff(db: Db, req: Request, opts: { owners: string[]; requireMfa: boolean }): Promise<StaffCheck> {
+export async function loadStaff(db: Db, req: Request, opts: { owners: string[]; requireMfa: boolean; ownerRecovery?: boolean }): Promise<StaffCheck> {
   const session = await readSession(db, req);
   if (!session) return { ok: false, reason: "signed_out" };
-  const { rows } = await db.query<{ email: string; email_verified: boolean; status: string | null; role_name: string | null; permissions: string[] | null }>(
-    `SELECT u.email, u.email_verified, m.status, r.name AS role_name, r.permissions
+  const { rows } = await db.query<{
+    email: string;
+    email_verified: boolean;
+    status: string | null;
+    role_name: string | null;
+    permissions: string[] | null;
+    owner_signin: string | null;
+  }>(
+    `SELECT u.email, u.email_verified, m.status, r.name AS role_name, r.permissions,
+            (SELECT c.user_id::text FROM owner_credentials c WHERE c.id = 1) AS owner_signin
        FROM users u
        LEFT JOIN staff_members m ON m.user_id = u.id
        LEFT JOIN staff_roles r ON r.id = m.role_id
@@ -104,8 +112,13 @@ export async function loadStaff(db: Db, req: Request, opts: { owners: string[]; 
   );
   const row = rows[0];
   if (!row) return { ok: false, reason: "signed_out" };
-  // Only a verified address counts as the owner's.
-  const owner = row.email_verified && opts.owners.includes(row.email.toLowerCase());
+  // Only a verified address counts as the owner's. Once the owner has set up the
+  // hidden sign-in page, only a session from that page counts (unless the
+  // recovery switch is on, for when the password or authenticator is lost).
+  const ownerEmail = row.email_verified && opts.owners.includes(row.email.toLowerCase());
+  const owner =
+    ownerEmail &&
+    (row.owner_signin === null || opts.ownerRecovery === true || (session.method === "owner_password" && row.owner_signin === session.userId));
   if (!owner && row.status !== "active") return { ok: false, reason: "not_staff" };
   if (opts.requireMfa && !session.mfa) return { ok: false, reason: "mfa_required" };
   const permissions = new Set<Permission>(owner ? ALL_PERMISSIONS : (row.permissions ?? []).filter(isPermission));
