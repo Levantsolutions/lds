@@ -35,6 +35,15 @@ That costs money, so it's the owner's decision.
 | `LESSUSAGE_OWNER_USERNAME`, `LESSUSAGE_OWNER_PASSWORD` | The owner's hidden sign-in page (Shift+A) | Change them and redeploy; that is the password reset. Remove both to go back to the usual sign-in for the owner. |
 | `LESSUSAGE_ADMIN_REQUIRE_MFA` | Two-step sign-in for staff | Leave unset (on). `0` switches it off, for testing only. |
 
+## Free, or charging for plans
+
+**Control panel → Plans → "Charge for plans".**
+- **Off (now):** Less Usage is free; customers pay only for AI work through Less Usage, from prepaid credit.
+- **On:** customers need a plan.
+
+The switch asks you to confirm, is recorded in the Audit log, and shows on the website within about two
+minutes. Plans and prices are edited on the same page; the margin and top-ups are on **AI usage pricing**.
+
 ## Changing the pepper
 
 Every customer access key and every connected app's key is stored as a hash made with the pepper. A new pepper

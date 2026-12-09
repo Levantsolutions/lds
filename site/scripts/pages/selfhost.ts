@@ -1,4 +1,4 @@
-/** Your own AI key: included in the plan; this page says whether it can be used now and how to set it up. */
+/** Your own AI key: free (or included in the plan, when plans are charged for); whether it can be used now, and how to set it up. */
 import { $, h, notice } from "../lib/dom";
 import { date } from "../lib/format";
 import { planSummary, startShell } from "../lib/shell";
@@ -16,7 +16,7 @@ async function main(): Promise<void> {
     badge = ["bad", "Plan not active"];
     headline = "Start your plan to use your own key";
     detail = "Your own AI key works while your Less Usage plan is active, the free trial included.";
-    actions = [h("a", { class: "btn btn-primary", href: "/app/billing.html" }, "Go to Plan & billing")];
+    actions = [h("a", { class: "btn btn-primary", href: "/app/billing.html" }, "Go to Billing")];
   } else {
     badge = ["good", "Available"];
     headline = "You can use your own AI key";

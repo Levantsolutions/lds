@@ -1,0 +1,88 @@
+<ol class="story">
+  <li class="story-step">
+    <div class="story-art">
+      <svg viewBox="0 0 240 150" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <rect class="art-page-back" x="64" y="6" width="96" height="124" rx="8"/>
+        <rect class="art-page" x="48" y="18" width="96" height="124" rx="8"/>
+        <rect class="art-line" x="60" y="32" width="66" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="42" width="50" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="52" width="72" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="62" width="42" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="72" width="62" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="82" width="70" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="92" width="36" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="102" width="58" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="112" width="68" height="4" rx="2"/>
+        <rect class="art-line" x="60" y="122" width="46" height="4" rx="2"/>
+        <rect class="art-pill" x="134" y="46" width="98" height="28" rx="14"/>
+        <text class="art-pill-text" x="183" y="65" text-anchor="middle">{{bench.ex_lines}} lines</text>
+        <rect class="art-pill art-pill-heavy" x="134" y="84" width="98" height="28" rx="14"/>
+        <text class="art-pill-text art-pill-heavy-text" x="183" y="103" text-anchor="middle">{{bench.ex_without}} tokens</text>
+      </svg>
+    </div>
+    <h3><span class="story-num">1</span>Your AI app needs a big file</h3>
+    <p>Normally it copies every line into its chat, and you pay for those tokens again at every step after.</p>
+  </li>
+  <li class="story-step">
+    <div class="story-art">
+      <svg viewBox="0 0 240 150" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <rect class="art-page" x="14" y="38" width="62" height="78" rx="7"/>
+        <rect class="art-line" x="24" y="50" width="40" height="4" rx="2"/>
+        <rect class="art-line" x="24" y="60" width="30" height="4" rx="2"/>
+        <rect class="art-line" x="24" y="70" width="42" height="4" rx="2"/>
+        <rect class="art-line" x="24" y="80" width="26" height="4" rx="2"/>
+        <rect class="art-line" x="24" y="90" width="38" height="4" rx="2"/>
+        <rect class="art-line" x="24" y="100" width="34" height="4" rx="2"/>
+        <path class="art-arrow" d="M84 77h26"/>
+        <path class="art-arrow-head" d="m106 71 8 6-8 6"/>
+        <circle class="art-ai" cx="166" cy="70" r="44"/>
+        <path class="art-spark" d="M166 44c2.2 13.5 8.5 19.8 22 22-13.5 2.2-19.8 8.5-22 22-2.2-13.5-8.5-19.8-22-22 13.5-2.2 19.8-8.5 22-22Z"/>
+        <path class="art-spark art-spark-sm" d="M190 88c.9 5.4 3.4 7.9 8.8 8.8-5.4.9-7.9 3.4-8.8 8.8-.9-5.4-3.4-7.9-8.8-8.8 5.4-.9 7.9-3.4 8.8-8.8Z"/>
+        <text class="art-caption" x="166" y="138" text-anchor="middle">smaller, cheaper AI</text>
+      </svg>
+    </div>
+    <h3><span class="story-num">2</span>A cheaper AI reads it instead</h3>
+    <p>Less Usage hands the file to a smaller, cheaper model you choose. It reads every line. Nothing is kept.</p>
+  </li>
+  <li class="story-step">
+    <div class="story-art">
+      <svg viewBox="0 0 240 150" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <path class="art-bubble" d="M34 22h148a14 14 0 0 1 14 14v58a14 14 0 0 1-14 14H64l-18 16v-16H34a14 14 0 0 1-14-14V36a14 14 0 0 1 14-14Z"/>
+        <rect class="art-tag" x="32" y="36" width="32" height="15" rx="4"/>
+        <text class="art-tag-text" x="48" y="47" text-anchor="middle">L94</text>
+        <rect class="art-line" x="72" y="41" width="96" height="5" rx="2.5"/>
+        <rect class="art-tag" x="32" y="58" width="32" height="15" rx="4"/>
+        <text class="art-tag-text" x="48" y="69" text-anchor="middle">L97</text>
+        <rect class="art-line" x="72" y="63" width="78" height="5" rx="2.5"/>
+        <rect class="art-tag" x="32" y="80" width="32" height="15" rx="4"/>
+        <text class="art-tag-text" x="48" y="91" text-anchor="middle">L135</text>
+        <rect class="art-line" x="72" y="85" width="88" height="5" rx="2.5"/>
+        <rect class="art-pill art-pill-good" x="134" y="112" width="98" height="28" rx="14"/>
+        <text class="art-pill-text art-pill-good-text" x="183" y="131" text-anchor="middle">{{bench.ex_with}} tokens</text>
+      </svg>
+    </div>
+    <h3><span class="story-num">3</span>Your AI app gets just the answer</h3>
+    <p>A short answer with line numbers, so it can check. Its chat stays small, fast and cheap.</p>
+  </li>
+</ol>
+<p class="story-note">A real example from our test: one {{bench.ex_lines}}-line file, {{bench.ex_without}} tokens without Less Usage and {{bench.ex_with}} with it.</p>
+<figure class="card card-pad compare">
+  <figcaption class="compare-head">
+    <span class="compare-big">{{bench.fewer}} fewer tokens</span>
+    <span class="compare-sub">in your AI app’s chat, across all {{bench.tasks}} tasks of our test</span>
+  </figcaption>
+  <div class="cmp-row">
+    <div class="cmp-label"><span>Without Less Usage</span><strong>{{bench.tokens_without}} tokens</strong></div>
+    <svg class="cmp-bar" width="100%" height="22" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect class="cmp-without" width="100%" height="22" rx="5"><title>Without Less Usage: {{bench.tokens_without}} tokens</title></rect></svg>
+  </div>
+  <div class="cmp-row">
+    <div class="cmp-label"><span>With Less Usage</span><strong>{{bench.tokens_with}} tokens</strong></div>
+    <svg class="cmp-bar" width="100%" height="22" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect class="cmp-track" width="100%" height="22" rx="5"/><rect class="cmp-with" width="{{bench.with_w}}" height="22" rx="5"><title>With Less Usage: {{bench.tokens_with}} tokens</title></rect></svg>
+  </div>
+  <p class="compare-foot">Counted with Anthropic’s own token counter. <a href="#savings">How we measured</a></p>
+</figure>
+<ul class="trust">
+  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M3 3l18 18"/></svg><span><strong>Nothing kept.</strong> No content logs, no storage, no staff access.</span></li>
+  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><strong>Encrypted all the way.</strong> Held in memory for 25 seconds at most.</span></li>
+  <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8"/><path d="m16 7 3 3"/></svg><span><strong>Your own AI key?</strong> Your files never touch our servers.</span></li>
+</ul>

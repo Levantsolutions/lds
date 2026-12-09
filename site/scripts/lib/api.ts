@@ -67,4 +67,6 @@ export interface Me {
   stripe_test_mode?: boolean;
   /** The owner's on/off switches. */
   features?: { github_connector: boolean };
+  /** Whether Less Usage charges for plans (off = free), and the plans on offer. */
+  plans?: import("./pricing").Plans;
 }

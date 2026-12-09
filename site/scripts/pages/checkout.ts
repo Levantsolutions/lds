@@ -3,7 +3,7 @@
  * payment form is loaded and mounted only after it's ticked, so no payment
  * field can appear before the policy has been read.
  */
-import { applyPricing, pricingOf } from "../lib/pricing";
+import { applyPlanMode, applyPricing, dollars, isFree, pricingOf, trialLength } from "../lib/pricing";
 import { ApiError, getJSON, postJSON, type Me } from "../lib/api";
 import { $, h, notice } from "../lib/dom";
 import { date, money } from "../lib/format";
@@ -73,7 +73,20 @@ async function main(): Promise<void> {
   }
   const { purpose, cents } = params;
   applyPricing(pricingOf(me));
-  const price = `$${(pricingOf(me).monthly_price_cents / 100).toFixed(2)}`;
+  applyPlanMode(isFree(me));
+  // The plan chosen on the Billing page (or the first one offered).
+  const wanted = new URLSearchParams(location.search).get("plan");
+  const offered = me.plans?.plans ?? [];
+  const chosen = offered.find((p) => p.id === wanted) ?? offered[0] ?? null;
+  const price = dollars(chosen?.monthly_price_cents ?? pricingOf(me).monthly_price_cents);
+  const planName = chosen ? `Less Usage ${chosen.name}` : "Less Usage";
+  if (purpose !== "topup" && isFree(me)) {
+    $("#co-title").textContent = "Less Usage is free";
+    $("#co-lede").textContent = "There's no plan to pay for. You pay only for AI work done through Less Usage, from prepaid credit; with your own AI key it costs nothing.";
+    for (const id of ["#summary-card", "#policy", "#continue-row", "#test-card"]) $(id).hidden = true;
+    $("#back").setAttribute("href", "/app/wallet.html");
+    return;
+  }
   const trialEnd = me.plan?.trial_ends_at ?? null;
   $("#back").setAttribute("href", purpose === "topup" ? "/app/wallet.html" : "/app/billing.html");
 
@@ -82,7 +95,7 @@ async function main(): Promise<void> {
     $("#co-lede").textContent = "Nothing is charged today. Your plan carries on after the free trial, charged to this card.";
     $("#summary").replaceChildren(
       ...kv([
-        ["Plan", "Less Usage"],
+        ["Plan", planName],
         ["Charged today", "$0.00"],
         ["From", trialEnd ? date(trialEnd) : "the end of your trial"],
         ["Then", `${price} a month, until you cancel`],
@@ -91,19 +104,23 @@ async function main(): Promise<void> {
     );
     if (me.plan?.has_payment_method) $("#co-state").replaceChildren(notice("info", "You already have a card on file", "Adding another one here replaces it for this plan."));
   } else if (purpose === "plan") {
-    $("#co-title").textContent = "Start your plan";
-    $("#co-lede").textContent = "Charged today, then every month until you cancel. You can cancel any time; the plan stays active until the end of the month you've paid for.";
+    // A plan's free trial is for someone who has never had a plan.
+    const trial = !me.plan && chosen && chosen.trial_days > 0 ? chosen.trial_days : 0;
+    $("#co-title").textContent = chosen ? `Start ${chosen.name}` : "Start your plan";
+    $("#co-lede").textContent = trial
+      ? `Free for the first ${trialLength(trial)}, then ${price} a month until you cancel. Cancel before the trial ends and you pay nothing.`
+      : "Charged today, then every month until you cancel. You can cancel any time; the plan stays active until the end of the month you've paid for.";
     $("#summary").replaceChildren(
       ...kv([
-        ["Plan", "Less Usage"],
-        ["Charged today", price],
+        ["Plan", planName],
+        ["Charged today", trial ? "$0.00" : price],
         ["Then", `${price} a month, until you cancel`],
         ["AI work", "Separate: prepaid credit, or your own AI key"],
       ]),
     );
   } else {
     $("#co-title").textContent = `Add ${money(cents * 10_000)} of prepaid credit`;
-    $("#co-lede").textContent = "Charged once, today. Less Usage uses it to pay the AI provider for your requests, at the provider's price plus 25%.";
+    $("#co-lede").textContent = `Charged once, today. Less Usage uses it to pay the AI provider for your requests, at the provider's price plus ${pricingOf(me).usage_margin_percent}%.`;
     $("#summary").replaceChildren(
       ...kv([
         ["Prepaid credit", money(cents * 10_000)],
@@ -127,7 +144,12 @@ async function main(): Promise<void> {
     err.replaceChildren();
     $("#continue-hint").textContent = "Opening Stripe's secure form…";
     try {
-      const body = purpose === "topup" ? { purpose, amount_cents: cents, acknowledged: true } : { purpose, acknowledged: true };
+      const body =
+        purpose === "topup"
+          ? { purpose, amount_cents: cents, acknowledged: true }
+          : purpose === "plan" && chosen
+            ? { purpose, plan_id: chosen.id, acknowledged: true }
+            : { purpose, acknowledged: true };
       const r = await postJSON<{ client_secret: string; publishable_key: string }>("/api/billing/checkout", body);
       if (!/^pk_test_/.test(r.publishable_key)) throw new ApiError(500, "not_test", "Payments aren't available right now. Please try again later.");
       const Stripe = await loadStripe();
@@ -143,7 +165,7 @@ async function main(): Promise<void> {
       const m = e instanceof ApiError ? e.message : "Stripe's payment form didn't load. Check your connection, or turn off anything that blocks scripts on this page, then try again.";
       const extra =
         e instanceof ApiError && e.code === "plan_active"
-          ? h("p", {}, h("a", { href: "/app/billing.html" }, "Go to Plan & billing"))
+          ? h("p", {}, h("a", { href: "/app/billing.html" }, "Go to Billing"))
           : e instanceof ApiError && e.code === "no_plan"
             ? h("p", {}, h("a", { href: "/checkout/?purpose=plan" }, "Start the hosted plan instead"))
             : null;

@@ -1,5 +1,5 @@
 /** Prepaid credit: balance, add credit, and the history of the ledger. */
-import { applyPricing, fillTemplate, hasFreeUsage, pricingOf } from "../lib/pricing";
+import { applyPricing, fillTemplate, hasFreeUsage, isFree, pricingOf } from "../lib/pricing";
 import { ApiError, getJSON } from "../lib/api";
 import { $, h, notice, setText } from "../lib/dom";
 import { date, money } from "../lib/format";
@@ -63,7 +63,9 @@ function parseDollars(v: string): number | null {
 
 async function main(): Promise<void> {
   const me = await startShell();
-  const trial = me.plan?.status === "trialing";
+  // Less Usage itself costs nothing: while it's free for everyone, or during a plan's trial.
+  const free = isFree(me);
+  const trial = free || me.plan?.status === "trialing";
   const pricing = pricingOf(me);
   applyPricing(pricing);
   // Preset amounts below the smallest top-up aren't offered.
@@ -84,10 +86,10 @@ async function main(): Promise<void> {
         "#balance-note",
         trial
           ? hasFreeUsage(pricing)
-            ? fillTemplate("During your free trial, the first {free_usage} of AI work each month is included. Prepaid credit covers anything beyond that.", pricing)
+            ? fillTemplate("The first {free_usage} of AI work each month is free. Prepaid credit covers anything beyond that.", pricing)
             : w.balance_micros <= 0
-              ? "Your trial makes Less Usage itself free. The AI work is paid from this credit (or with your own AI key), so add some to start saving tokens."
-              : "Your trial makes Less Usage itself free. The AI work is paid from this credit, at the AI provider’s price plus our margin."
+              ? `${free ? "Less Usage itself is free" : "Your trial makes Less Usage itself free"}. The AI work it does for you is paid from this credit, so add some to start saving tokens. Or use your own AI key, which is free.`
+              : fillTemplate(`${free ? "Less Usage itself is free" : "Your trial makes Less Usage itself free"}. The AI work is paid from this credit, at the AI provider’s price + {margin}.`, pricing)
           : w.balance_micros <= 0
             ? "Your balance is empty, so your coding tool is working as usual, without the savings. Add credit to start saving again."
             : "When the balance runs out, your coding tool simply works as usual, without the savings, until you add more.",

@@ -19,6 +19,7 @@ import type Stripe from "stripe";
 import { apiError, requirePost } from "./api";
 import { TOPUP_MAX_CENTS, TOPUP_MIN_CENTS, snapshotOf, type BillingGateway, type SubscriptionSnapshot } from "./billing";
 import type { Db, Queryable } from "./db";
+import { defaultPlan, planLookupKey, type PlanSettings } from "./plans";
 import { loadPricing } from "./pricing-settings";
 import { json, readBodyLimited } from "./http";
 import type { LogFields, Logger } from "./logger";
@@ -35,6 +36,8 @@ export interface BillingDeps {
   logger: Logger;
   /** Stripe's publishable key (public by design), returned to the checkout page. */
   publishableKey: string;
+  /** The owner's plans and charging switch (admin area → Plans). Not given: one plan, always charged (tests). */
+  plans?: () => Promise<PlanSettings>;
 }
 
 interface HostedRow {
@@ -78,12 +81,14 @@ export function createBillingRoutes(deps: BillingDeps) {
     const customerId = await ensureCustomer(userId);
     const row = await hostedRow(userId);
     if (row && !row.stripe_subscription_id && row.status === "trialing" && row.trial_ends_at && row.trial_ends_at.getTime() > Date.now() + 60_000) {
-      const snap = await gateway.createTrialSubscription(customerId, userId, row.trial_ends_at);
+      const first = deps.plans ? defaultPlan(await deps.plans()) : null;
+      const snap = await gateway.createTrialSubscription(customerId, userId, row.trial_ends_at, first ? { id: first.id, lookupKey: planLookupKey(first.id) } : undefined);
       await db.query(
         `UPDATE subscriptions SET stripe_subscription_id = $2, trial_ends_at = COALESCE($3, trial_ends_at), current_period_end = $4, updated_at = now()
           WHERE id = $1 AND stripe_subscription_id IS NULL`,
         [row.id, snap.id, snap.trialEnd, snap.currentPeriodEnd],
       );
+      if (snap.pricePlan) await db.query("UPDATE subscriptions SET price_plan = $2 WHERE id = $1", [row.id, snap.pricePlan]);
       return { customerId, row: await hostedRow(userId) };
     }
     return { customerId, row };
@@ -118,7 +123,7 @@ export function createBillingRoutes(deps: BillingDeps) {
 
   async function checkout(req: Request, meta: { requestId: string }): Promise<Response> {
     return guarded(req, meta, "checkout", async (s) => {
-      let body: { purpose?: unknown; amount_cents?: unknown; acknowledged?: unknown };
+      let body: { purpose?: unknown; amount_cents?: unknown; acknowledged?: unknown; plan_id?: unknown };
       try {
         body = JSON.parse(await readBodyLimited(req, 4_096));
       } catch {
@@ -154,8 +159,17 @@ export function createBillingRoutes(deps: BillingDeps) {
         if (row && LIVE.has(row.status) && !(row.status === "trialing" && row.trial_ends_at && row.trial_ends_at.getTime() <= Date.now())) {
           return apiError(409, "plan_active", "Your plan is already active. To keep it going after the trial, add a card instead.");
         }
+        let pricePlan: { id: string; lookupKey: string; trialDays: number } | undefined;
+        if (deps.plans) {
+          const settings = await deps.plans();
+          if (!settings.charging) return apiError(409, "free_now", "Less Usage is free right now, so there's no plan to buy.");
+          const chosen = typeof body.plan_id === "string" ? settings.plans.find((p) => p.active && p.id === body.plan_id) : defaultPlan(settings);
+          if (!chosen) return apiError(400, "unknown_plan", "That plan isn't offered any more. Please reload the page and choose again.");
+          // A plan's free trial is for someone who has never had a plan.
+          pricePlan = { id: chosen.id, lookupKey: planLookupKey(chosen.id), trialDays: row ? 0 : chosen.trial_days };
+        }
         const customerId = await ensureCustomer(s.userId);
-        session = await gateway.createCheckoutSession({ purpose: "plan", customerId, userId: s.userId, ackAt, returnUrl });
+        session = await gateway.createCheckoutSession({ purpose: "plan", pricePlan, customerId, userId: s.userId, ackAt, returnUrl });
       } else if (body.purpose === "selfhost") {
         const { rows } = await db.query<{ status: string }>("SELECT status FROM subscriptions WHERE user_id = $1 AND plan = 'self_host'", [s.userId]);
         if (rows[0] && LIVE.has(rows[0].status)) return apiError(409, "plan_active", "Your Self-host plan is already active.");
@@ -164,7 +178,7 @@ export function createBillingRoutes(deps: BillingDeps) {
       } else {
         return apiError(400, "invalid_request", "Something was wrong with that request. Please reload the page and try again.");
       }
-      await audit(db, s.userId, "billing.checkout_started", { purpose: body.purpose, no_refunds_ack_at: ackAt });
+      await audit(db, s.userId, "billing.checkout_started", { purpose: body.purpose, plan_id: typeof body.plan_id === "string" ? body.plan_id.slice(0, 40) : null, no_refunds_ack_at: ackAt });
       return json(200, { client_secret: session.clientSecret, publishable_key: deps.publishableKey });
     });
   }
@@ -240,11 +254,12 @@ export function createBillingRoutes(deps: BillingDeps) {
              stripe_event_at = GREATEST(COALESCE(stripe_event_at, $6), $6), has_payment_method = $7, updated_at = now() WHERE id = $8`,
           [...params, row.id],
         );
+        if (snap.pricePlan) await q.query("UPDATE subscriptions SET price_plan = $2 WHERE id = $1", [row.id, snap.pricePlan]);
       } else {
         await q.query(
-          `INSERT INTO subscriptions (stripe_subscription_id, status, trial_ends_at, current_period_end, cancel_at_period_end, stripe_event_at, has_payment_method, user_id, plan)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [...params, userId, plan],
+          `INSERT INTO subscriptions (stripe_subscription_id, status, trial_ends_at, current_period_end, cancel_at_period_end, stripe_event_at, has_payment_method, user_id, plan, price_plan)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [...params, userId, plan, snap.pricePlan ?? null],
         );
       }
       if (deleted) await audit(q, userId, "plan.ended", { plan });

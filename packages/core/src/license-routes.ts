@@ -23,6 +23,8 @@ export interface LicenseDeps {
   keys: LicenseKeys | null;
   logger: Logger;
   now?: () => Date;
+  /** Whether the owner charges for plans. Off: every active account gets a week's licence. Not given: charged (tests). */
+  charging?: () => Promise<boolean>;
 }
 
 export function createLicenseRoutes(deps: LicenseDeps) {
@@ -49,13 +51,24 @@ export function createLicenseRoutes(deps: LicenseDeps) {
         return (log.status = 403), (log.error_code = "account_not_active"), apiError(403, "account_not_active", "This account is paused. Please contact support from your account page.");
       }
       const t = now();
+      if (deps.charging && !(await deps.charging())) {
+        // Less Usage is free: using your own AI key needs only an active account.
+        const exp = new Date(t.getTime() + 7 * DAY_MS);
+        const { token, payload } = signLicense(keys, { sub: auth.userId, exp, now: t });
+        await db.tx(async (q) => {
+          await q.query("DELETE FROM self_host_licenses WHERE user_id = $1 AND expires_at < $2", [auth.userId, new Date(t.getTime() - 30 * DAY_MS)]);
+          await q.query("INSERT INTO self_host_licenses (id, user_id, signed_license, issued_at, expires_at) VALUES ($1, $2, $3, $4, $5)", [payload.lic, auth.userId, token, t, exp]);
+        });
+        log.status = 200;
+        return json(200, { license: token, public_key: keys.publicJwk, expires_at: exp.toISOString(), plan_status: "free", choice: auth.choice ?? null });
+      }
       const live = rows
         .filter((r) => r.status && LIVE.has(r.status) && !(r.status === "trialing" && r.trial_ends_at && r.trial_ends_at <= t))
         .map((r) => ({ status: r.status!, end: r.status === "trialing" ? (r.trial_ends_at ?? r.current_period_end) : (r.current_period_end ?? r.trial_ends_at) }))
         .sort((a, b) => (b.end?.getTime() ?? 0) - (a.end?.getTime() ?? 0));
       const best = live[0];
       if (!best) {
-        return (log.status = 402), (log.error_code = "no_plan"), apiError(402, "no_plan", "Your Less Usage plan has ended. Start it again from the Plan & billing page of your account to keep using your own AI key.");
+        return (log.status = 402), (log.error_code = "no_plan"), apiError(402, "no_plan", "Your Less Usage plan has ended. Choose a plan on the Billing page of your account to keep using your own AI key.");
       }
       const end = best.end;
       // Paid-up time plus a few days' grace; a week when Stripe hasn't told us the period yet.

@@ -33,10 +33,10 @@ export class FakeGateway implements BillingGateway {
     return id("cus");
   }
 
-  async createTrialSubscription(customerId: string, userId: string, trialEnd: Date) {
+  async createTrialSubscription(customerId: string, userId: string, trialEnd: Date, plan?: { id: string; lookupKey: string }) {
     this.maybeFail("subscription");
-    this.calls.push({ op: "createTrialSubscription", args: { customerId, userId, trialEnd } });
-    const snap: SubscriptionSnapshot = { id: id("sub"), customerId, status: "trialing", trialEnd, currentPeriodEnd: trialEnd, cancelAtPeriodEnd: false, hasPaymentMethod: false, userId, plan: "hosted" };
+    this.calls.push({ op: "createTrialSubscription", args: { customerId, userId, trialEnd, plan } });
+    const snap: SubscriptionSnapshot = { id: id("sub"), customerId, status: "trialing", trialEnd, currentPeriodEnd: trialEnd, cancelAtPeriodEnd: false, hasPaymentMethod: false, userId, plan: "hosted", pricePlan: plan?.id ?? null };
     this.subs.set(snap.id, snap);
     return snap;
   }

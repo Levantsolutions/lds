@@ -25,7 +25,9 @@ import {
   createGitHubApp,
   createGitHubRoutes,
   createOAuthRoutes,
+  chargingSwitch,
   createOwnerSignin,
+  loadPlans,
   ownerSigninConfigured,
   loadFeatures,
   loadGitHubAppConfig,
@@ -92,6 +94,7 @@ async function build(): Promise<App> {
       siteUrl: config.siteUrl,
       logger,
       publishableKey: process.env.STRIPE_PUBLISHABLE_KEY ?? "",
+      plans: () => loadPlans(db),
     });
   }
   const oidc = createOidcClient(config.oidc);
@@ -138,8 +141,8 @@ async function build(): Promise<App> {
     support: createSupportRoutes({ db, siteUrl: config.siteUrl, mailer, teamEmails: owners }),
     site: createSiteRoutes({ db }),
     collect: createCollector({ db, siteUrl: config.siteUrl }),
-    license: createLicenseRoutes({ db, pepper, keys: loadLicenseKeys(), logger }),
-    auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp }),
+    license: createLicenseRoutes({ db, pepper, keys: loadLicenseKeys(), logger, charging: chargingSwitch(db) }),
+    auth: createAuthRoutes({ db, oidc, config, logger, pepper, onSignedUp, charging: chargingSwitch(db) }),
     connect: createConnectRoutes({ db, siteUrl: config.siteUrl, pepper, keyEnv }),
     console: createConsoleRoutes({
       db,

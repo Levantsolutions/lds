@@ -1,13 +1,16 @@
 /**
- * Pricing & promotions: the owner (or anyone given pricing.manage) changes the
- * trial length, monthly price, free AI usage during the trial, top-up limits
- * and the usage margin here. Every page and the relay read these within a
- * minute; nothing needs a code change.
+ * AI usage pricing: the owner (or anyone given pricing.manage) changes the
+ * usage margin, top-up limits and the free-AI-usage promotion here. The plans,
+ * their prices and trials, and whether they're charged for at all, are on the
+ * Plans page (admin/plans.ts); the first offered plan's price and trial are
+ * also kept here, in step. Every page and the relay read these within two
+ * minutes; nothing needs a code change.
  *
  * A new monthly price is also set up in Stripe for new subscriptions; existing
  * subscribers keep the price they signed up at (Stripe's rule).
  */
 import { json } from "../http";
+import { defaultPlan, loadPlans, savePlans } from "../plans";
 import { PRICING_LIMITS, PricingError, loadPricing, savePricing, validatePricing, type Pricing } from "../pricing-settings";
 import { BadInput, type Ctx, type Route } from "./router";
 
@@ -56,6 +59,16 @@ async function setPricing(c: Ctx): Promise<Response> {
     stripeNote = "Payments aren't switched on yet, so Stripe will use the new price once they are.";
   }
   await savePricing(c.db, next, c.staff.userId);
+  // The first offered plan on the Plans page is the same plan: keep the two in step.
+  const plans = await loadPlans(c.db, { fresh: true });
+  const first = defaultPlan(plans);
+  if (first && (first.monthly_price_cents !== next.monthly_price_cents || first.trial_days !== next.trial_days)) {
+    await savePlans(
+      c.db,
+      { ...plans, plans: plans.plans.map((p) => (p.id === first.id ? { ...p, monthly_price_cents: next.monthly_price_cents, trial_days: next.trial_days } : p)) },
+      c.staff.userId,
+    );
+  }
   const changed = Object.fromEntries(
     (Object.keys(next) as (keyof Pricing)[]).filter((k) => next[k] !== before[k]).map((k) => [k, { from: before[k], to: next[k] }]),
   );

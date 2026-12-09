@@ -19,7 +19,8 @@ export type SignInResult =
   | { ok: false; reason: "verify_email" | "no_email" | "suspended" | "blocked" };
 
 export interface SignInOptions {
-  trialDays: number;
+  /** Length of the plan's free trial, started at sign-up. Null while Less Usage is free: no plan row at all. */
+  trialDays: number | null;
   /** Keyed hash of the visitor's IP address, checked against the blocklist before an account is created. */
   ipHash?: Buffer | null;
 }
@@ -78,10 +79,12 @@ export async function signIn(db: Db, claims: IdClaims, opts: SignInOptions): Pro
     await q.query("INSERT INTO user_identities (auth0_sub, user_id) VALUES ($1, $2)", [claims.sub, userId]);
     await q.query("INSERT INTO wallets (user_id) VALUES ($1)", [userId]);
     await q.query("INSERT INTO provider_configs (user_id) VALUES ($1)", [userId]);
-    await q.query(
-      "INSERT INTO subscriptions (user_id, plan, status, trial_ends_at) VALUES ($1, 'hosted', 'trialing', now() + make_interval(days => $2))",
-      [userId, opts.trialDays],
-    );
+    if (opts.trialDays !== null) {
+      await q.query(
+        "INSERT INTO subscriptions (user_id, plan, status, trial_ends_at) VALUES ($1, 'hosted', 'trialing', now() + make_interval(days => $2))",
+        [userId, opts.trialDays],
+      );
+    }
     await q.query("INSERT INTO audit_log (actor_user_id, action, target_user_id, details) VALUES ($1, 'user.signup', $1, $2)", [
       userId,
       JSON.stringify({ provider: providerOf(claims.sub), trial_days: opts.trialDays }),

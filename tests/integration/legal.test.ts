@@ -57,4 +57,15 @@ describe("legal drafts", () => {
     expect(terms.body).toContain("# 8. No refunds");
     expect(terms.body).toContain(NO_REFUNDS_NOTICE);
   });
+
+  it("the Terms draft says Less Usage is free now, and paid plans only if they're switched on", async () => {
+    const terms = (await drafts()).find((r) => r.slug === "terms")!;
+    expect(terms.body).toContain("# 4. The price of Less Usage");
+    expect(terms.body).toContain("Less Usage itself is free at the moment: there is no plan to pay for.");
+    expect(terms.body).toContain("You will never be charged for a plan you didn't choose.");
+    expect(terms.body).not.toContain("# 4. Free trial and plan");
+    expect(terms.body).not.toContain("Plan & billing");
+    // Only the draft changed: visitors see nothing new until the owner publishes.
+    expect(terms.published_body).toBeNull();
+  });
 });

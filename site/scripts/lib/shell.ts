@@ -5,7 +5,7 @@
 import { getJSON, type Me } from "./api";
 import { $ } from "./dom";
 import { date, daysUntil } from "./format";
-import { dollars, pricingOf } from "./pricing";
+import { applyPlanMode, dollars, isFree, pricingOf } from "./pricing";
 
 export interface PlanSummary {
   title: string;
@@ -15,18 +15,22 @@ export interface PlanSummary {
 }
 
 export function planSummary(me: Me): PlanSummary {
+  if (isFree(me)) {
+    const credit = (me.wallet?.balance_micros ?? 0) / 1_000_000;
+    return { title: "Less Usage is free", detail: `You pay only for AI work. Prepaid credit: $${credit.toFixed(2)}.`, tone: "good", live: true };
+  }
   const p = me.plan;
   if (!p || p.status === "canceled" || p.status === "incomplete_expired" || p.status === "unpaid") {
-    return { title: "No active plan", detail: "Your coding tool works as usual, without the savings. Restart from Plan & billing.", tone: "bad", live: false };
+    return { title: "No active plan", detail: "Your coding tool works as usual, without the savings. Choose a plan on the Billing page.", tone: "bad", live: false };
   }
   if (p.status === "trialing" && p.trial_ends_at) {
-    if (Date.parse(p.trial_ends_at) <= Date.now()) return { title: "Trial ended", detail: "Add a card in Plan & billing to keep saving tokens.", tone: "bad", live: false };
+    if (Date.parse(p.trial_ends_at) <= Date.now()) return { title: "Trial ended", detail: "Add a card on the Billing page to keep saving tokens.", tone: "bad", live: false };
     const left = daysUntil(p.trial_ends_at);
     return p.cancel_at_period_end
       ? { title: "Free trial", detail: `Ends ${date(p.trial_ends_at)} and won't continue`, tone: "warn", live: true }
       : { title: "Free trial", detail: `${left} day${left === 1 ? "" : "s"} left · ends ${date(p.trial_ends_at)}`, tone: "info", live: true };
   }
-  if (p.status === "past_due") return { title: "Payment due", detail: "Your card was declined. Update it in Plan & billing; Less Usage keeps working meanwhile.", tone: "warn", live: true };
+  if (p.status === "past_due") return { title: "Payment due", detail: "Your card was declined. Update it on the Billing page; Less Usage keeps working meanwhile.", tone: "warn", live: true };
   if (p.status === "active") {
     const end = p.current_period_end ? date(p.current_period_end) : null;
     return p.cancel_at_period_end
@@ -122,6 +126,7 @@ export async function startShell(): Promise<Me> {
     el.hidden = !me.features?.[el.dataset.feature as keyof NonNullable<Me["features"]>];
   }
   showSidePlan(me);
+  applyPlanMode(isFree(me));
   // A dot on "Help & support" when the team has replied and it's the customer's turn.
   void getJSON<{ tickets: { status: string }[] }>("/api/support")
     .then((r) => {

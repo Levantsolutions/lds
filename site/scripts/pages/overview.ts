@@ -1,6 +1,6 @@
 /** Overview: the four tiles, the chart and recent requests, for one date range. */
 import { ApiError, getJSON, type Me } from "../lib/api";
-import { fillTemplate, pricingOf } from "../lib/pricing";
+import { fillTemplate, isFree, pricingOf } from "../lib/pricing";
 import { UsageChart, legend } from "../lib/chart";
 import { $, h, notice, setText } from "../lib/dom";
 import { rangeFilter, showRange } from "../lib/range";
@@ -19,7 +19,11 @@ function renderTiles(s: Summary, trial: boolean): void {
   setText("#t-spend", money(t.spend.micros));
   setText(
     "#t-spend-sub",
-    trial && t.spend.micros === 0 ? "Trial usage is free" : `Prepaid usage ${money(t.spend.usage_micros)} · plan ${money(t.spend.subscription_micros)}`,
+    trial && t.spend.micros === 0 && t.requests > 0
+      ? "Free AI work"
+      : t.spend.subscription_micros > 0
+        ? `AI work ${money(t.spend.usage_micros)} · plan ${money(t.spend.subscription_micros)}`
+        : "AI work, from prepaid credit",
   );
   setText("#t-saved", bigTokens(t.tokens_saved.tokens));
   setText("#t-saved-sub", t.requests ? `Across ${tokens(t.requests)} request${t.requests === 1 ? "" : "s"}` : "No requests in this range");
@@ -40,8 +44,21 @@ function step(n: number, done: boolean, title: string, body: string, action?: HT
   return h(
     "li",
     { class: `gs-step${done ? " done" : ""}` },
-    h("span", { class: "gs-mark", "aria-hidden": "true" }, done ? "✓" : String(n)),
+    h("span", { class: "gs-mark", "aria-hidden": "true" }, done ? "✓" : n === 0 ? "★" : String(n)),
     h("div", { class: "gs-body" }, h("strong", {}, done ? `${title} (done)` : title), h("p", {}, body), done ? "" : (action ?? "")),
+  );
+}
+
+/** The three ways in, as big buttons: two downloads and the terminal command. */
+function appPicks(): HTMLElement {
+  const pick = (href: string, name: string, how: string, download: boolean) =>
+    h("a", { class: "app-pick", href, download }, h("strong", {}, name), h("span", {}, how));
+  return h(
+    "div",
+    { class: "app-picks" },
+    pick("/downloads/less-usage.mcpb", "Claude desktop", "Download, double-click it, click Allow", true),
+    pick("/downloads/less-usage.vsix", "VS Code, Cursor or Windsurf", "Download, then Install from VSIX", true),
+    pick("/app/install.html#cli-title", "Claude Code in a terminal", "Copy one command", false),
   );
 }
 
@@ -51,7 +68,9 @@ function step(n: number, done: boolean, title: string, body: string, action?: HT
  */
 async function gettingStarted(me: Me): Promise<void> {
   const pricing = pricingOf(me);
+  const free = isFree(me);
   const trialOn = me.plan?.status === "trialing";
+  const planLive = !!me.plan && ["trialing", "active", "past_due"].includes(me.plan.status);
   // Paying for AI work: credit in the wallet, or an own key (which only the extension knows about, so credit is what we can see).
   const funded = (me.wallet?.balance_micros ?? 0) > 0;
   let connected = false;
@@ -66,31 +85,38 @@ async function gettingStarted(me: Me): Promise<void> {
     h(
       "section",
       { class: "card card-pad stack-sm", "aria-labelledby": "gs-title" },
-      h("h2", { id: "gs-title" }, connected && funded ? "Almost there" : "Welcome! A few steps to start saving"),
+      h("h2", { id: "gs-title" }, connected && funded ? "Almost there" : "Welcome! Three steps and you’re saving tokens"),
+      free ? h("p", { class: "hint" }, "Less Usage is free. You pay only for the AI work it does for you, or nothing at all with your own AI key.") : null,
       h(
         "ol",
         { class: "gs-steps" },
-        step(1, true, trialOn ? "Your free trial is on" : "Your account is ready", trialOn ? fillTemplate("Less Usage is free for {trial}. No card needed.", pricing) : "Your plan is active."),
+        ...(free
+          ? []
+          : [
+              planLive
+                ? step(0, true, trialOn ? "Your free trial is on" : "Your plan is active", trialOn ? fillTemplate("Less Usage is free for {trial}. No card needed.", pricing) : "Thanks for subscribing.")
+                : step(0, false, "Choose a plan", "Less Usage needs a plan before it can save you tokens.", btn("/app/billing.html", "See plans")),
+            ]),
+        step(
+          1,
+          connected,
+          "Add Less Usage to your AI app",
+          "Pick the app you use. It takes about a minute, and there’s nothing to copy or type.",
+          h("div", { class: "stack-sm step-wide" }, appPicks(), h("p", { class: "hint" }, "Then click Allow in the page that opens. ", h("a", { href: "/getting-started/#step-2" }, "Step-by-step guide with pictures"), ".")),
+        ),
         step(
           2,
           funded,
           "Choose how to pay for the AI work",
-          fillTemplate("Add prepaid credit (from {topup_min}; you pay the AI provider’s price + {margin}), or add your own Anthropic, OpenAI or Google key in the extension and your provider bills you directly.", pricing),
-          h("span", { class: "actions" }, btn("/app/wallet.html", "Add credit"), btn("/app/selfhost.html", "Use my own AI key", "btn-secondary")),
+          fillTemplate("Prepaid credit from {topup_min} (the AI provider’s price + {margin}), or your own Anthropic, OpenAI or Google key, which is free: your provider bills you directly.", pricing),
+          h("span", { class: "actions" }, btn("/app/wallet.html", "Add credit"), btn("/app/selfhost.html", "Use my own AI key (free)", "btn-secondary")),
         ),
         step(
           3,
-          connected,
-          "Add Less Usage to your AI app",
-          "Download it for Claude desktop or your code editor from Get Less Usage, open the file, then click Allow. About a minute, nothing to copy.",
-          btn("/app/install.html", "Show me how"),
-        ),
-        step(
-          4,
           false,
           "Ask your AI about your project",
-          "For example: “Use Less Usage to explain how sign-in works in my project.” The answer shows the tokens saved, and this page fills up.",
-          connected ? undefined : h("span", { class: "hint" }, "After steps 2 and 3."),
+          "For example: “Use Less Usage to explain how sign-in works in my project.” The answer says how many tokens it saved, and this page fills up.",
+          connected ? undefined : h("span", { class: "hint" }, "After steps 1 and 2."),
         ),
       ),
       h("p", { class: "hint" }, "This page updates by itself when your AI app first uses Less Usage. Using your own AI key? Those requests go straight to your AI provider, so their savings show in your AI app’s answers instead of here."),
@@ -121,7 +147,7 @@ function firstSaving(s: Summary): HTMLElement | null {
   const what = r.mode === "code-write" ? "wrote a file for your AI app" : "read your files for your AI app";
   const cost =
     r.cost_micros === 0 && r.funding === "trial"
-      ? "It was free, part of your trial."
+      ? "It was free, part of your free AI allowance."
       : r.cost_micros < 10_000
         ? "It cost less than 1 cent."
         : `It cost ${money(r.cost_micros)}.`;
@@ -149,7 +175,8 @@ function firstSaving(s: Summary): HTMLElement | null {
 
 async function main(): Promise<void> {
   const me = await startShell();
-  const trial = me.plan?.status === "trialing";
+  // The free AI allowance (a promotion) applies while Less Usage is free, or during a plan's trial.
+  const trial = isFree(me) || me.plan?.status === "trialing";
   const chart = new UsageChart($("#chart"));
   $("#legend").append(legend());
 

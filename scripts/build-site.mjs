@@ -79,6 +79,8 @@ function bench() {
   const { summary: s, rows } = JSON.parse(readFileSync("bench/results/latest.json", "utf8"));
   const pct = (n) => `${Math.round(n)}%`;
   const usd = (n) => `$${n.toFixed(2)}`;
+  // The example on the home page's "How it works" (one real task from the run).
+  const ex = rows.find((r) => r.id === "express-defaults") ?? rows[0];
   const names = s.packages.map((p) => p.replace(/^(.)(.*)@(.*)$/, (_, a, b, v) => `${a.toUpperCase()}${b} ${v}`));
   benchValues = {
     median: pct(s.saved_pct.median),
@@ -93,6 +95,13 @@ function bench() {
     agent: MODEL_NAMES[s.agent_model] ?? s.agent_model,
     tokens_without: s.tokens_without.toLocaleString("en-US"),
     tokens_with: s.tokens_with.toLocaleString("en-US"),
+    // "96%": from the token totals themselves, so it matches the bar beside it.
+    fewer: `${Math.floor(100 * (1 - s.tokens_with / s.tokens_without))}%`,
+    // The "with" bar's length, as a share of the "without" bar.
+    with_w: `${((100 * s.tokens_with) / s.tokens_without).toFixed(2)}%`,
+    ex_lines: ex.lines.toLocaleString("en-US"),
+    ex_without: ex.tokens_without.toLocaleString("en-US"),
+    ex_with: ex.tokens_with.toLocaleString("en-US"),
     lu_cost: usd(s.less_usage_cost_usd),
     agent_saved: usd(s.agent_cost_saved_usd),
     rows: rows

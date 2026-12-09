@@ -61,18 +61,18 @@ export function createAdminStripe(secretKey: string | undefined): AdminStripe {
      * lookup key moved to it. New subscriptions use it; existing ones keep the
      * price they signed up at, as Stripe does.
      */
-    async getPlanPrice() {
-      const { data } = await stripe.prices.list({ lookup_keys: [PRICE_LOOKUP.hosted], active: true, limit: 1 });
+    async getPlanPrice(lookupKey = PRICE_LOOKUP.hosted) {
+      const { data } = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
       return data[0]?.unit_amount ?? null;
     },
-    async setPlanPrice(cents) {
-      const lookup = PRICE_LOOKUP.hosted;
+    async setPlanPrice(cents, plan) {
+      const lookup = plan?.lookupKey ?? PRICE_LOOKUP.hosted;
       const { data } = await stripe.prices.list({ lookup_keys: [lookup], active: true, limit: 1 });
       const current = data[0];
       if (current && current.unit_amount === cents && current.currency === "usd" && current.recurring?.interval === "month") return current.id;
       const product = typeof current?.product === "string" ? current.product : current?.product?.id;
       const price = await stripe.prices.create({
-        ...(product ? { product } : { product_data: { name: "Less Usage" } }),
+        ...(product ? { product } : { product_data: { name: plan ? `Less Usage ${plan.name}` : "Less Usage" } }),
         currency: "usd",
         unit_amount: cents,
         recurring: { interval: "month" },

@@ -2,6 +2,7 @@
 import { getJSON, type Me } from "../lib/api";
 import { $, notice } from "../lib/dom";
 import { date } from "../lib/format";
+import { isFree } from "../lib/pricing";
 import { startPublic } from "../lib/public";
 
 const OUTCOMES: Record<string, ["info" | "warn" | "bad", string, string]> = {
@@ -89,7 +90,9 @@ async function main(): Promise<void> {
     const p = me.plan;
     $("#welcome").textContent = "You’re in";
     $("#welcome-sub").textContent =
-      p?.status === "trialing" && p.trial_ends_at
+      isFree(me)
+        ? `Signed in as ${me.email}. Less Usage is free.`
+        : p?.status === "trialing" && p.trial_ends_at
         ? `Signed in as ${me.email}. Your free trial is active until ${date(p.trial_ends_at)}.`
         : p?.status === "active" || p?.status === "past_due"
           ? `Signed in as ${me.email}. Your plan is active.`

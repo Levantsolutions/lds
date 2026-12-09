@@ -9,7 +9,8 @@ Solution Architecture document (all sections, including the Changelog), and the 
 | --- | --- |
 | 1 | Models: **Claude Haiku 5.5** for bulk-read; **Claude Sonnet 5.5** for code-write *and* its self-check. Overridable per account. |
 | 2 | Pay-as-you-go = provider cost **+25%**; **$5** minimum top-up. *(Changeable on the admin area, see 7a.)* |
-| 3 | Trial starts with **no card**. **The service is free for 3 months, then $3/month.** AI usage is paid from day one: prepaid credit, or free with the customer's own AI key (included in the plan; no separate Self-host plan). No free AI usage by default; the owner can switch on a free-usage promotion on the admin area (7a). *(Replaces the earlier $3/month pooled allowance.)* |
+| 3 | ~~Trial starts with no card. The service is free for 3 months, then $3/month.~~ **Superseded 2026-12-09 (decision 16): Less Usage itself is free for now.** AI usage is paid from day one: prepaid credit, or free with the customer's own AI key (no separate Self-host plan). No free AI usage by default; the owner can switch on a free-usage promotion on the admin area (7a). |
+| 16 | **Free of charge now (owner, 2026-12-09):** *"make it free of charge as of now … the only thing that customer pays is to use our API, but if they use their API it's completely free."* The plan fee is an on/off switch on **Admin → Plans**, currently **off**. Plans (name, price, trial, what's included) are created and priced there, ready for when the switch goes on (7b). |
 | 4 | Every non-success relay response fails open with a visible one-line, plain-English notice. |
 | 5 | **No ZDR agreement with Anthropic.** FAQ and Terms describe Anthropic's standard API retention policy. Revisit later. |
 | 6 | `past_due` keeps serving during Stripe's retry window; block only on `unpaid` / `canceled`. |
@@ -110,6 +111,28 @@ store route for the add-on is closed. The console's Get Less Usage page now offe
 every customer (double-click for Claude desktop; Install from VSIX for editors), marked Available now. The
 marketplace steps for the editor extension, and what Claude's directory does accept, are in
 `docs/STORE-LISTINGS.md`. Operations (settings, rotating secrets, incidents, backups) are in `docs/RUNBOOK.md`.
+
+**2026-12-09: free of charge, Plans editor, Getting started, new home page story.**
+- **Free, with a switch.** Less Usage is free (decision 16), with the switch and a Plans editor on the admin area
+  (7b).
+- **Getting started guide.** New public page at `/getting-started/`:
+  - the four steps (account, add to your app, who does the AI work, ask), with real screenshots, one tab per app
+    and a copy button for the terminal line;
+  - linked from the home page header, footer and FAQ, from console Help, the install page and the Overview
+    checklist.
+- **Home page "How it works".** Now three pictures:
+  - a big file;
+  - a cheaper AI reads it;
+  - your AI gets just the answer.
+
+  They use one real example from the benchmark, then a before/after bar of the benchmark's token totals
+  (357,444 → 12,574, 96% fewer) and three plain promises about your files. The detailed flow diagram stays on
+  `/privacy.html`.
+- **Pricing on the home page.** Two choices: your own AI key (free) or our AI (pay as you go).
+- **Wording.** Every page and the apps now say "free" instead of trial or plan wording.
+- **Terms draft.** Its §4 was reworded the same way (draft only, migration 0018; the owner reviews and publishes).
+- **Screenshots.** The four journey screenshots that showed the trial were retaken.
+- **Handoff.** The up-to-date handoff is `docs/HANDOFF.md`.
 
 ---
 
@@ -332,23 +355,56 @@ are refused; existing accounts still sign in.)*
 
 ---
 
-## 7a. Pricing & promotions, set on the admin area (no code changes)
+## 7a. AI usage pricing & promotions, set on the admin area (no code changes)
 
-The owner (or a team member given "Change prices and promotions") changes these on **Admin → Pricing &
-promotions**, with a live preview of the website text and a confirm step. Saved values reach the website,
-customers' accounts, checkout and the relay within a minute. Stored in `app_settings` (key `pricing`).
+The owner (or a team member given "Change prices and promotions") changes these on **Admin → AI usage
+pricing**, with a live preview of the website text and a confirm step. Saved values reach the website,
+customers' accounts, checkout and the relay within two minutes. Stored in `app_settings` (key `pricing`).
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Free trial length | 90 days | New sign-ups only. 0 = no trial. Shown as "3 months". |
-| Monthly price | $3 | Every save makes Stripe charge this for **new** subscriptions (new Price, lookup key moved); existing subscribers keep theirs. If Stripe refuses, nothing is saved. The page warns when Stripe's price differs. |
 | Margin on AI usage | 25% | Customers pay the provider's price plus this. |
 | Smallest / largest top-up | $5 / $500 | |
-| Free AI usage during the trial (promotion) | $0 / month, $1 / day cap | Off at 0. When on, the owner pays the AI provider for it. |
+| Free AI usage (promotion) | $0 / month, $1 / day cap | Off at 0. While Less Usage is free it applies to everyone; with plans on, to customers in a trial. The owner pays the AI provider for it. |
+
+The trial length and monthly price moved to the Plans page (7b). `pricing.trial_days` and
+`pricing.monthly_price_cents` are kept in step with the first offered plan, both ways, so older code and
+website placeholders keep working.
 
 Every change is in the activity log with who changed what, from and to. Website text uses placeholders
 ({trial}, {trial_adj}, {price}, {margin}, {topup_min}, {topup_max}, {free_usage}) so home-page copy edited on
 the control plane follows the settings too.
+
+## 7b. Plans and the charging switch (2026-12-09)
+
+**Admin → Plans** (`/admin/plans.html`; needs "Change prices and promotions" to edit, "View finances" to look).
+Stored in `app_settings` (key `plans`) as `{ charging, plans[] }`; code in `packages/core/src/plans.ts` and
+`packages/core/src/admin/plans.ts`; migration 0017.
+
+- **Charge for plans: Off (now).** Less Usage is free for everyone:
+  - the relay skips the plan check;
+  - sign-up creates no subscription and no Stripe trial;
+  - an own-AI-key licence is issued to any active account (7 days, renewed daily by the app);
+  - checkout for a plan answers "Less Usage is free";
+  - the free-AI-usage promotion, if switched on, applies to everyone.
+
+  Customers pay only for AI work through Less Usage, from prepaid credit.
+- **On.** Customers need a plan to use Less Usage's AI:
+  - new sign-ups start the first offered plan's trial;
+  - others choose a plan on **Billing**;
+  - a plan's trial is only for someone who has never had a plan.
+- **Plans** (up to 6): name, a fixed code, one line, monthly price, free-trial days, what's included (up to 8
+  lines), offered or not, and order.
+  - The first offered plan is the one new customers start on.
+  - Saving sends each offered plan's price to Stripe (lookup key `lessusage_hosted_monthly` for `standard`,
+    `lessusage_plan_<code>` for others). If Stripe refuses, nothing is saved.
+  - A plan with customers on it can't be deleted; untick "Offered" instead.
+- **Switching off doesn't cancel subscriptions already in Stripe.** Cancel those in Stripe if wanted.
+- **The website follows the switch.** The pages are written for "free"; the wording marked `data-if-paid`
+  replaces `data-if-free` when charging is on, and the home page lists the offered plans.
+- **Timing.** A change shows within about two minutes: 30 s server cache plus 60 s browser cache on
+  `/api/site`.
+- **Tests.** `tests/integration/plans.test.ts`.
 
 ## 7. Billing flow — Stripe, **TEST MODE ONLY**
 

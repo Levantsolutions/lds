@@ -70,7 +70,8 @@ describe("licences", () => {
     const [body, sig] = token.split(".") as [string, string];
     const forged = Buffer.from(JSON.stringify({ ...payload, exp: payload.exp + 365 * 86_400 })).toString("base64url");
     expect(verifyLicense(keys.publicJwk, `${forged}.${sig}`, now)).toBeNull();
-    expect(verifyLicense(keys.publicJwk, `${body}.${sig.slice(0, -2)}AA`, now)).toBeNull();
+    const tampered = `${sig.slice(0, -2)}${sig.endsWith("AA") ? "BB" : "AA"}`; // always differs from the real signature
+    expect(verifyLicense(keys.publicJwk, `${body}.${tampered}`, now)).toBeNull();
     expect(verifyLicense(licenseKeysFrom(OTHER).publicJwk, token, now)).toBeNull();
     expect(verifyLicense(keys.publicJwk, token, new Date(now.getTime() + 2 * DAY))).toBeNull(); // expired
     expect(verifyLicense(keys.publicJwk, "nonsense", now)).toBeNull();

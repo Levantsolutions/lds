@@ -3,14 +3,15 @@
  * page wording, announcement banner, menu links), and one cookie-free
  * page-view beacon.
  */
-import { h } from "./dom";
-import { FALLBACK_PRICING, applyPricing, fillTemplate, hasFreeUsage, hasTrial, type Pricing } from "./pricing";
+import { h, svg } from "./dom";
+import { FALLBACK_PRICING, applyPlanMode, applyPricing, dollars, fillTemplate, hasFreeUsage, hasTrial, isFree, trialLength, type Plans, type Pricing } from "./pricing";
 
 interface SiteData {
   header: { href: string; title: string }[];
   footer: { href: string; title: string }[];
   content: Record<string, string>;
   pricing?: Pricing;
+  plans?: Plans;
 }
 
 const safeLink = (href: string) => /^\/(?![/\\])/.test(href) || /^https:\/\//i.test(href);
@@ -35,7 +36,11 @@ export async function applySite(): Promise<void> {
     const v = s.content[el.dataset.content!];
     if (v) el.textContent = fillTemplate(v, pricing);
   }
-  pricingWording(pricing);
+  // The pages are written for "free"; plans switched on swaps the wording.
+  const free = s.plans ? isFree(s) : true;
+  applyPlanMode(free);
+  pricingWording(pricing, free);
+  if (!free && s.plans) planCards(s.plans, pricing);
   const banner = s.content["banner.text"];
   if (banner) {
     const tone = ["info", "good", "warn"].includes(s.content["banner.tone"] ?? "") ? s.content["banner.tone"] : "info";
@@ -46,7 +51,7 @@ export async function applySite(): Promise<void> {
   const head = document.querySelector(".site-head");
   if (head && s.header.length) {
     const nav = h("nav", { class: "site-nav", "aria-label": "Pages" }, ...s.header.map((l) => h("a", { href: l.href }, l.title)));
-    head.querySelector(".head-link")?.before(nav);
+    (head.querySelector(".head-links") ?? head.querySelector(".head-link"))?.before(nav);
   }
   const foot = document.querySelector(".site-foot");
   if (foot) {
@@ -58,9 +63,16 @@ export async function applySite(): Promise<void> {
   }
 }
 
-/** One page view: the path, the referring site, the time zone and screen width. No cookies or identifiers. */
 /** Sentences that change shape, not just numbers, with the settings. */
-function pricingWording(p: Pricing): void {
+function pricingWording(p: Pricing, free: boolean): void {
+  if (free) {
+    // A monthly promotion: the first few dollars of AI work are on us.
+    const promo = document.getElementById("price-free-usage");
+    if (promo) promo.hidden = !hasFreeUsage(p);
+    const ours = document.getElementById("term-ours");
+    if (ours && hasFreeUsage(p)) ours.textContent = fillTemplate("With our AI, the first {free_usage} of AI work each month is free. After that, prepaid credit at the AI provider’s price + {margin}.", p);
+    return;
+  }
   const trial = document.getElementById("term-trial");
   if (trial && !hasTrial(p)) trial.textContent = "No card needed to sign up.";
   const usage = document.getElementById("term-usage");
@@ -71,6 +83,39 @@ function pricingWording(p: Pricing): void {
   if (title && !hasTrial(p) && !title.dataset.tpl?.includes("{")) title.textContent = "Get started";
 }
 
+const check = () =>
+  svg("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, svg("path", { d: "m5 12.5 4.5 4.5L19 7.5" }));
+
+/** While plans are charged for: one card per plan on offer, as set on the admin area's Plans page. */
+function planCards(plans: Plans, p: Pricing): void {
+  const box = document.getElementById("plan-cards");
+  if (!box || !plans.plans.length) return;
+  const line = (text: string) => h("li", {}, check(), h("span", {}, text));
+  box.replaceChildren(
+    ...plans.plans.map((plan) =>
+      h(
+        "div",
+        { class: "card card-pad price-card" },
+        h("div", { class: "price-tag" }, plan.name),
+        h("div", { class: "price-main" }, h("span", { class: "price" }, dollars(plan.monthly_price_cents)), " ", h("span", { class: "per" }, "a month")),
+        plan.description ? h("p", { class: "price-desc" }, plan.description) : null,
+        h(
+          "ul",
+          { class: "terms" },
+          plan.trial_days > 0 ? line(`Free for the first ${trialLength(plan.trial_days)}. No card needed to start.`) : null,
+          ...plan.features.map(line),
+          line(fillTemplate("AI work: prepaid credit at the AI provider’s price + {margin}, or free with your own AI key.", p)),
+          line("Cancel any time from your account."),
+        ),
+        h("a", { class: "btn btn-primary", href: "#start" }, plan.trial_days > 0 ? "Start free" : "Start now"),
+      ),
+    ),
+  );
+  const fallback = document.getElementById("plan-fallback");
+  if (fallback) fallback.hidden = true;
+}
+
+/** One page view: the path, the referring site, the time zone and screen width. No cookies or identifiers. */
 export function countView(): void {
   try {
     if (navigator.doNotTrack === "1" || (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) return;

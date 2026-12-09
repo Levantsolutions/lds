@@ -97,7 +97,7 @@ export function recentTable(rows: Summary["recent"], opts: { empty: string }): H
           h("td", { class: "num" }, r.ok ? tokens(r.input_units) : "—"),
           h("td", { class: "num" }, r.ok ? tokens(r.output_units) : "—"),
           h("td", { class: "num" }, r.ok ? tokens(Math.max(0, r.input_units - r.output_units)) : "—"),
-          h("td", { class: "num" }, r.funding === "trial" ? "Free (trial)" : money(r.cost_micros, { precise: true })),
+          h("td", { class: "num" }, r.funding === "trial" ? "Free" : money(r.cost_micros, { precise: true })),
           h("td", {}, r.ok ? h("span", { class: "badge badge-good" }, "Done") : h("span", { class: "badge badge-warn", title: "Your coding tool did this step itself. You weren't charged." }, `Stepped aside · ${REASONS[r.error_code ?? ""] ?? "not completed"}`)),
         ),
       ),

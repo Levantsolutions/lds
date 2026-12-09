@@ -220,7 +220,7 @@ class Extension {
     updateConfig({ provider_key: key.trim() });
     forgetLicense();
     const pick = await vscode.window.showInformationMessage(
-      `Less Usage will now use your own ${PROVIDER_NAMES[provider]} key on this computer. Files go straight to ${PROVIDER_NAMES[provider]}; Less Usage only checks once a day that your plan is active.`,
+      `Less Usage will now use your own ${PROVIDER_NAMES[provider]} key on this computer. Files go straight to ${PROVIDER_NAMES[provider]}; Less Usage only checks once a day that your account is active.`,
       "Open the Your own AI key page",
     );
     if (pick) void vscode.env.openExternal(vscode.Uri.parse(`${SITE}/app/selfhost.html`));

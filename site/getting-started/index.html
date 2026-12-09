@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Getting started · Less Usage</title>
+  <meta name="description" content="Set up Less Usage in about two minutes: create your free account, add it to your AI app, choose who does the AI work, and ask your AI as usual.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles/site.css">
+  <script type="module" src="/scripts/guide.js"></script>
+</head>
+<body>
+  <div class="band">
+    <div class="wrap">
+      <header class="site-head">
+        <a class="brand" href="/" aria-label="Less Usage home">
+          <!-- @include brand-mark -->
+        </a>
+        <div class="head-links"><a class="head-link" href="/">Home</a><a class="head-link head-cta" href="/app/" id="head-link">Sign in</a></div>
+      </header>
+      <section class="hero guide-hero">
+        <div>
+          <div class="eyebrow">Getting started</div>
+          <h1>Set up Less Usage in about two minutes</h1>
+          <p class="lede">Four steps, and nothing to type or copy. <span data-if-free>Less Usage is free, and with your own AI key it costs nothing at all.</span><span data-if-paid hidden>No card needed to start.</span></p>
+          <div class="guide-ctas">
+            <a class="btn btn-primary btn-lg" href="/#start" id="cta-start">Create your free account</a>
+            <a class="guide-alt" href="/app/" id="cta-console">Already signed up? Open your account</a>
+          </div>
+        </div>
+        <nav class="panel guide-map" aria-label="The four steps">
+          <ol>
+            <li><a href="#step-1"><span class="g-num">1</span><span><strong>Create your free account</strong><small>Google or email, about 30 seconds</small></span></a></li>
+            <li><a href="#step-2"><span class="g-num">2</span><span><strong>Add Less Usage to your app</strong><small>Download, open, click Allow</small></span></a></li>
+            <li><a href="#step-3"><span class="g-num">3</span><span><strong>Choose who does the AI work</strong><small>Our AI, or your own key for free</small></span></a></li>
+            <li><a href="#step-4"><span class="g-num">4</span><span><strong>Ask your AI as usual</strong><small>Then see what you saved</small></span></a></li>
+          </ol>
+        </nav>
+      </section>
+    </div>
+  </div>
+
+  <main class="wrap guide">
+    <section class="g-step" id="step-1" aria-labelledby="s1-title">
+      <div class="g-head"><span class="g-num g-num-lg">1</span><div><h2 id="s1-title">Create your free account</h2><p>Continue with Google, or with your email address. <span data-if-free>No card needed.</span><span data-if-paid hidden>No card needed to start.</span></p></div></div>
+      <div class="g-body g-split">
+        <div class="g-text">
+          <ol class="g-list">
+            <li>Go to the <a href="/#start">sign-up box</a> on the home page.</li>
+            <li>Click <strong>Continue with Google</strong>, or type your email and click <strong>Continue with email</strong>.</li>
+            <li>You land on your account’s <strong>Overview</strong>. A short checklist shows what’s left, and ticks each step off by itself.</li>
+          </ol>
+          <a class="btn btn-primary" href="/#start">Create your free account</a>
+        </div>
+        <figure class="g-shot"><a href="/journey/start-welcome.webp"><img src="/journey/start-welcome.webp" alt="The Overview page for a new account, with the welcome checklist." loading="lazy" decoding="async" width="1400" height="1170"></a><figcaption>Your account’s Overview, with the welcome checklist</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="g-step" id="step-2" aria-labelledby="s2-title">
+      <div class="g-head"><span class="g-num g-num-lg">2</span><div><h2 id="s2-title">Add Less Usage to your app</h2><p>Pick the app you use. You can add more later.</p></div></div>
+      <div class="g-body">
+        <div class="j-tabs g-tabs" role="tablist" aria-label="Your AI app" hidden>
+          <button type="button" role="tab" id="gt-desktop" aria-controls="gp-desktop" aria-selected="true">Claude desktop</button>
+          <button type="button" role="tab" id="gt-editor" aria-controls="gp-editor" aria-selected="false" tabindex="-1">VS Code, Cursor or Windsurf</button>
+          <button type="button" role="tab" id="gt-cli" aria-controls="gp-cli" aria-selected="false" tabindex="-1">Claude Code in a terminal</button>
+        </div>
+
+        <div class="g-panel" role="tabpanel" id="gp-desktop" aria-labelledby="gt-desktop">
+          <h3 class="g-panel-title">Claude desktop <span class="g-sub">Mac and Windows</span></h3>
+          <ol class="g-list">
+            <li><a class="btn btn-primary" href="/downloads/less-usage.mcpb" download>Download for Claude desktop</a></li>
+            <li><strong>Double-click</strong> the downloaded file, or drag it into the Claude window. Claude asks you to confirm because the add-on isn’t code-signed yet. Click <strong>Install</strong>.</li>
+            <li><strong>Pick the project folders</strong> Less Usage may read. It never reads anything else, or files that usually hold passwords.</li>
+            <li>Your browser opens a Less Usage page that says exactly what you’re connecting. Click <strong>Allow</strong>. Done.</li>
+          </ol>
+        </div>
+
+        <div class="g-panel" role="tabpanel" id="gp-editor" aria-labelledby="gt-editor">
+          <h3 class="g-panel-title">VS Code, Cursor or Windsurf <span class="g-sub">Also covers Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cline, Kiro and Antigravity on the same computer</span></h3>
+          <ol class="g-list">
+            <li><a class="btn btn-primary" href="/downloads/less-usage.vsix" download>Download for your editor</a></li>
+            <li>In your editor, open the <strong>Extensions</strong> panel, click the <strong>⋯</strong> menu at its top, choose <strong>Install from VSIX…</strong> and pick the downloaded file.</li>
+            <li>Click <strong>Connect</strong>. Less Usage shows which other AI apps it found on your computer; tick the ones to include.</li>
+            <li>Your browser opens a Less Usage page. Click <strong>Allow</strong>. Done.</li>
+          </ol>
+        </div>
+
+        <div class="g-panel" role="tabpanel" id="gp-cli" aria-labelledby="gt-cli">
+          <h3 class="g-panel-title">Claude Code in a terminal <span class="g-sub">Mac, Linux, or Windows with Git Bash</span></h3>
+          <div class="g-split">
+            <ol class="g-list">
+              <li>Open a terminal and run this one line:
+                <div class="copy g-copy"><code id="g-cli">curl -fsSL https://lessusage.netlify.app/install.sh | bash</code><button type="button" data-copy="g-cli">Copy</button></div>
+              </li>
+              <li>Your browser opens a Less Usage page. Click <strong>Allow</strong>. Done.</li>
+            </ol>
+            <figure class="g-shot"><a href="/journey/code-allow.webp"><img src="/journey/code-allow.webp" alt="The Less Usage page asking: Connect Claude Code on your Mac? With Allow and Don’t allow buttons." loading="lazy" decoding="async" width="1400" height="887"></a><figcaption>The Allow page: it names the app and what it can do</figcaption></figure>
+          </div>
+          <p class="hint">It checks every download against its checksum and sets up Claude Code if it’s installed. <a href="/install.sh">Read the script first</a> if you like.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="g-step" id="step-3" aria-labelledby="s3-title">
+      <div class="g-head"><span class="g-num g-num-lg">3</span><div><h2 id="s3-title">Choose who does the AI work</h2><p>Less Usage passes your big files to an AI model. Pick who pays for that.</p></div></div>
+      <div class="g-body">
+        <div class="price-grid g-choices">
+          <div class="card card-pad price-card price-option">
+            <div class="price-tag">Your own AI key</div>
+            <div class="price-main"><span class="price price-sm">Free</span></div>
+            <ol class="g-list g-list-sm">
+              <li>Get an API key from <strong>Anthropic</strong>, <strong>OpenAI</strong> or <strong>Google</strong>.</li>
+              <li>Add it once, on your computer:
+                <ul class="g-bullets">
+                  <li><strong>Claude desktop:</strong> Settings → Extensions → Less Usage → Configure → “Your own AI provider key”.</li>
+                  <li><strong>Editors:</strong> click <strong>Less Usage</strong> in the status bar → “Use my own AI key”.</li>
+                </ul>
+              </li>
+            </ol>
+            <p class="price-desc">Your provider bills you for the AI work directly, and your files go straight to it, never through our servers.</p>
+            <a class="btn btn-secondary" href="/app/selfhost.html">Use my own AI key</a>
+          </div>
+          <div class="card card-pad price-card price-option">
+            <div class="price-tag">Our AI</div>
+            <div class="price-main"><span class="price price-sm">Pay as you go</span></div>
+            <ol class="g-list g-list-sm">
+              <li>Open <strong>Prepaid credit</strong> in your account.</li>
+              <li data-tpl="Pick an amount, from {topup_min}, and pay by card.">Pick an amount, from $5, and pay by card.</li>
+            </ol>
+            <p class="price-desc" data-tpl="You pay only for the AI work, at the AI provider’s price + {margin}. No subscription, nothing automatic. If your credit runs out, your AI simply carries on without the savings.">You pay only for the AI work, at the AI provider’s price + 25%. No subscription, nothing automatic. If your credit runs out, your AI simply carries on without the savings.</p>
+            <a class="btn btn-primary" href="/app/wallet.html">Add credit</a>
+          </div>
+        </div>
+        <details class="card card-pad g-more">
+          <summary>Optional: pick the AI model that does the reading</summary>
+          <div class="g-split g-more-body">
+            <p>Recommended settings are already on. On the <a href="/app/models.html">AI model</a> page you can choose Anthropic, OpenAI or Google, the model, and how much effort it puts in. Change it whenever you like.</p>
+            <figure class="g-shot"><a href="/journey/start-model.webp"><img src="/journey/start-model.webp" alt="The AI model page: provider, model and effort for reading files and for writing code." loading="lazy" decoding="async" width="1400" height="1244"></a><figcaption>The AI model page</figcaption></figure>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="g-step" id="step-4" aria-labelledby="s4-title">
+      <div class="g-head"><span class="g-num g-num-lg">4</span><div><h2 id="s4-title">Ask your AI as usual</h2><p>Your AI uses Less Usage when it needs to read big files. To be sure, mention it by name.</p></div></div>
+      <div class="g-body g-split">
+        <div class="g-text">
+          <p class="g-label">Try asking:</p>
+          <ul class="g-prompts">
+            <li>“Use Less Usage to explain how sign-in works in this project.”</li>
+            <li>“Use Less Usage to find every place that sends an email.”</li>
+            <li>“Use Less Usage to write a test file for utils/dates.ts.”</li>
+          </ul>
+          <p>Each answer ends with how many tokens stayed out of the chat, and what it cost. Your <strong>Overview</strong> adds it all up: tokens and money saved, day by day.</p>
+          <a class="btn btn-secondary" href="/app/">Open my Overview</a>
+        </div>
+        <figure class="g-shot"><a href="/journey/save-overview.webp"><img src="/journey/save-overview.webp" alt="The Overview page with tokens saved, money saved, spend and a tokens-per-day chart." loading="lazy" decoding="async" width="1400" height="1630"></a><figcaption>Your Overview. Example account holding the 21 requests from our test.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="section g-help" aria-labelledby="help-title">
+      <div class="section-head">
+        <h2 id="help-title">If something isn’t working</h2>
+      </div>
+      <div class="faq">
+        <details class="card"><summary>I clicked Allow, but my app doesn’t seem to use Less Usage</summary><p>Close the app completely and open it again, then ask again, mentioning Less Usage by name. You can see every connected app, and when each was last used, on the <a href="/app/keys.html">Connected apps</a> page.</p></details>
+        <details class="card"><summary>Claude says the add-on isn’t signed</summary><p>That’s expected for now: the add-on isn’t code-signed yet. Click <strong>Install</strong> to carry on.</p></details>
+        <details class="card"><summary>My credit ran out</summary><p>Nothing breaks: your AI carries on reading files itself, as before, without the savings. <a href="/app/wallet.html">Add credit</a>, or <a href="/app/selfhost.html">use your own AI key</a> for free.</p></details>
+        <details class="card"><summary>How do I turn it off?</summary><p>Switch any app off at once on the <a href="/app/keys.html">Connected apps</a> page, or remove Less Usage from your app: in Claude desktop, Settings → Extensions → Less Usage → Uninstall; in an editor, Extensions panel → Less Usage → Uninstall. <span data-if-free>There’s no plan to cancel.</span><span data-if-paid hidden>Cancel your plan from Billing.</span></p></details>
+        <details class="card"><summary>I still need help</summary><p>Open <a href="/app/help.html">Help</a> in your account and send us a message. Our answer shows on that page.</p></details>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="guide-end">
+        <div>
+          <h2>Ready when you are</h2>
+          <p><span data-if-free>Free to start. With your own AI key, there’s nothing to pay.</span><span data-if-paid hidden>No card needed to start.</span> About two minutes from here.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="/#start">Create your free account</a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap site-foot"><nav class="foot-nav foot-static" aria-label="Help"><a href="/">Home</a><a href="/privacy.html">Your files and privacy</a></nav><span data-foot-text>© 2026 Less Usage. Payments run in Stripe’s test mode while we build; no real money moves.</span></footer>
+</body>
+</html>

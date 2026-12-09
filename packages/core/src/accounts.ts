@@ -3,9 +3,10 @@
  *
  * begin(): in one transaction, with the user's wallet row locked so two
  * requests at once can't spend the same money —
- *   1. the account is active and has a hosted plan that serves
- *      (trialing until the trial ends, active, past_due during Stripe's retry
- *      window; never unpaid or canceled);
+ *   1. the account is active and, while the owner charges for plans, has a
+ *      hosted plan that serves (trialing until the trial ends, active,
+ *      past_due during Stripe's retry window; never unpaid or canceled).
+ *      While plans are free, any active account is served;
  *   2. the per-user rate limit (a token bucket);
  *   3. money: during the trial, this month's free allowance and today's cap
  *      first, then prepaid credit; after it, prepaid credit;
@@ -41,6 +42,12 @@ export interface AccountConfig {
    * admin area), read per request, instead of the two numbers above.
    */
   allowance?: () => Promise<{ monthlyMicros: number; dailyMicros: number }>;
+  /**
+   * Whether the owner charges for plans (admin area → Plans). Off: any active
+   * account is served, and the free-usage promotion applies to everyone. When
+   * not given, plans are charged for (the original behaviour, used by tests).
+   */
+  charging?: () => Promise<boolean>;
   /** Requests per minute per user, refilled continuously. */
   ratePerMinute: number;
   /** Requests allowed in a burst. */
@@ -119,9 +126,9 @@ const MESSAGES = {
   suspended:
     "This Less Usage account is suspended, so your coding tool is working as usual, without the savings. Contact Less Usage support from your account page to find out why.",
   trialMonth:
-    "You've used this month's free trial allowance, so your coding tool is working as usual, without the savings. Add prepaid credit in your Less Usage account to keep saving tokens now, or wait for next month's allowance.",
+    "You've used this month's free AI allowance, so your coding tool is working as usual, without the savings. Add prepaid credit in your Less Usage account to keep saving tokens now, or wait for next month's allowance.",
   trialDay:
-    "You've used today's free trial allowance, so your coding tool is working as usual, without the savings. It renews tomorrow, or add prepaid credit in your Less Usage account to keep saving tokens now.",
+    "You've used today's free AI allowance, so your coding tool is working as usual, without the savings. It renews tomorrow, or add prepaid credit in your Less Usage account to keep saving tokens now.",
 };
 
 const num = (v: string | number | null | undefined) => Number(v ?? 0);
@@ -179,12 +186,17 @@ export function createAccounts(db: Db, cfg: AccountConfig): Accounts {
         if (!account) throw new RelayError("unauthorized");
         if (account.status !== "active") throw new RelayError("unauthorized", MESSAGES.suspended);
 
-        const { rows: subs } = await q.query<{ status: string; trial_active: boolean }>(
-          "SELECT status, (trial_ends_at IS NULL OR trial_ends_at > now()) AS trial_active FROM subscriptions WHERE user_id = $1 AND plan = 'hosted'",
-          [userId],
-        );
-        const sub = subs[0];
-        if (!sub || !SERVING.has(sub.status) || (sub.status === "trialing" && !sub.trial_active)) throw new RelayError("subscription_inactive");
+        const charging = cfg.charging ? await cfg.charging() : true;
+        let trialing = false;
+        if (charging) {
+          const { rows: subs } = await q.query<{ status: string; trial_active: boolean }>(
+            "SELECT status, (trial_ends_at IS NULL OR trial_ends_at > now()) AS trial_active FROM subscriptions WHERE user_id = $1 AND plan = 'hosted'",
+            [userId],
+          );
+          const sub = subs[0];
+          if (!sub || !SERVING.has(sub.status) || (sub.status === "trialing" && !sub.trial_active)) throw new RelayError("subscription_inactive");
+          trialing = sub.status === "trialing";
+        }
 
         await rateLimit(q, userId);
 
@@ -195,7 +207,8 @@ export function createAccounts(db: Db, cfg: AccountConfig): Accounts {
         let trialMessage: string | undefined;
         let choice: { funding: Funding; room: number } | null = null;
         const allow = cfg.allowance ? await cfg.allowance() : { monthlyMicros: cfg.trialMonthlyMicros, dailyMicros: cfg.trialDailyMicros };
-        if (sub.status === "trialing" && allow.monthlyMicros > 0) {
+        // The free-usage promotion: during a plan's trial, or for everyone while plans are free.
+        if ((trialing || !charging) && allow.monthlyMicros > 0) {
           const t = await trialUse(q, userId);
           const unspent = Math.min(allow.monthlyMicros - t.month, (allow.dailyMicros || allow.monthlyMicros) - t.day);
           if (unspent - t.held >= need) choice = { funding: "trial", room: unspent - t.held };

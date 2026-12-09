@@ -51,7 +51,7 @@ const REVIEWED: Record<string, string[]> = {
   support_canned: ["id", "title", "body", "created_by", "updated_at"],
   support_messages: ["id", "ticket_id", "author_id", "from_staff", "internal", "body", "created_at"],
   support_tickets: ["id", "number", "user_id", "subject", "category", "status", "priority", "assigned_to", "created_at", "updated_at", "closed_at"],
-  subscriptions: ["id", "user_id", "plan", "status", "stripe_subscription_id", "trial_ends_at", "current_period_end", "cancel_at_period_end", "created_at", "updated_at", "stripe_event_at", "has_payment_method"],
+  subscriptions: ["id", "user_id", "plan", "status", "stripe_subscription_id", "trial_ends_at", "current_period_end", "cancel_at_period_end", "created_at", "updated_at", "stripe_event_at", "has_payment_method", "price_plan"],
   usage_events: [
     "id", "user_id", "api_key_id", "ts", "mode", "provider", "model", "status", "error_code", "funding",
     "input_units", "output_units", "thinking_units", "chunks", "calls", "provider_cost_micros", "cost_micros",

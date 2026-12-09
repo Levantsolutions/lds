@@ -1,30 +1,20 @@
 /**
- * Pricing & promotions: the trial length, the monthly price, free AI usage
- * during the trial, top-up limits and the usage margin. Saved values show on
- * the website, in customers' accounts, at checkout and in the relay within a
- * minute; nothing else needs changing.
+ * AI usage pricing: the margin on AI work done through Less Usage, credit
+ * top-up limits, and the free-AI-usage promotion. Plan prices and free trials
+ * are on the Plans page. Saved values show on the website, in customers'
+ * accounts, at checkout and in the relay within a minute.
  */
 import { h, notice, toast } from "../lib/dom";
 import { dateTime } from "../lib/format";
 import { actionButton, api, can, card, failed, fieldEl, pad, pageHead, startAdmin, view } from "../lib/admin";
-import { dollars, fillTemplate, hasFreeUsage, hasTrial, type Pricing } from "../lib/pricing";
+import { dollars, fillTemplate, hasFreeUsage, type Pricing } from "../lib/pricing";
 
 type Field = { key: keyof Pricing; label: string; hint: string; unit: "usd" | "days" | "percent" };
 
 const GROUPS: { title: string; sub: string; fields: Field[] }[] = [
   {
-    title: "Free trial",
-    sub: "How long new customers use Less Usage for free. It applies to people who sign up from now on.",
-    fields: [{ key: "trial_days", label: "Free trial length, in days", hint: "90 days shows as “3 months”. 0 means no free trial.", unit: "days" }],
-  },
-  {
-    title: "Plan price",
-    sub: "What customers pay each month after the trial. New subscriptions use the new price; people already subscribed keep the price they signed up at.",
-    fields: [{ key: "monthly_price_cents", label: "Monthly price, in US dollars", hint: "For example 3 or 2.50.", unit: "usd" }],
-  },
-  {
     title: "AI usage",
-    sub: "Customers pay for the AI work from prepaid credit (or use their own AI key, which you don't bill for).",
+    sub: "Customers pay for AI work done through Less Usage from prepaid credit. With their own AI key, you don’t bill them for anything.",
     fields: [
       { key: "usage_margin_percent", label: "Margin on AI usage, in percent", hint: "25 means customers pay the AI provider’s price plus 25%.", unit: "percent" },
       { key: "topup_min_cents", label: "Smallest credit top-up, in US dollars", hint: "", unit: "usd" },
@@ -32,10 +22,10 @@ const GROUPS: { title: string; sub: string; fields: Field[] }[] = [
     ],
   },
   {
-    title: "Promotion: free AI usage during the trial",
-    sub: "Off when 0. When on, you pay the AI provider for this usage yourself, up to these amounts per customer.",
+    title: "Promotion: free AI usage",
+    sub: "Off when 0. When on, each customer gets this much AI work free while Less Usage is free (or during a plan’s free trial, when you charge for plans). You pay the AI provider for it yourself.",
     fields: [
-      { key: "trial_free_usage_monthly_cents", label: "Free AI usage per month during the trial, in US dollars", hint: "0 = none (customers pay for AI usage from day one).", unit: "usd" },
+      { key: "trial_free_usage_monthly_cents", label: "Free AI usage per customer per month, in US dollars", hint: "0 = none (customers pay for AI usage from day one).", unit: "usd" },
       { key: "trial_free_usage_daily_cents", label: "Most of it per day, in US dollars", hint: "Stops one customer using a whole month’s amount in a day.", unit: "usd" },
     ],
   },
@@ -53,11 +43,9 @@ function fromInput(f: Field, raw: string): number | null {
 /** How the website will read with these values. */
 function preview(p: Pricing): HTMLElement {
   const lines = [
-    hasTrial(p) ? fillTemplate("Start your free {trial_adj} trial · Less Usage is free for {trial}. No card needed.", p) : "No free trial: customers start paying for the plan straight away.",
     hasFreeUsage(p)
-      ? fillTemplate("{free_usage} of AI work included each month of the trial (up to ", p) + dollars(p.trial_free_usage_daily_cents) + " a day). Beyond that, prepaid credit or their own AI key."
-      : fillTemplate("They pay only for the AI work: prepaid credit (the AI provider’s price + {margin}), or free with their own AI key.", p),
-    fillTemplate(hasTrial(p) ? "Then {price} a month." : "{price} a month.", p),
+      ? fillTemplate("{free_usage} of AI work free each month (up to ", p) + dollars(p.trial_free_usage_daily_cents) + " a day). Beyond that, prepaid credit, or free with their own AI key."
+      : fillTemplate("Customers pay only for AI work through Less Usage: prepaid credit at the AI provider’s price + {margin}. With their own AI key, it’s free.", p),
     fillTemplate("Credit top-ups from {topup_min} to {topup_max}.", p),
   ];
   return h("ul", { class: "bullets" }, ...lines.map((l) => h("li", {}, l)));
@@ -117,7 +105,7 @@ async function main(): Promise<void> {
           after: load,
           confirm: {
             title: "Publish these prices?",
-            body: "Visitors and customers see them within a minute. A new monthly price applies to new subscriptions only; existing subscribers keep theirs. Everything is recorded in the activity log.",
+            body: "Visitors and customers see them within a minute. Everything is recorded in the activity log.",
             yes: "Publish",
           },
         },
@@ -127,18 +115,10 @@ async function main(): Promise<void> {
           "div",
           { class: "stack" },
           pageHead(
-            "Pricing & promotions",
-            `Change prices and promotions here, at any time, without any code. ${r.updated_at ? `Last changed ${dateTime(r.updated_at)}${r.updated_by ? ` by ${r.updated_by}` : ""}.` : "These are the starting values; nothing has been changed yet."}`,
+            "AI usage pricing",
+            `What customers pay for AI work done through Less Usage, and promotions. Plan prices and free trials are on the Plans page. ${r.updated_at ? `Last changed ${dateTime(r.updated_at)}${r.updated_by ? ` by ${r.updated_by}` : ""}.` : "These are the starting values; nothing has been changed yet."}`,
             editable ? save : null,
           ),
-          r.stripe ? null : h("p", { class: "hint" }, "Payments aren’t switched on yet. A new price is sent to Stripe when they are."),
-          r.stripe_price_cents != null && r.stripe_price_cents !== current.monthly_price_cents
-            ? notice(
-                "warn",
-                `Stripe charges new subscribers ${dollars(r.stripe_price_cents)} a month`,
-                `This page says ${dollars(current.monthly_price_cents)}. Press “Save and publish” to make Stripe charge ${dollars(current.monthly_price_cents)}. People already subscribed keep their price.`,
-              )
-            : null,
           card("How it will read on the website", "Updates as you type.", pad(previewBox)),
           ...cards,
         ),

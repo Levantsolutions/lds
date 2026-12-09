@@ -14,6 +14,7 @@
  * When sign-in doesn't complete, the person lands back on the home page with
  * ?auth=<reason>, and the page explains it in plain words.
  */
+import { loadPlans, publicPlans } from "./plans";
 import { loadPricing, publicPricing } from "./pricing-settings";
 import { loadFeatures } from "./features";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -103,6 +104,8 @@ export interface AuthDeps {
    * opens billing, and sign-in carries on.
    */
   onSignedUp?: (userId: string) => Promise<unknown>;
+  /** Whether the owner charges for plans (admin area → Plans). Not given: charged (tests). */
+  charging?: () => Promise<boolean>;
 }
 
 export interface AuthMeta {
@@ -191,11 +194,17 @@ export function createAuthRoutes(deps: AuthDeps) {
       const claims = await oidc.exchange(code, state.v, state.n);
       const ipHash = meta.ip && deps.pepper ? hashIp(meta.ip, deps.pepper) : null;
       // The trial length is set on the admin area's Pricing & promotions page (the environment's value until then).
-      const trialDays = (await db.query("SELECT 1 FROM app_settings WHERE key = 'pricing'")).rows.length ? (await loadPricing(db)).trial_days : config.trialDays;
+      // While Less Usage is free (admin area → Plans), there's no trial and no plan to set up.
+      const charging = deps.charging ? await deps.charging() : true;
+      const trialDays = !charging
+        ? null
+        : (await db.query("SELECT 1 FROM app_settings WHERE key = 'pricing'")).rows.length
+          ? (await loadPricing(db)).trial_days
+          : config.trialDays;
       const result = await signIn(db, claims, { trialDays, ipHash });
       if (!result.ok) return fail(result.reason);
       log.user_id = result.userId;
-      if (result.created && deps.onSignedUp) {
+      if (result.created && charging && deps.onSignedUp) {
         const done = deps.onSignedUp(result.userId).then(() => true, () => false);
         const inTime = await Promise.race([done, new Promise<false>((r) => setTimeout(() => r(false), 5_000).unref?.())]);
         if (!inTime) log.error_code = "billing_setup_deferred";
@@ -291,6 +300,8 @@ export function createAuthRoutes(deps: AuthDeps) {
         : null,
       // Prices and promotions from the admin area, so every page shows the current ones.
       pricing: publicPricing(await loadPricing(db)),
+      // Whether Less Usage charges for plans right now, and the plans on offer.
+      plans: deps.charging ? publicPlans(await loadPlans(db)) : { charging: true, plans: [] },
       // The owner's switches, so the console shows only what's on.
       features: await loadFeatures(db),
       // Live Stripe keys are refused at start-up, so payments are always in test mode in this build.

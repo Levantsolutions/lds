@@ -60,6 +60,8 @@ export interface SubscriptionSnapshot {
   hasPaymentMethod: boolean;
   userId: string | null;
   plan: Plan | null;
+  /** Which of the owner's plans (admin area → Plans) this subscription is for. */
+  pricePlan?: string | null;
 }
 
 export type CheckoutRequest = {
@@ -68,11 +70,22 @@ export type CheckoutRequest = {
   /** When the person ticked "I've read the no-refunds notice" (ISO time). */
   ackAt: string;
   returnUrl: string;
-} & ({ purpose: "card"; subscriptionId: string } | { purpose: "plan" } | { purpose: "selfhost" } | { purpose: "topup"; amountCents: number });
+} & (
+  | { purpose: "card"; subscriptionId: string }
+  | { purpose: "plan"; pricePlan?: { id: string; lookupKey: string; trialDays: number } }
+  | { purpose: "selfhost" }
+  | { purpose: "topup"; amountCents: number }
+);
+
+/** One of the owner's plans, as Stripe needs it: its id and its price's lookup key. */
+export interface StripePlanRef {
+  id: string;
+  lookupKey: string;
+}
 
 export interface BillingGateway {
   createCustomer(userId: string, email: string): Promise<string>;
-  createTrialSubscription(customerId: string, userId: string, trialEnd: Date): Promise<SubscriptionSnapshot>;
+  createTrialSubscription(customerId: string, userId: string, trialEnd: Date, plan?: StripePlanRef): Promise<SubscriptionSnapshot>;
   createCheckoutSession(r: CheckoutRequest): Promise<{ id: string; clientSecret: string }>;
   setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean): Promise<SubscriptionSnapshot>;
   createPortalSession(customerId: string, returnUrl: string): Promise<string>;
@@ -97,6 +110,7 @@ export function snapshotOf(sub: Stripe.Subscription): SubscriptionSnapshot {
     hasPaymentMethod: Boolean(sub.default_payment_method),
     userId: sub.metadata?.user_id || null,
     plan: plan === "hosted" || plan === "self_host" ? plan : null,
+    pricePlan: /^[a-z0-9][a-z0-9-]{1,31}$/.test(sub.metadata?.price_plan ?? "") ? sub.metadata!.price_plan! : null,
   };
 }
 
@@ -113,8 +127,8 @@ export function createStripeGateway(cfg: StripeGatewayConfig): BillingGateway {
   // Cached for a few minutes: the owner can change the plan price from the admin area.
   const prices = new Map<string, { id: string; at: number }>();
 
-  async function priceId(plan: Plan): Promise<string> {
-    const key = PRICE_LOOKUP[plan];
+  async function priceId(planOrKey: Plan | string): Promise<string> {
+    const key = planOrKey === "hosted" || planOrKey === "self_host" ? PRICE_LOOKUP[planOrKey] : planOrKey;
     const cached = prices.get(key);
     if (cached && Date.now() - cached.at < 5 * 60_000) return cached.id;
     const { data } = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
@@ -138,16 +152,16 @@ export function createStripeGateway(cfg: StripeGatewayConfig): BillingGateway {
       return c.id;
     },
 
-    async createTrialSubscription(customerId, userId, trialEnd) {
+    async createTrialSubscription(customerId, userId, trialEnd, plan) {
       const sub = await stripe.subscriptions.create(
         {
           customer: customerId,
-          items: [{ price: await priceId("hosted") }],
+          items: [{ price: await priceId(plan?.lookupKey ?? "hosted") }],
           trial_end: Math.floor(trialEnd.getTime() / 1000),
           // No card yet: if none is added before the trial ends, Stripe ends the subscription.
           trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
           payment_settings: { save_default_payment_method: "on_subscription" },
-          metadata: { user_id: userId, plan: "hosted" },
+          metadata: { user_id: userId, plan: "hosted", ...(plan ? { price_plan: plan.id } : {}) },
         },
         { idempotencyKey: `trial:${userId}` },
       );
@@ -173,6 +187,18 @@ export function createStripeGateway(cfg: StripeGatewayConfig): BillingGateway {
           currency: "usd",
           allowed_payment_method_types: ["card"],
           setup_intent_data: { metadata: { ...metadata, subscription_id: r.subscriptionId } },
+        };
+      } else if (r.purpose === "plan" && r.pricePlan) {
+        const p = r.pricePlan;
+        params = {
+          ...common,
+          metadata: { ...metadata, price_plan: p.id },
+          mode: "subscription",
+          line_items: [{ price: await priceId(p.lookupKey), quantity: 1 }],
+          subscription_data: {
+            metadata: { user_id: r.userId, plan: "hosted", price_plan: p.id },
+            ...(p.trialDays > 0 ? { trial_period_days: p.trialDays } : {}),
+          },
         };
       } else if (r.purpose === "plan" || r.purpose === "selfhost") {
         const plan = r.purpose === "plan" ? "hosted" : "self_host";

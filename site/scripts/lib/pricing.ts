@@ -1,5 +1,5 @@
 /**
- * Prices and promotions as set on the admin area's Pricing & promotions page.
+ * Prices and promotions as set on the admin area's Plans and AI usage pricing pages.
  * Pages never write a price themselves: they take it from here, so a change
  * there shows everywhere without touching code.
  *
@@ -76,6 +76,37 @@ export function applyPricing(p: Pricing, root: ParentNode = document): void {
 /** One plain sentence about how AI usage is paid for, used on several pages. */
 export function usageSentence(p: Pricing): string {
   return `AI usage is paid as you go: from prepaid credit at the AI provider’s price + ${p.usage_margin_percent}%, or with your own AI key, billed by your provider directly.`;
+}
+
+/** One of the owner's plans (admin area → Plans). */
+export interface PlanDef {
+  id: string;
+  name: string;
+  description: string;
+  monthly_price_cents: number;
+  trial_days: number;
+  features: string[];
+  active: boolean;
+}
+
+/** Whether Less Usage charges for plans, and the plans on offer. */
+export interface Plans {
+  charging: boolean;
+  plans: PlanDef[];
+}
+
+/** Less Usage is free right now: no plan to pay for, only AI work through Less Usage. */
+export function isFree(x: { plans?: Plans }): boolean {
+  return x.plans ? !x.plans.charging : false;
+}
+
+/**
+ * Shows or hides wording that depends on whether Less Usage is free:
+ * data-if-free shows only while it's free, data-if-paid only while plans are charged for.
+ */
+export function applyPlanMode(free: boolean, root: ParentNode = document): void {
+  for (const el of root.querySelectorAll<HTMLElement>("[data-if-free]")) el.hidden = !free;
+  for (const el of root.querySelectorAll<HTMLElement>("[data-if-paid]")) el.hidden = free;
 }
 
 /** The settings that came with /api/me (or the fallback while they load). */

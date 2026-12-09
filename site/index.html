@@ -19,7 +19,7 @@
         <a class="brand" href="/" aria-label="Less Usage home">
           <!-- @include brand-mark -->
         </a>
-        <a class="head-link" href="#start" id="head-link">Sign in</a>
+        <div class="head-links"><a class="head-link" href="/getting-started/">Getting started</a><a class="head-link head-cta" href="#start" id="head-link">Sign in</a></div>
       </header>
       <section class="hero">
         <div>
@@ -32,8 +32,10 @@
         <div class="panel" id="start" tabindex="-1">
           <div id="auth-message"></div>
           <div id="signed-out">
-            <h2 data-content="home.trial_title" data-tpl="Start your free {trial_adj} trial">Start your free 3-month trial</h2>
-            <p class="sub" data-content="home.trial_sub">No card needed. Set up in about two minutes.</p>
+            <h2 data-if-free data-content="home.free_title">Get started free</h2>
+            <p class="sub" data-if-free data-content="home.free_sub">No card needed. Set up in about two minutes.</p>
+            <h2 data-if-paid hidden data-content="home.trial_title" data-tpl="Start your free {trial_adj} trial">Start your free 3-month trial</h2>
+            <p class="sub" data-if-paid hidden data-content="home.trial_sub">No card needed. Set up in about two minutes.</p>
             <div class="panel-stack">
               <a class="btn btn-primary btn-lg btn-block" id="google" href="/api/auth/login?connection=google-oauth2&amp;screen_hint=signup">Continue with Google</a>
               <div class="divider">or</div>
@@ -46,12 +48,15 @@
                 <button class="btn btn-secondary btn-block" type="submit">Continue with email</button>
               </form>
               <p class="switch">Already have an account? <a href="/api/auth/login?screen_hint=login" id="signin-link">Sign in</a></p>
-              <ul class="terms" aria-label="Trial terms">
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-trial" data-tpl="Less Usage is free for {trial}. No card needed.">Less Usage is free for 3 months. No card needed.</span></li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-usage" data-tpl="You pay only for the AI work: from prepaid credit (the AI provider’s price + {margin}), or free with your own AI key.">You pay only for the AI work: from prepaid credit (the AI provider’s price + 25%), or free with your own AI key.</span></li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-after" data-tpl="Then {price} a month. Cancel any time before the trial ends and pay nothing for the plan.">Then $3 a month. Cancel any time before the trial ends and pay nothing for the plan.</span></li>
+              <ul class="terms" aria-label="What it costs">
+                <li data-if-free><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Less Usage is free. No card needed.</span></li>
+                <li data-if-free><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>With your own AI key, it’s completely free.</span></li>
+                <li data-if-free><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-ours" data-tpl="With our AI, you pay only for the AI work: prepaid credit at the AI provider’s price + {margin}.">With our AI, you pay only for the AI work: prepaid credit at the AI provider’s price + 25%.</span></li>
+                <li data-if-paid hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-trial" data-tpl="Less Usage is free for {trial}. No card needed.">Less Usage is free for 3 months. No card needed.</span></li>
+                <li data-if-paid hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-usage" data-tpl="You pay only for the AI work: from prepaid credit (the AI provider’s price + {margin}), or free with your own AI key.">You pay only for the AI work: from prepaid credit (the AI provider’s price + 25%), or free with your own AI key.</span></li>
+                <li data-if-paid hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="term-after" data-tpl="Then {price} a month. Cancel any time before the trial ends and pay nothing for the plan.">Then $3 a month. Cancel any time before the trial ends and pay nothing for the plan.</span></li>
               </ul>
-              <div class="fine"><!-- @include no-refunds --></div>
+              <div class="fine" data-if-paid hidden><!-- @include no-refunds --></div>
             </div>
           </div>
           <div id="signed-in" hidden>
@@ -70,10 +75,10 @@
     <section class="section" id="how" aria-labelledby="how-title">
       <div class="section-head">
         <h2 id="how-title">How it works</h2>
-        <p>A cheaper model reads the big file. Your agent gets only the answer. Nothing is kept.</p>
+        <p>Your AI app stops pulling whole files into its chat. A cheaper AI reads them and hands back only what’s needed.</p>
       </div>
-      <!-- @include flow-diagram -->
-      <p class="more"><a href="/privacy.html">Your files and privacy, in detail</a></p>
+      <!-- @include how-story -->
+      <p class="more"><a href="/privacy.html">See exactly where your files go, and what we never keep</a></p>
     </section>
 
     <!-- Journey showcase (site/_partials/journey.html): added here once every screenshot is in. -->
@@ -117,13 +122,41 @@
         <li>Claude desktop</li><li>Claude Code</li><li>VS Code</li><li>Cursor</li><li>Windsurf</li><li>OpenAI Codex</li><li>Gemini CLI</li><li>GitHub Copilot CLI</li><li>Cline</li><li>Kiro</li><li>Antigravity</li>
       </ul>
       <p class="hint">Choose the AI that does the reading: Anthropic, OpenAI or Google, and the model and effort, from a menu in your account.</p>
+      <p class="more"><a href="/getting-started/">Step-by-step setup for your app</a></p>
     </section>
 
     <section class="section" id="pricing" aria-labelledby="pricing-title">
       <div class="section-head">
         <h2 id="pricing-title">Simple pricing</h2>
+        <p data-if-free>Less Usage is free. You only choose who does the AI work.</p>
       </div>
-      <div class="card card-pad price-card">
+      <div class="price-grid" data-if-free>
+        <div class="card card-pad price-card price-option">
+          <div class="price-tag">Your own AI key</div>
+          <div class="price-main"><span class="price">Free</span></div>
+          <ul class="terms">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Add your Anthropic, OpenAI or Google key, and your AI provider bills you for the AI work directly.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Your files go from your computer straight to your provider, never through our servers.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Nothing to pay us. No card needed.</span></li>
+          </ul>
+          <a class="btn btn-secondary" href="#start">Get started</a>
+        </div>
+        <div class="card card-pad price-card price-option">
+          <div class="price-tag">Our AI</div>
+          <div class="price-main"><span class="price price-sm">Pay as you go</span></div>
+          <ul class="terms">
+            <li id="price-free-usage" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-tpl="The first {free_usage} of AI work each month is free.">The first $3 of AI work each month is free.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-tpl="You pay only for the AI work, at the AI provider’s price + {margin}.">You pay only for the AI work, at the AI provider’s price + 25%.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-tpl="Add prepaid credit from {topup_min}. No subscription, nothing automatic.">Add prepaid credit from $5. No subscription, nothing automatic.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>No AI key to set up. Works the moment you click Allow.</span></li>
+          </ul>
+          <a class="btn btn-primary" href="#start">Get started</a>
+        </div>
+      </div>
+      <p class="hint price-note" data-if-free>Switch between the two at any time from your account.</p>
+      <div class="fine price-fine" data-if-free><!-- @include no-refunds --></div>
+      <div class="price-grid" id="plan-cards" data-if-paid hidden></div>
+      <div class="card card-pad price-card" id="plan-fallback" data-if-paid hidden>
         <div class="price-main"><span class="price" data-tpl="{price}">$3</span> <span class="per">a month</span></div>
         <ul class="terms">
           <li data-if-trial><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-tpl="Free for the first {trial}. No card needed to start.">Free for the first 3 months. No card needed to start.</span></li>
@@ -139,7 +172,7 @@
     <section id="self-host" class="section">
       <div class="card card-pad">
       <h2>Use your own AI key</h2>
-      <p class="hint">Prefer to keep everything between you and your AI provider? Add your own Anthropic, OpenAI or Google key in the extension: your files go from your computer straight to your provider, never through our servers, and your provider bills you for the AI work directly. It’s included in the plan.</p>
+      <p class="hint">Prefer to keep everything between you and your AI provider? Add your own Anthropic, OpenAI or Google key in your app: your files go from your computer straight to your provider, never through our servers, and your provider bills you for the AI work directly. <span data-if-free>It’s completely free.</span><span data-if-paid hidden>It’s included in the plan.</span></p>
       </div>
     </section>
 
@@ -152,12 +185,13 @@
         <details class="card"><summary>Will the answers be as good?</summary><p>For questions about a file (where something is defined, what a function does, which settings exist), a smaller model gives the same facts, with line numbers so your agent can check. In our test, {{bench.correct}} of {{bench.tasks}} answers were correct. Your agent can still read any file itself whenever it needs to.</p></details>
         <details class="card"><summary>Do you store my code?</summary><p>No. Your files, questions and answers are never written to a log, a file or a database. The AI provider you choose receives the file to answer, under its own data policy. With your own AI key, your files don’t reach our servers at all.</p></details>
         <details class="card"><summary>Which AI models can I use?</summary><p>Anthropic, OpenAI or Google models, chosen from a menu in your account, with the effort level. You can change it at any time.</p></details>
-        <details class="card"><summary data-tpl="What does it cost?">What does it cost?</summary><p data-tpl="Less Usage is free for {trial}, then {price} a month. The AI work is paid from prepaid credit at the AI provider’s price + {margin}, or by your AI provider directly if you use your own key.">Less Usage is free for 3 months, then $3 a month. The AI work is paid from prepaid credit at the AI provider’s price + 25%, or by your AI provider directly if you use your own key.</p></details>
+        <details class="card"><summary>What does it cost?</summary><p data-if-free data-tpl="Less Usage itself is free. With your own AI key, it’s completely free: your AI provider bills you for the AI work directly. With our AI, you pay only for the AI work, from prepaid credit at the AI provider’s price + {margin}.">Less Usage itself is free. With your own AI key, it’s completely free: your AI provider bills you for the AI work directly. With our AI, you pay only for the AI work, from prepaid credit at the AI provider’s price + 25%.</p><p data-if-paid hidden data-tpl="Less Usage is free for {trial}, then {price} a month. The AI work is paid from prepaid credit at the AI provider’s price + {margin}, or by your AI provider directly if you use your own key.">Less Usage is free for 3 months, then $3 a month. The AI work is paid from prepaid credit at the AI provider’s price + 25%, or by your AI provider directly if you use your own key.</p></details>
+        <details class="card"><summary>How do I set it up?</summary><p>Download Less Usage for your app, open the file, sign in and click Allow. That’s it. The <a href="/getting-started/">Getting started guide</a> shows each step, for every app.</p></details>
         <details class="card"><summary>What if Less Usage is down or my credit runs out?</summary><p>Your agent carries on reading files itself, as it did before, and tells you why. Nothing breaks.</p></details>
-        <details class="card"><summary>How do I turn it off?</summary><p>Disconnect any app at once on the Connected apps page in your account, or remove the extension from your app. Cancel your plan from Plan &amp; billing.</p></details>
+        <details class="card"><summary>How do I turn it off?</summary><p>Disconnect any app at once on the Connected apps page in your account, or remove Less Usage from your app. <span data-if-free>There’s no plan to cancel.</span><span data-if-paid hidden>Cancel your plan from Billing.</span></p></details>
       </div>
     </section>
   </main>
-  <footer class="wrap site-foot"><span data-foot-text>© 2026 Less Usage. Payments run in Stripe’s test mode while we build; no real money moves.</span></footer>
+  <footer class="wrap site-foot"><nav class="foot-nav foot-static" aria-label="Help"><a href="/getting-started/">Getting started</a><a href="/privacy.html">Your files and privacy</a></nav><span data-foot-text>© 2026 Less Usage. Payments run in Stripe’s test mode while we build; no real money moves.</span></footer>
 </body>
 </html>

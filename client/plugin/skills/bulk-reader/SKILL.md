@@ -54,5 +54,5 @@ part: `Read` with `offset` and `limit` (350 lines or fewer). Then edit as usual.
 
 - `0`: the answer was printed. A one-line note on stderr shows the estimated tokens saved.
 - `2`: the command was used wrongly (for example, a wrong path). Fix it and run it again.
-- `3`: Less Usage couldn't help this time (for example, no internet connection or the trial has ended).
+- `3`: Less Usage couldn't help this time (for example, no internet connection, or the account needs attention).
   The message says why. Read the files normally; the hook lets that read through.

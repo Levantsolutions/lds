@@ -311,7 +311,7 @@ describe("trial allowance, when switched on", () => {
     const r = await send(a.key);
     expect(r.status).toBe(402);
     expect(r.json.error.code).toBe("insufficient_balance");
-    expect(r.json.error.message).toMatch(/today's free trial allowance/);
+    expect(r.json.error.message).toMatch(/today's free AI allowance/);
     expect((provider as MockAdapter).calls).toHaveLength(0);
   });
 
@@ -324,13 +324,13 @@ describe("trial allowance, when switched on", () => {
       for (let d = 1; d <= 3; d++) await spend(a.userId, $1, d);
       const r = await relay({ accountEnv: ALLOWANCE }).send(a.key);
       expect(r.status).toBe(402);
-      expect(r.json.error.message).toMatch(/this month's free trial allowance/);
+      expect(r.json.error.message).toMatch(/this month's free AI allowance/);
     } else {
       const r = await relay({ accountEnv: { ...ALLOWANCE, LESSUSAGE_TRIAL_DAILY_MICROS: String(10 * $1) } }).send(a.key);
       expect(r.status).toBe(200);
       await spend(a.userId, 3 * $1);
       const r2 = await relay({ accountEnv: { ...ALLOWANCE, LESSUSAGE_TRIAL_DAILY_MICROS: String(10 * $1) } }).send(a.key);
-      expect(r2.json.error.message).toMatch(/this month's free trial allowance/);
+      expect(r2.json.error.message).toMatch(/this month's free AI allowance/);
     }
   });
 

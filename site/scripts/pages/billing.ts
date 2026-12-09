@@ -1,8 +1,8 @@
-/** Plan & billing: the plan's state in plain words, with one clear next step. */
+/** Billing: whether there is anything to pay for, the plan's state in plain words, and one clear next step. */
 import { ApiError, getJSON, postJSON, type Me } from "../lib/api";
 import { $, h, notice, toast } from "../lib/dom";
 import { date, daysUntil } from "../lib/format";
-import { applyPricing, dollars, pricingOf } from "../lib/pricing";
+import { applyPricing, dollars, isFree, pricingOf, trialLength, type PlanDef } from "../lib/pricing";
 import { showSidePlan, startShell } from "../lib/shell";
 
 type Tone = "good" | "warn" | "bad" | "info";
@@ -57,16 +57,43 @@ async function main(): Promise<void> {
     dialog.showModal();
   }
 
+  /** The plans on offer, as cards with one button each. */
+  function choices(firstPlan: boolean): HTMLElement[] {
+    return (me.plans?.plans ?? []).map((p: PlanDef) =>
+      h(
+        "div",
+        { class: "plan-card" },
+        h("h3", {}, p.name),
+        p.description ? h("p", { class: "hint" }, p.description) : null,
+        h("p", { class: "plan-price" }, h("strong", {}, dollars(p.monthly_price_cents)), " a month"),
+        firstPlan && p.trial_days > 0 ? h("p", { class: "hint" }, `The first ${trialLength(p.trial_days)} are free. Cancel before then and pay nothing.`) : null,
+        p.features.length ? h("ul", { class: "bullets" }, ...p.features.map((f) => h("li", {}, f))) : null,
+        link(`/checkout/?purpose=plan&plan=${encodeURIComponent(p.id)}`, `Choose ${p.name}`),
+      ),
+    );
+  }
+
   function view(): View {
     const price = dollars(pricingOf(me).monthly_price_cents);
     const p = me.plan;
+    if (isFree(me)) {
+      return {
+        badge: ["good", "Free"],
+        headline: "Less Usage is free",
+        detail: "There’s no plan to pay for. You pay only for AI work done through Less Usage, from prepaid credit. With your own AI key, it costs nothing at all.",
+        actions: [link("/app/wallet.html", "Add credit"), link("/app/selfhost.html", "Use my own AI key", "btn-secondary")],
+      };
+    }
     const ended = !p || ["canceled", "incomplete_expired", "unpaid", "incomplete"].includes(p.status);
     if (ended) {
+      const offered = me.plans?.plans.length ?? 0;
       return {
-        badge: ["bad", "Not active"],
-        headline: "You don't have an active plan",
-        detail: `Your coding tool works as usual, just without the savings. Start the plan to pick up where you left off: ${price} a month, charged today and then monthly.`,
-        actions: [link("/checkout/?purpose=plan", "Start the plan")],
+        badge: ["bad", "No plan"],
+        headline: p ? "You don't have an active plan" : "Choose a plan to start saving tokens",
+        detail: offered
+          ? "Your coding tool works as usual, just without the savings. Pick a plan below to start."
+          : `Your coding tool works as usual, just without the savings. Start the plan: ${price} a month.`,
+        actions: offered ? [] : [link("/checkout/?purpose=plan", "Start the plan")],
       };
     }
     if (p.status === "trialing") {
@@ -132,6 +159,12 @@ async function main(): Promise<void> {
     $("#plan-headline").textContent = v.headline;
     $("#plan-detail").textContent = v.detail;
     $("#plan-actions").replaceChildren(...v.actions);
+    // While charging for plans, someone without a live plan picks one here.
+    const p = me.plan;
+    const needsPlan = !isFree(me) && (!p || ["canceled", "incomplete_expired", "unpaid", "incomplete"].includes(p.status));
+    const cards = needsPlan ? choices(!p) : [];
+    $("#choose").hidden = cards.length === 0;
+    $("#plan-choices").replaceChildren(...cards);
   }
 
   async function openPortal(): Promise<void> {

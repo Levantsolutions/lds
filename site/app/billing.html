@@ -3,16 +3,17 @@
 <head>
   <!-- @include head-console -->
   <meta name="lu-page" content="billing">
-  <meta name="lu-title" content="Plan &amp; billing">
-  <title>Plan &amp; billing · Less Usage</title>
+  <meta name="lu-title" content="Billing">
+  <title>Billing · Less Usage</title>
   <script type="module" src="/scripts/billing.js"></script>
 </head>
 <body>
 <!-- @include console-start -->
       <div class="page-head">
         <div>
-          <h1>Plan &amp; billing</h1>
-          <p data-tpl="The plan is {price} a month after a free {trial_adj} trial. AI work is paid separately: from prepaid credit, or with your own AI key.">The plan is $3 a month after a free 3-month trial. AI work is paid separately: from prepaid credit, or with your own AI key.</p>
+          <h1>Billing</h1>
+          <p data-if-free>Less Usage is free. You pay only for AI work done through Less Usage, from prepaid credit. With your own AI key, it costs nothing.</p>
+          <p data-if-paid hidden>Your plan, and receipts for everything you’ve paid. AI work is paid separately: from prepaid credit, or free with your own AI key.</p>
         </div>
       </div>
 
@@ -33,10 +34,22 @@
           </div>
         </section>
 
+        <section class="card" aria-labelledby="choose-title" id="choose" hidden>
+          <div class="card-head">
+            <div>
+              <h2 id="choose-title">Choose a plan</h2>
+              <p>Cancel any time from this page.</p>
+            </div>
+          </div>
+          <div class="card-pad">
+            <div class="plan-grid" id="plan-choices"></div>
+          </div>
+        </section>
+
         <div class="grid-2">
           <section class="card card-pad stack-sm" aria-labelledby="pay-title">
-            <h2 id="pay-title">Card, invoices and receipts</h2>
-            <p>Stripe, our payment provider, keeps your card details, invoices and receipts. Less Usage never sees your full card number.</p>
+            <h2 id="pay-title">Receipts and card</h2>
+            <p>Stripe, our payment provider, keeps your receipts and card details. Less Usage never sees your full card number.</p>
             <div><button class="btn btn-secondary" type="button" id="portal">Open Stripe’s billing page</button></div>
           </section>
           <section class="card card-pad stack-sm" aria-labelledby="policy-title">

@@ -52,7 +52,7 @@ const CATALOG: Record<RelayErrorCode, { status: number; message: string }> = {
   subscription_inactive: {
     status: 402,
     message:
-      "Your Less Usage plan isn't active, so your coding tool is working as usual, without the savings. Restart your plan in your Less Usage account to keep saving tokens.",
+      "Your Less Usage plan isn't active, so your coding tool is working as usual, without the savings. Choose a plan on the Billing page of your Less Usage account to keep saving tokens.",
   },
   insufficient_balance: {
     status: 402,

@@ -1245,3 +1245,82 @@ code.details {
 .checkout.owner {
   max-width: 480px;
 }
+/* Plans page preview: the plans as customers see them. */
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.plan-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+}
+.plan-card h3 {
+  margin: 0;
+}
+.plan-price strong {
+  font-size: 1.6rem;
+}
+.plan-card .btn {
+  margin-top: auto;
+}
+
+/* The welcome checklist's app choice: three big buttons. */
+.step-wide {
+  width: 100%;
+}
+.app-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 780px;
+  gap: 12px;
+  margin-top: 4px;
+}
+.app-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.app-pick:hover,
+.app-pick:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.app-pick strong {
+  font-size: 1rem;
+}
+.app-pick span {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+/* A one-line pointer to the public Getting started guide. */
+.callout-guide {
+  padding: 14px 18px;
+  border: 1px solid var(--info-line);
+  border-radius: var(--radius-sm);
+  background: var(--info-soft);
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+.callout-guide strong {
+  color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .app-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

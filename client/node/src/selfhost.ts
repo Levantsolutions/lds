@@ -117,7 +117,7 @@ export async function ensureLicense(
       writeLicense({ ...cached, failed_at: now.toISOString() }, env);
       return { ok: true, payload: valid, cached };
     }
-    return { ok: false, code: "network", message: "Couldn't reach Less Usage to check that your plan is active (needed to use your own AI key). Check the internet connection." };
+    return { ok: false, code: "network", message: "Couldn't reach Less Usage to check that your account is active (needed to use your own AI key). Check the internet connection." };
   }
   let data: any = null;
   try {
@@ -143,7 +143,7 @@ export async function ensureLicense(
     writeLicense({ ...cached, failed_at: now.toISOString() }, env);
     return { ok: true, payload: valid, cached };
   }
-  return { ok: false, code: "license_unavailable", message: data?.error?.message ?? "Couldn't check that your plan is active just now." };
+  return { ok: false, code: "license_unavailable", message: data?.error?.message ?? "Couldn’t check that your account is active just now." };
 }
 
 /** A provider that is never meant to answer (the route always uses the customer's own). */

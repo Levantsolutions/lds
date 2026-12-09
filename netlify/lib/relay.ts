@@ -9,6 +9,7 @@
  * key in LESSUSAGE_PHASE0_KEY_SHA256 is accepted and nothing is metered.
  */
 import {
+  chargingSwitch,
   createAccounts,
   pricingAllowance,
   pricingMargin,
@@ -46,7 +47,7 @@ export async function buildRelay(logger: Logger, opts: { maxDeadlineMs?: number 
   return createDelegateHandler({
     ...base,
     authenticate: dbAuthenticator(db, pepper),
-    accounts: createAccounts(db, { ...loadAccountConfig(), allowance: pricingAllowance(db) }),
+    accounts: createAccounts(db, { ...loadAccountConfig(), allowance: pricingAllowance(db), charging: chargingSwitch(db) }),
     margin: pricingMargin(db),
   });
 }
