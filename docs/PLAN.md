@@ -105,6 +105,12 @@ and CI fails on any new finding. The add-on manifest was cross-checked once with
 outside the repository. The add-on is not code-signed (owner decision 14: no paid code-signing for now), so
 Claude desktop says it isn't from a verified developer.
 
+**2026-12-09: downloads for customers.** Claude's directory no longer accepts desktop add-ons (`.mcpb`), so the
+store route for the add-on is closed. The console's Get Less Usage page now offers both files as downloads to
+every customer (double-click for Claude desktop; Install from VSIX for editors), marked Available now. The
+marketplace steps for the editor extension, and what Claude's directory does accept, are in
+`docs/STORE-LISTINGS.md`. Operations (settings, rotating secrets, incidents, backups) are in `docs/RUNBOOK.md`.
+
 ---
 
 ## 1. Decisions taken without asking (framework, layout, naming)

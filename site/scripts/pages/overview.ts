@@ -82,7 +82,7 @@ async function gettingStarted(me: Me): Promise<void> {
           3,
           connected,
           "Add Less Usage to your AI app",
-          "Install it from Claude’s or your code editor’s extension store, then click Allow. About a minute, nothing to copy.",
+          "Download it for Claude desktop or your code editor from Get Less Usage, open the file, then click Allow. About a minute, nothing to copy.",
           btn("/app/install.html", "Show me how"),
         ),
         step(

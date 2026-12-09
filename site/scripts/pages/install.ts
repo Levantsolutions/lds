@@ -1,4 +1,4 @@
-/** Connect apps: what Less Usage is and does, and how to add it from each app's own extension store. */
+/** Connect apps: what Less Usage is and does, and how to add it to each app. */
 import { getJSON } from "../lib/api";
 import { $, notice } from "../lib/dom";
 import { startShell } from "../lib/shell";
@@ -22,13 +22,6 @@ async function main(): Promise<void> {
     }
   } catch {
     /* the steps read fine without this */
-  }
-  // Test builds are shown to the team only (the admin API answers staff, and refuses everyone else).
-  try {
-    await getJSON("/api/admin/me");
-    $("#team-builds").hidden = false;
-  } catch {
-    /* customers: store steps only */
   }
 }
 

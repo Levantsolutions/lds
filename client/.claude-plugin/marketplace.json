@@ -2,7 +2,7 @@
   "name": "lessusage",
   "owner": {
     "name": "Less Usage",
-    "url": "https://lessusage.com"
+    "url": "https://lessusage.netlify.app"
   },
   "metadata": {
     "description": "The Less Usage plugin for Claude Code."

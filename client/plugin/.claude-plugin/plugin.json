@@ -4,9 +4,9 @@
   "description": "Saves tokens: large files are read by a smaller, cheaper model and only the answer comes back to Claude.",
   "author": {
     "name": "Less Usage",
-    "url": "https://lessusage.com"
+    "url": "https://lessusage.netlify.app"
   },
-  "homepage": "https://lessusage.com",
+  "homepage": "https://lessusage.netlify.app",
   "keywords": [
     "tokens",
     "cost",
