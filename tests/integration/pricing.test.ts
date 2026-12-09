@@ -89,8 +89,8 @@ async function owner(withStripe = true) {
 }
 
 describe("the settings", () => {
-  it("start at 3 months free, then $3 a month, with AI usage always paid", () => {
-    expect(DEFAULT_PRICING).toMatchObject({ trial_days: 90, monthly_price_cents: 300, trial_free_usage_monthly_cents: 0, usage_margin_percent: 25 });
+  it("start at 3 months free, then $3 a month, with AI usage at cost", () => {
+    expect(DEFAULT_PRICING).toMatchObject({ trial_days: 90, monthly_price_cents: 300, trial_free_usage_monthly_cents: 0, usage_margin_percent: 0 });
   });
 
   it("refuse values outside their limits, with a plain-English reason", () => {

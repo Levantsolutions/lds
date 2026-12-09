@@ -43,6 +43,17 @@
 
 # Website pages written in the admin area: /p/<address> is served by one page
 # that loads the published text.
+# "Your files and privacy" became part of the Terms of use (2026-12-09).
+[[redirects]]
+  from = "/privacy.html"
+  to = "/terms/#files"
+  status = 301
+
+[[redirects]]
+  from = "/privacy"
+  to = "/terms/#files"
+  status = 301
+
 [[redirects]]
   from = "/p/*"
   to = "/page.html"

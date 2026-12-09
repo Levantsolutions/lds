@@ -16,7 +16,7 @@ const GROUPS: { title: string; sub: string; fields: Field[] }[] = [
     title: "AI usage",
     sub: "Customers pay for AI work done through Less Usage from prepaid credit. With their own AI key, you don’t bill them for anything.",
     fields: [
-      { key: "usage_margin_percent", label: "Margin on AI usage, in percent", hint: "25 means customers pay the AI provider’s price plus 25%.", unit: "percent" },
+      { key: "usage_margin_percent", label: "Margin on AI usage, in percent", hint: "0 means customers pay exactly the AI provider’s price (at cost). 25 would add 25%.", unit: "percent" },
       { key: "topup_min_cents", label: "Smallest credit top-up, in US dollars", hint: "", unit: "usd" },
       { key: "topup_max_cents", label: "Largest credit top-up, in US dollars", hint: "", unit: "usd" },
     ],

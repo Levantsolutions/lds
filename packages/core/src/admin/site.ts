@@ -20,7 +20,6 @@ export const CONTENT_KEYS: Record<string, { label: string; help: string; max: nu
   "home.eyebrow": { label: "Small line above the headline", help: "Shown above the big headline on the home page.", max: 120, group: "Home page" },
   "home.headline": { label: "Headline", help: "The big line at the top of the home page.", max: 120, group: "Home page" },
   "home.lede": { label: "Introduction", help: "The paragraph under the headline.", max: 600, group: "Home page" },
-  "home.caveat": { label: "Small print under the introduction", help: "", max: 400, group: "Home page" },
   "home.free_title": { label: "Sign-up box title, while Less Usage is free", help: "For example: Get started free. Shown while plans are switched off on the Plans page.", max: 80, group: "Home page" },
   "home.free_sub": { label: "Sign-up box subtitle, while Less Usage is free", help: "", max: 160, group: "Home page" },
   "home.trial_title": { label: "Sign-up box title, while plans are charged for", help: "For example: Start your free {trial_adj} trial. {trial_adj} and {trial} fill in the first plan's trial length; {price} its monthly price", max: 80, group: "Home page" },

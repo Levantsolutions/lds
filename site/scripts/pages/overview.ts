@@ -108,7 +108,7 @@ async function gettingStarted(me: Me): Promise<void> {
           2,
           funded,
           "Choose how to pay for the AI work",
-          fillTemplate("Prepaid credit from {topup_min} (the AI provider’s price + {margin}), or your own Anthropic, OpenAI or Google key, which is free: your provider bills you directly.", pricing),
+          fillTemplate("Prepaid credit from {topup_min} ({usage_price}), or your own Anthropic, OpenAI or Google key, which is free: your provider bills you directly.", pricing),
           h("span", { class: "actions" }, btn("/app/wallet.html", "Add credit"), btn("/app/selfhost.html", "Use my own AI key (free)", "btn-secondary")),
         ),
         step(

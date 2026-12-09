@@ -3,7 +3,7 @@
  * payment form is loaded and mounted only after it's ticked, so no payment
  * field can appear before the policy has been read.
  */
-import { applyPlanMode, applyPricing, dollars, isFree, pricingOf, trialLength } from "../lib/pricing";
+import { applyPlanMode, applyPricing, dollars, isFree, pricingOf, trialLength, usagePrice } from "../lib/pricing";
 import { ApiError, getJSON, postJSON, type Me } from "../lib/api";
 import { $, h, notice } from "../lib/dom";
 import { date, money } from "../lib/format";
@@ -120,7 +120,7 @@ async function main(): Promise<void> {
     );
   } else {
     $("#co-title").textContent = `Add ${money(cents * 10_000)} of prepaid credit`;
-    $("#co-lede").textContent = `Charged once, today. Less Usage uses it to pay the AI provider for your requests, at the provider's price plus ${pricingOf(me).usage_margin_percent}%.`;
+    $("#co-lede").textContent = `Charged once, today. Less Usage uses it to pay the AI provider for your requests, at ${usagePrice(pricingOf(me))}.`;
     $("#summary").replaceChildren(
       ...kv([
         ["Prepaid credit", money(cents * 10_000)],

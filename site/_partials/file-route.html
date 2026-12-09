@@ -1,0 +1,60 @@
+<figure class="route" aria-labelledby="route-cap">
+  <figcaption id="route-cap" class="visually-hidden">The journey of a file: your AI app asks about a file on your computer; Less Usage on your computer picks up only that file, from folders you chose; it is passed encrypted through the Less Usage relay, which holds it in memory for 25 seconds at most and never saves it; the AI model you chose reads it and answers; only the short answer comes back to your AI app.</figcaption>
+  <div class="route-zones" aria-hidden="true">
+    <span class="rz rz-you">On your computer</span>
+    <span class="rz rz-relay">Less Usage relay</span>
+    <span class="rz rz-ai">The AI you chose</span>
+  </div>
+  <ol class="route-stops">
+    <li class="stop stop-you">
+      <span class="stop-zone">On your computer</span>
+      <span class="stop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>
+      <strong><span class="stop-num">1</span>Your AI app asks</strong>
+      <span class="stop-text">“How does sign-in work in this project?”</span>
+    </li>
+    <li class="stop stop-you">
+      <span class="stop-zone">On your computer</span>
+      <span class="stop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="m9 13 2 2 4-4"/></svg></span>
+      <strong><span class="stop-num">2</span>Less Usage picks up the file</strong>
+      <span class="stop-text">Only from the folders you chose. Password and key files are never touched.</span>
+    </li>
+    <li class="stop stop-relay">
+      <span class="stop-zone">Less Usage relay</span>
+      <span class="stop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+      <strong><span class="stop-num">3</span>Passed on, encrypted</strong>
+      <span class="stop-text">Held in memory for 25 seconds at most. Never saved.</span>
+    </li>
+    <li class="stop stop-ai">
+      <span class="stop-zone">The AI you chose</span>
+      <span class="stop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c.9 5.4 3.6 8.1 9 9-5.4.9-8.1 3.6-9 9-.9-5.4-3.6-8.1-9-9 5.4-.9 8.1-3.6 9-9Z"/></svg></span>
+      <strong><span class="stop-num">4</span>The AI reads it and answers</strong>
+      <span class="stop-text">Anthropic, OpenAI or Google, under its own data policy.</span>
+    </li>
+  </ol>
+  <div class="route-back">
+    <span class="route-back-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5m6-6-6 6 6 6"/></svg></span>
+    <span><strong><span class="stop-num">5</span>Only the short answer comes back</strong> to your AI app. The file itself is forgotten.</span>
+  </div>
+</figure>
+
+<div class="route-after">
+  <div class="after after-kept">
+    <h3><span class="after-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>What we keep: numbers only</h3>
+    <ul class="after-chips"><li>When</li><li>Which AI model</li><li>How many tokens</li><li>What it cost</li></ul>
+    <p>Your Overview and Usage pages are made from these.</p>
+  </div>
+  <div class="after after-never">
+    <h3><span class="after-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span>What we never keep</h3>
+    <ul class="after-chips"><li>Your files</li><li>File names</li><li>Your questions</li><li>The answers</li></ul>
+    <p>Not in a log, a file or a database. An automated test checks this on every change.</p>
+  </div>
+</div>
+
+<div class="route-own">
+  <div class="own-line" aria-hidden="true">
+    <span class="own-node own-you">Your computer</span>
+    <span class="own-path"><span class="own-skipped">Less Usage relay: skipped</span></span>
+    <span class="own-node own-ai">Your AI provider</span>
+  </div>
+  <p><strong>With your own AI key, step 3 is skipped.</strong> The file goes straight from your computer to your AI provider and never reaches our servers. It’s free.</p>
+</div>

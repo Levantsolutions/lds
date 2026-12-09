@@ -53,7 +53,7 @@ export function addonManifest(site, version) {
     },
     tools: tools.map(([name, description]) => ({ name, description })),
     keywords: ["files", "tokens", "usage", "code"],
-    privacy_policies: [`${site}/privacy.html`],
+    privacy_policies: [`${site}/terms/`],
     compatibility: { platforms: ["darwin", "win32", "linux"], runtimes: { node: ">=18.0.0" } },
     user_config: {
       allowed_folders: {

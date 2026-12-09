@@ -56,7 +56,8 @@ describe("the built site", () => {
         "getting-started/index.html",
         "index.html",
         "page.html",
-        "privacy.html",
+        "questions/index.html",
+        "terms/index.html",
         "rbMnjpfjbYbfK49D/index.html",
       ].sort(),
     );
@@ -70,7 +71,7 @@ describe("the built site", () => {
   it("the home page shows the published benchmark's own figures", async () => {
     const { summary } = JSON.parse(readFileSync("bench/results/latest.json", "utf8"));
     const home = pages["index.html"]!;
-    expect(home).toContain(`<div class="stat-num">${Math.round(summary.saved_pct.median)}%</div>`);
+    expect(home).toContain(`<span class="compare-big">${Math.floor(100 * (1 - summary.tokens_with / summary.tokens_without))}% fewer tokens</span>`);
     expect(home).toContain(`${summary.correct} of ${summary.tasks}`);
     expect((home.match(/<tr><td>/g) ?? []).length).toBe(summary.tasks);
   });

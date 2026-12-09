@@ -8,6 +8,7 @@
  *   {price}       "$3"                           {topup_min}  "$5"
  *   {topup_max}   "$500"                         {margin}     "25%"
  *   {free_usage}  "$3" (free AI usage per month during the trial)
+ *   {usage_price} "the AI provider’s price, nothing added" (margin 0%), or "the AI provider’s price, nothing added"
  * An element with data-tpl="…" gets its text from that template.
  */
 export interface Pricing {
@@ -28,7 +29,7 @@ export const FALLBACK_PRICING: Pricing = {
   trial_free_usage_daily_cents: 100,
   topup_min_cents: 500,
   topup_max_cents: 50_000,
-  usage_margin_percent: 25,
+  usage_margin_percent: 0,
 };
 
 /** "$3", "$2.50". */
@@ -62,6 +63,7 @@ export function fillTemplate(text: string, p: Pricing): string {
     topup_max: dollars(p.topup_max_cents),
     margin: `${p.usage_margin_percent}%`,
     free_usage: dollars(p.trial_free_usage_monthly_cents),
+    usage_price: usagePrice(p),
   };
   return text.replace(/\{([a-z_]+)\}/g, (m, k: string) => values[k] ?? m);
 }
@@ -73,9 +75,14 @@ export function applyPricing(p: Pricing, root: ParentNode = document): void {
   for (const el of root.querySelectorAll<HTMLElement>("[data-if-trial]")) el.hidden = !hasTrial(p);
 }
 
+/** What AI work through Less Usage costs: at cost while the margin is 0, otherwise the provider's price plus the margin. */
+export function usagePrice(p: Pricing): string {
+  return p.usage_margin_percent > 0 ? `the AI provider’s price + ${p.usage_margin_percent}%` : "the AI provider’s price, nothing added";
+}
+
 /** One plain sentence about how AI usage is paid for, used on several pages. */
 export function usageSentence(p: Pricing): string {
-  return `AI usage is paid as you go: from prepaid credit at the AI provider’s price + ${p.usage_margin_percent}%, or with your own AI key, billed by your provider directly.`;
+  return `AI usage is paid as you go: from prepaid credit at ${usagePrice(p)}, or with your own AI key, billed by your provider directly.`;
 }
 
 /** One of the owner's plans (admin area → Plans). */

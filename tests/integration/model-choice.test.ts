@@ -65,8 +65,8 @@ describe("console: AI model", () => {
     ]);
     const haiku = body.providers[0].models.find((m: any) => m.id === "claude-haiku-5-5");
     expect(haiku.efforts.map((e: any) => e.label)).toEqual(["Low", "Medium", "High", "Extra high", "Maximum"]);
-    // $0.10 / $0.50 list, plus the 25% platform margin.
-    expect(haiku.price).toEqual({ read_usd_per_mtok: 0.125, write_usd_per_mtok: 0.625 });
+    // $0.10 / $0.50 list; AI work is at cost (no margin) by default.
+    expect(haiku.price).toEqual({ read_usd_per_mtok: 0.1, write_usd_per_mtok: 0.5 });
     expect(body.choice).toEqual({ provider: "anthropic", read: { model: "claude-haiku-5-5", effort: "low" }, write: { model: "claude-sonnet-5-5", effort: "medium" } });
     expect(body.deadline_seconds).toBe(25);
   });

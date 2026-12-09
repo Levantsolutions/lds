@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Questions and answers · Less Usage</title>
+  <meta name="description" content="What Less Usage costs, what happens to your files, which apps it works with, and how to set it up or turn it off.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles/site.css">
+  <script type="module" src="/scripts/public.js"></script>
+</head>
+<body>
+  <div class="band">
+    <div class="wrap">
+      <header class="site-head">
+        <a class="brand" href="/" aria-label="Less Usage home">
+          <!-- @include brand-mark -->
+        </a>
+        <div class="head-links"><a class="head-link" href="/getting-started/">Getting started</a><a class="head-link" href="/">Home</a><a class="head-link head-cta" href="/#start">Sign in</a></div>
+      </header>
+      <section class="hero hero-single hero-compact">
+        <div>
+          <div class="eyebrow">Questions and answers</div>
+          <h1>Short answers to what people ask</h1>
+          <nav class="qa-jump" aria-label="Topics">
+            <a href="#cost">Cost</a><a href="#files">Your files</a><a href="#setup">Setting up</a><a href="#using">Using it</a><a href="#off">Turning it off</a>
+          </nav>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <main class="wrap qa">
+    <section class="qa-group" id="cost" aria-labelledby="cost-title">
+      <h2 id="cost-title"><span class="qa-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.8 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.5 0-2.6-.6-3.1-1.6M12 6.5V8m0 8v1.5"/></svg></span>Cost</h2>
+      <div class="faq">
+        <details class="card" open><summary>What does it cost?</summary>
+          <p data-if-free>Less Usage is free to use. With your own AI key (Anthropic, OpenAI or Google), it costs you nothing: your AI provider bills you for the AI work directly. With our AI, you add prepaid credit and pay <span data-tpl="{usage_price}">the AI provider’s price, nothing added</span>.</p>
+          <p data-if-paid hidden data-tpl="Less Usage is free for {trial}, then {price} a month. The AI work is paid from prepaid credit at {usage_price}, or by your AI provider directly if you use your own key.">Less Usage is free for 3 months, then $3 a month. The AI work is paid from prepaid credit at the AI provider’s price, nothing added, or by your AI provider directly if you use your own key.</p>
+        </details>
+        <details class="card"><summary>Why is it free?</summary><p>We want as many people as possible to spend fewer tokens. If we ever add paid plans, we’ll tell you at least 30 days before, and you’ll never be charged for anything you didn’t choose.</p></details>
+        <details class="card"><summary>Do I need a card?</summary><p>No, not to sign up. You only add a card if you want to buy prepaid credit for our AI. With your own AI key you never need one here.</p></details>
+        <details class="card"><summary>What happens when my credit runs out?</summary><p>Nothing breaks. Your AI app goes back to reading files itself, as it did before, and tells you why. Add credit, or switch to your own AI key, and the savings start again.</p></details>
+        <details class="card"><summary>Can I get a refund?</summary><!-- @include no-refunds --></details>
+      </div>
+    </section>
+
+    <section class="qa-group" id="files" aria-labelledby="files-title">
+      <h2 id="files-title"><span class="qa-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>Your files and privacy</h2>
+      <div class="faq">
+        <details class="card" open><summary>Do you store my code?</summary><p>No. Your files, questions and answers are never written to a log, a file or a database, at any point. We keep numbers only: the time, the AI model, how many tokens, and the cost. <a href="/terms/#files">See exactly where your files go</a>.</p></details>
+        <details class="card"><summary>Who can see my files?</summary><p>Nobody at Less Usage: there’s no copy to look at. The AI model you choose has to read a file to answer about it, the same as if you used it directly; it does so under its provider’s own data policy. With your own AI key, your files go from your computer straight to your AI provider and never reach our servers at all.</p></details>
+        <details class="card"><summary>Which files can it read?</summary><p>Only files in the project folders you pick, and only when your AI asks. Files that usually hold passwords or keys (like <code>.env</code>) are always skipped.</p></details>
+        <details class="card"><summary>Does it change my files?</summary><p>It never changes or deletes your existing files. It creates a new file only when your AI asks for one, after an automatic check.</p></details>
+        <details class="card"><summary>Is my own AI key safe?</summary><p>Your key stays on your computer, readable only by you. It is never sent to Less Usage.</p></details>
+      </div>
+    </section>
+
+    <section class="qa-group" id="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title"><span class="qa-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5"/><path d="M5 20h14"/></svg></span>Setting up</h2>
+      <div class="faq">
+        <details class="card" open><summary>How do I set it up?</summary><p>Sign up, download Less Usage for your app, open the file, and click <strong>Allow</strong>. About two minutes. The <a href="/getting-started/">Getting started guide</a> shows each step, for every app.</p></details>
+        <details class="card"><summary>Do I need to be technical?</summary><p>No. There’s nothing to type or copy, unless you use Claude Code in a terminal: then it’s one line to paste.</p></details>
+        <details class="card"><summary>Which apps does it work with?</summary><p>Claude desktop, Claude Code, VS Code, Cursor and Windsurf, and from there OpenAI Codex, Gemini CLI, GitHub Copilot CLI, Cline, Kiro and Antigravity on the same computer.</p></details>
+        <details class="card"><summary>Claude says the add-on isn’t from a verified developer</summary><p>That’s expected for now: the add-on isn’t code-signed yet. Click <strong>Install</strong> to carry on.</p></details>
+      </div>
+    </section>
+
+    <section class="qa-group" id="using" aria-labelledby="using-title">
+      <h2 id="using-title"><span class="qa-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>Using it</h2>
+      <div class="faq">
+        <details class="card" open><summary>How much does it save?</summary><p>In our test on real code, the AI app’s chat held {{bench.fewer}} fewer tokens, and {{bench.correct}} of {{bench.tasks}} answers were correct. <a href="/#savings">How we measured</a>.</p></details>
+        <details class="card"><summary>Will the answers be as good?</summary><p>For questions about a file (where something is defined, what a function does, which settings exist), a smaller model gives the same facts, with line numbers so your AI can check. Your AI can still read any file itself whenever it needs to.</p></details>
+        <details class="card"><summary>Which AI models can I use?</summary><p>Anthropic, OpenAI or Google models, chosen from a menu in your account, with how much effort they put in. Recommended settings are already on.</p></details>
+        <details class="card"><summary>Do I have to ask for Less Usage by name?</summary><p>No, your AI uses it when it needs to read big files. Mentioning it (“Use Less Usage to…”) just makes sure.</p></details>
+        <details class="card"><summary>What if Less Usage is down?</summary><p>Your AI app carries on reading files itself, as it did before, and tells you why. Nothing breaks.</p></details>
+      </div>
+    </section>
+
+    <section class="qa-group" id="off" aria-labelledby="off-title">
+      <h2 id="off-title"><span class="qa-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></span>Turning it off</h2>
+      <div class="faq">
+        <details class="card" open><summary>How do I turn it off?</summary><p>Switch any app off at once on the <a href="/app/keys.html">Connected apps</a> page in your account, or remove Less Usage from your app. <span data-if-free>There’s no plan to cancel.</span><span data-if-paid hidden>Cancel your plan from Billing.</span></p></details>
+        <details class="card"><summary>How do I close my account?</summary><p>Send us a message from the <a href="/app/help.html">Help</a> page in your account, and we’ll close it.</p></details>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="guide-end">
+        <div>
+          <h2>Still wondering about something?</h2>
+          <p>Ask us from the Help page in your account. Or start now: it’s free.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="/#start">Get started free</a>
+      </div>
+    </section>
+  </main>
+  <!-- @include site-foot -->
+</body>
+</html>

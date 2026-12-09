@@ -33,7 +33,7 @@ export const DEFAULT_PRICING: Pricing = {
   trial_free_usage_daily_cents: 100,
   topup_min_cents: 500,
   topup_max_cents: 50_000,
-  usage_margin_percent: 25,
+  usage_margin_percent: 0,
 };
 
 /** The limits each setting must stay inside, with plain-English names for error messages. */

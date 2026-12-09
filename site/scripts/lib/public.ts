@@ -69,14 +69,21 @@ function pricingWording(p: Pricing, free: boolean): void {
     // A monthly promotion: the first few dollars of AI work are on us.
     const promo = document.getElementById("price-free-usage");
     if (promo) promo.hidden = !hasFreeUsage(p);
+    // "At cost" only while nothing is added to the AI provider's price.
+    const atCost = p.usage_margin_percent === 0;
+    const label = document.getElementById("price-ours");
+    if (label && !atCost) label.textContent = "Pay as you go";
     const ours = document.getElementById("term-ours");
-    if (ours && hasFreeUsage(p)) ours.textContent = fillTemplate("With our AI, the first {free_usage} of AI work each month is free. After that, prepaid credit at the AI provider’s price + {margin}.", p);
+    if (ours) {
+      ours.textContent = atCost ? "Use your own AI key, or ours at cost." : "Use your own AI key for free, or ours, pay as you go.";
+      if (hasFreeUsage(p)) ours.textContent += fillTemplate(" The first {free_usage} of AI work each month is on us.", p);
+    }
     return;
   }
   const trial = document.getElementById("term-trial");
   if (trial && !hasTrial(p)) trial.textContent = "No card needed to sign up.";
   const usage = document.getElementById("term-usage");
-  if (usage && hasFreeUsage(p)) usage.textContent = fillTemplate("{free_usage} of AI work is included each month of the trial. Beyond that, prepaid credit (the AI provider’s price + {margin}), or free with your own AI key.", p);
+  if (usage && hasFreeUsage(p)) usage.textContent = fillTemplate("{free_usage} of AI work is included each month of the trial. Beyond that, prepaid credit ({usage_price}), or free with your own AI key.", p);
   const after = document.getElementById("term-after");
   if (after && !hasTrial(p)) after.textContent = fillTemplate("{price} a month. Cancel any time.", p);
   const title = document.querySelector<HTMLElement>('[data-content="home.trial_title"]');
@@ -104,7 +111,7 @@ function planCards(plans: Plans, p: Pricing): void {
           { class: "terms" },
           plan.trial_days > 0 ? line(`Free for the first ${trialLength(plan.trial_days)}. No card needed to start.`) : null,
           ...plan.features.map(line),
-          line(fillTemplate("AI work: prepaid credit at the AI provider’s price + {margin}, or free with your own AI key.", p)),
+          line(fillTemplate("AI work: prepaid credit at {usage_price}, or free with your own AI key.", p)),
           line("Cancel any time from your account."),
         ),
         h("a", { class: "btn btn-primary", href: "#start" }, plan.trial_days > 0 ? "Start free" : "Start now"),

@@ -8,9 +8,10 @@ Solution Architecture document (all sections, including the Changelog), and the 
 | # | Decision |
 | --- | --- |
 | 1 | Models: **Claude Haiku 5.5** for bulk-read; **Claude Sonnet 5.5** for code-write *and* its self-check. Overridable per account. |
-| 2 | Pay-as-you-go = provider cost **+25%**; **$5** minimum top-up. *(Changeable on the admin area, see 7a.)* |
+| 2 | ~~Pay-as-you-go = provider cost **+25%**~~ **Superseded 2026-12-09 (decision 17): at cost, +0%.** **$5** minimum top-up. *(Changeable on the admin area, see 7a.)* |
 | 3 | ~~Trial starts with no card. The service is free for 3 months, then $3/month.~~ **Superseded 2026-12-09 (decision 16): Less Usage itself is free for now.** AI usage is paid from day one: prepaid credit, or free with the customer's own AI key (no separate Self-host plan). No free AI usage by default; the owner can switch on a free-usage promotion on the admin area (7a). |
 | 16 | **Free of charge now (owner, 2026-12-09):** *"make it free of charge as of now … the only thing that customer pays is to use our API, but if they use their API it's completely free."* The plan fee is an on/off switch on **Admin → Plans**, currently **off**. Plans (name, price, trial, what's included) are created and priced there, ready for when the switch goes on (7b). |
+| 17 | **At cost, no profit for now (owner, 2026-12-09):** *"I want people to use it for free … I don't want to make profit out of it NOW, maybe later, so keep the options to make profit but not now."* The usage margin is **0%** (migration 0019 and the code default); every page says "the AI provider's price, nothing added" through the `{usage_price}` placeholder, which switches to "+ N%" by itself if the owner raises the margin on **AI usage pricing**. The plans switch (7b) stays off. Stripe's card fee on top-ups is not passed on, so the owner absorbs it. |
 | 4 | Every non-success relay response fails open with a visible one-line, plain-English notice. |
 | 5 | **No ZDR agreement with Anthropic.** FAQ and Terms describe Anthropic's standard API retention policy. Revisit later. |
 | 6 | `past_due` keeps serving during Stripe's retry window; block only on `unpaid` / `canceled`. |
@@ -42,7 +43,7 @@ chooses through a dropdown menu the LLM of their choice and their model and effo
 
 | # | Decision (owner, 2026-12-05) |
 | --- | --- |
-| 12 | **Providers:** Anthropic, OpenAI and Google, all **hosted** and resold from prepaid credit at provider cost +25%. The owner opens OpenAI and Google API accounts with spending limits; their keys go into Netlify's environment only. |
+| 12 | **Providers:** Anthropic, OpenAI and Google, all **hosted** and resold from prepaid credit at provider cost (+25% at first; at cost since decision 17). The owner opens OpenAI and Google API accounts with spending limits; their keys go into Netlify's environment only. |
 | 13 | **Model choice:** the console has three dropdowns (provider, model, effort), saved per account. The relay uses that choice. Each model lists only the effort levels its provider accepts. |
 | 14 | **Connecting apps, free route first:** (a) a Claude desktop add-on (`.mcpb`); (b) one editor extension for VS Code, Grok Build (ex-Cursor) and Devin Desktop (ex-Windsurf) that also connects Claude Code, Codex and Gemini/Antigravity CLI on the same computer. No paid code-signing and no standalone desktop app for now. |
 | 15 | **Connecting is one click, with no copying of keys.** The app opens the console; the customer clicks **Allow**; the app receives its own key. |
@@ -127,12 +128,24 @@ marketplace steps for the editor extension, and what Claude's directory does acc
 
   They use one real example from the benchmark, then a before/after bar of the benchmark's token totals
   (357,444 → 12,574, 96% fewer) and three plain promises about your files. The detailed flow diagram stays on
-  `/privacy.html`.
+  `/privacy.html` (since moved to `/terms/#files`).
 - **Pricing on the home page.** Two choices: your own AI key (free) or our AI (pay as you go).
 - **Wording.** Every page and the apps now say "free" instead of trial or plan wording.
 - **Terms draft.** Its §4 was reworded the same way (draft only, migration 0018; the owner reviews and publishes).
 - **Screenshots.** The four journey screenshots that showed the trial were retaken.
 - **Handoff.** The up-to-date handoff is `docs/HANDOFF.md`.
+
+**2026-12-09 (later): at cost, lighter home page, Questions and Terms of use pages.**
+- **At cost.** AI work through Less Usage is at the provider's price, nothing added (decision 17).
+- **Home page.** Much less text: a short hero with three numbers, the three-picture "How it works", a new
+  "Set up in three steps" row of illustrations (`site/_partials/setup-story.html`), the apps, two price cards
+  (your own key: Free; our AI: At cost), three measured-savings tiles, and a closing link to the questions.
+- **Questions and answers** moved to `/questions/`, grouped (Cost, Your files, Setting up, Using it, Turning it
+  off) and rewritten for free / at cost.
+- **Terms of use** at `/terms/` replaces `/privacy.html` (redirected). It opens with a new "Where your files go"
+  diagram (`site/_partials/file-route.html`: four numbered stops, the short answer coming back, what we keep and
+  never keep, and the own-key route that skips our servers), then full terms in 20 sections with disclaimers,
+  limitation of liability and the no-refunds notice. Items needing a lawyer are marked *to be confirmed*.
 
 ---
 
@@ -363,7 +376,7 @@ customers' accounts, checkout and the relay within two minutes. Stored in `app_s
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Margin on AI usage | 25% | Customers pay the provider's price plus this. |
+| Margin on AI usage | 0% (at cost, decision 17) | Customers pay the provider's price plus this. |
 | Smallest / largest top-up | $5 / $500 | |
 | Free AI usage (promotion) | $0 / month, $1 / day cap | Off at 0. While Less Usage is free it applies to everyone; with plans on, to customers in a trial. The owner pays the AI provider for it. |
 

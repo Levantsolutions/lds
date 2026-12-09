@@ -102,7 +102,8 @@ function bench() {
     ex_lines: ex.lines.toLocaleString("en-US"),
     ex_without: ex.tokens_without.toLocaleString("en-US"),
     ex_with: ex.tokens_with.toLocaleString("en-US"),
-    lu_cost: usd(s.less_usage_cost_usd),
+    // What the AI work cost at the provider's own price (Less Usage adds nothing now).
+    lu_cost: usd(s.less_usage_cost_usd / (1 + (s.margin_pct ?? 0) / 100)),
     agent_saved: usd(s.agent_cost_saved_usd),
     rows: rows
       .map(

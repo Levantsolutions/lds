@@ -89,7 +89,7 @@ async function main(): Promise<void> {
             ? fillTemplate("The first {free_usage} of AI work each month is free. Prepaid credit covers anything beyond that.", pricing)
             : w.balance_micros <= 0
               ? `${free ? "Less Usage itself is free" : "Your trial makes Less Usage itself free"}. The AI work it does for you is paid from this credit, so add some to start saving tokens. Or use your own AI key, which is free.`
-              : fillTemplate(`${free ? "Less Usage itself is free" : "Your trial makes Less Usage itself free"}. The AI work is paid from this credit, at the AI provider’s price + {margin}.`, pricing)
+              : fillTemplate(`${free ? "Less Usage itself is free" : "Your trial makes Less Usage itself free"}. The AI work is paid from this credit, at {usage_price}.`, pricing)
           : w.balance_micros <= 0
             ? "Your balance is empty, so your coding tool is working as usual, without the savings. Add credit to start saving again."
             : "When the balance runs out, your coding tool simply works as usual, without the savings, until you add more.",

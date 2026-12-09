@@ -21,7 +21,9 @@ models and costs are kept.
 
 **Money right now:**
 - **Less Usage itself is free.** The "Charge for plans" switch on the control panel is **off**.
-- Customers pay only for AI work done through Less Usage, from prepaid credit, at the AI provider's price + 25%.
+- **AI work through Less Usage is at cost:** customers pay from prepaid credit exactly the AI provider's price,
+  nothing added (margin 0%, decision 17). The margin can be raised later on **AI usage pricing**; nothing else
+  changes.
 - With their own AI key (Anthropic, OpenAI or Google) it costs nothing at all: their provider bills them directly.
 - Payments run in **Stripe test mode**. No real money moves.
 
@@ -46,9 +48,11 @@ the other apps it had set up.
 ### Pages
 
 **Public:**
-- `/` (home: sign-up, how it works, savings, pricing, questions)
-- `/getting-started/`
-- `/privacy.html` (the detailed "where your files go" diagram)
+- `/` (home: sign-up, how it works, set up in three steps, apps, price, measured savings)
+- `/getting-started/` (step-by-step guide with screenshots)
+- `/questions/` (questions and answers, grouped by topic)
+- `/terms/` (Terms of use: the "where your files go" diagram at `#files`, then the full terms). The old
+  `/privacy` and `/privacy.html` addresses redirect to `/terms/#files`.
 - `/p/<address>` (pages written in the control panel)
 - `/checkout/`
 
@@ -80,7 +84,7 @@ the other apps it had set up.
 | Support | Customers' help requests. Reply there; the customer sees it on their Help page. |
 | Payments & finance | Money in, AI cost, margin, refunds. |
 | **Plans** | **The "Charge for plans" switch (off = free), and your plans: create, price, trial, what's included, order, offered or not.** |
-| AI usage pricing | The margin on AI work (25%), smallest and largest top-up ($5 / $500), and a free-AI-usage promotion (off). |
+| AI usage pricing | The margin on AI work (0% now: at cost), smallest and largest top-up ($5 / $500), and a free-AI-usage promotion (off). |
 | Features | On/off switches. Today: the Claude.ai connector (off). |
 | Reports | Sign-ups, activity, plans and models over any period, with a usage download (CSV). |
 | Safety | Accounts with unusual use. |
@@ -136,7 +140,7 @@ day that the account is active (a signed 7-day licence).
 | `packages/core` | Everything on the server: relay, accounts, wallet, billing, plans, admin, site API. |
 | `packages/providers`, `packages/prompts` | The Anthropic, OpenAI and Google adapters and model list; the prompts. |
 | `netlify/functions` | One small file per web address, each calling `packages/core`. |
-| `db/migrations` | Database changes `0001`–`0018`, applied automatically before every deploy. |
+| `db/migrations` | Database changes `0001`–`0019`, applied automatically before every deploy. |
 | `site` | Website, console and control panel (plain HTML + TypeScript, built by `scripts/build-site.mjs`). |
 | `client` | The Claude desktop add-on, the editor extension, the terminal plugin and the shared Node program. |
 | `bench` | The savings benchmark and its published results (`bench/results/latest.json`, used on the home page). |
@@ -198,7 +202,7 @@ deploy. What each one is, and what to do if one leaks, is in `docs/RUNBOOK.md`.
 | 2 | OpenAI and Google models | Need the owner's API accounts (with spending limits) | Owner, then Claude tests live | **Netlify:** add `OPENAI_API_KEY` and `GEMINI_API_KEY`, redeploy. Claude then runs a real request with each |
 | 3 | Claude.ai connector (ask about GitHub repos in a normal chat) | Needs a GitHub App in the owner's account | Owner, then Claude | **GitHub:** register the GitHub App (`docs/PLAN.md` §13 lists what it needs) → **Netlify:** add the four `GITHUB_APP_*` settings → **Control panel:** Features → switch on. The Features page lists anything still missing |
 | 4 | Home page "whole journey" section with real screenshots | The Claude app screens must be real, taken on the owner's computer (never imitated) | Owner attaches a computer; Claude takes them | **Claude app:** connect your computer to this session. The section (`site/_partials/journey.html`) is ready and goes on the page once every screenshot exists |
-| 5 | Terms, Privacy Policy, Acceptable Use | Drafts, not yet reviewed by a lawyer. Places marked `[TO CONFIRM: …]`. The company name is a placeholder | Owner and a lawyer | **Control panel:** Website pages → each page → edit → **Publish**. The Terms draft already says Less Usage is free (§4) |
+| 5 | Terms of use (`/terms/`) | Live, but not yet reviewed by a lawyer. Four places are marked *to be confirmed* (shown highlighted on the page): the company's legal name and address, the age of majority, what happens to unused credit when an account closes, and the governing law and courts | Owner and a lawyer | **GitHub:** edit `site/terms/index.html` (or ask Claude). The older Terms / Privacy Policy / Acceptable Use drafts in **Control panel → Website pages** are superseded by `/terms/`; leave them unpublished |
 | 6 | Real payments (live Stripe) | Owner's rule: never without an explicit go-ahead | Owner decides | Ask Claude when ready; nothing is switched without that |
 | 7 | Emails | EmailJS keys | Owner | **Netlify:** add the four `EMAILJS_*` settings |
 | 8 | Store listings (VS Code Marketplace, Open VSX) | Accounts in the owner's name | Owner | Steps in `docs/STORE-LISTINGS.md`. Customers can already download everything without a store |
