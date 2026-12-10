@@ -375,6 +375,6 @@ The full developer walk-through is in `docs/TRAINING.md`, module 6.
 | `docs/PHASE0-PROOF.md` | Real end-to-end proof runs with costs and timings. |
 | `docs/SESSION-TEST-2026-12-10.md` | 32 real Claude Code sessions with and without Less Usage: −53% when Claude would read a file whole, no difference when it searches; all answers correct. |
 | `docs/research/free-llm-apis.md` | 100 LLM API providers checked for free access (Dec 2026), with confidence marks, data-training catches and what fits Less Usage. |
-| `docs/research/free-ai-chat-sites.md` | 20 free AI chat websites like Arena, with limits and privacy notes (Dec 2026). |
+| `docs/research/free-ai-chat-sites.md` | Top 40 free websites like Arena (blind-vote arenas and side-by-side model comparison), plus free single-company chatbots, with limits and privacy notes (Dec 2026). |
 | `bench/RESULTS.md` | The savings benchmark. |
 | `docs/research/` | How each AI app and provider is set up, checked against its own docs. |
