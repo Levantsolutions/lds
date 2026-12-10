@@ -221,7 +221,7 @@ log has the change from and to.
 1. **Control panel → Features:** the page lists anything still missing (the four `GITHUB_APP_*` settings).
 2. **GitHub:** register the GitHub App as described in `docs/PLAN.md` §13. **Netlify:** add the four settings and
    redeploy.
-3. **Control panel → Features:** switch it on and confirm. Customers see the page within 30 seconds.
+3. **Control panel → Features:** switch it on and confirm. Customers see the page within 30 seconds, and the home page's **Browser** tab swaps "coming soon" for the setup steps within about two minutes.
 
 Switching it off hides the page and stops the connector at once; nothing is deleted.
 

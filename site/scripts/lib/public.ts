@@ -12,6 +12,7 @@ interface SiteData {
   content: Record<string, string>;
   pricing?: Pricing;
   plans?: Plans;
+  features?: Record<string, boolean>;
 }
 
 const safeLink = (href: string) => /^\/(?![/\\])/.test(href) || /^https:\/\//i.test(href);
@@ -37,6 +38,8 @@ export async function applySite(): Promise<void> {
     if (v) el.textContent = fillTemplate(v, pricing);
   }
   // The pages are written for "free"; plans switched on swaps the wording.
+  // Owner switches: [data-feature-on] shows only while a feature is on, [data-feature-off] only while it's off.
+  applyFeatures(s.features ?? {});
   const free = s.plans ? isFree(s) : true;
   applyPlanMode(free);
   pricingWording(pricing, free);
@@ -61,6 +64,12 @@ export async function applySite(): Promise<void> {
     }
     if (s.footer.length) foot.append(h("nav", { class: "foot-nav", "aria-label": "More pages" }, ...s.footer.map((l) => h("a", { href: l.href }, l.title))));
   }
+}
+
+/** Shows or hides what an owner switch covers. A feature not listed counts as off. */
+function applyFeatures(features: Record<string, boolean>): void {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-feature-on]")) el.hidden = features[el.dataset.featureOn!] !== true;
+  for (const el of document.querySelectorAll<HTMLElement>("[data-feature-off]")) el.hidden = features[el.dataset.featureOff!] === true;
 }
 
 /** Sentences that change shape, not just numbers, with the settings. */

@@ -113,7 +113,7 @@ models and costs are kept.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Home page | `/` (`site/index.html`) | Sign-up (Google or email), how it works (3 pictures), set up in three steps, supported apps, price (own key: Free; our AI: At cost), measured savings, link to questions. |
+| Home page | `/` (`site/index.html`) | Sign-up (Google or email), how it works (3 pictures), set up in three steps with a tab for each way of working (**Desktop app**, **Command line**, **Browser**; partials `site/_partials/setup-*.html`), supported apps on one line, price (own key: Free; our AI: At cost), measured savings, link to questions. The Browser tab shows "coming soon" while the Claude.ai connector is switched off on **Features**, and its three steps once it's on (read from `/api/site` → `features`). |
 | Getting started | `/getting-started/` | Step-by-step guide with real screenshots of our pages, one tab per app, copy button for the terminal line. |
 | Questions and answers | `/questions/` | Grouped answers: Cost, Your files, Setting up, Using it, Turning it off. |
 | Terms of use | `/terms/` | "Where your files go" diagram, then the full terms in 20 sections. `/privacy` and `/privacy.html` redirect here. |

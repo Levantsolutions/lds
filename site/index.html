@@ -85,9 +85,35 @@
     <section class="section" id="setup" aria-labelledby="setup-title">
       <div class="section-head">
         <h2 id="setup-title">Set up in three steps</h2>
-        <p>About two minutes. Nothing to type or copy.</p>
+        <p>About two minutes. Pick where you use your AI.</p>
       </div>
-      <!-- @include setup-story -->
+      <div class="j-tabs setup-tabs" role="tablist" aria-label="Where you use your AI" hidden>
+        <button type="button" role="tab" id="st-desktop" aria-controls="sp-desktop" aria-selected="true"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Desktop app</button>
+        <button type="button" role="tab" id="st-cli" aria-controls="sp-cli" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>Command line</button>
+        <button type="button" role="tab" id="st-browser" aria-controls="sp-browser" aria-selected="false" tabindex="-1"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg>Browser<span class="tab-soon" data-feature-off="github_connector">Soon</span></button>
+      </div>
+      <div class="j-panel" role="tabpanel" id="sp-desktop" aria-labelledby="st-desktop">
+        <p class="j-panel-lede"><strong>Claude desktop, or a code editor like VS Code, Cursor or Windsurf.</strong> One download, one click.</p>
+        <ol class="story"><!-- @include setup-signup --><!-- @include setup-desktop --></ol>
+      </div>
+      <div class="j-panel" role="tabpanel" id="sp-cli" aria-labelledby="st-cli">
+        <p class="j-panel-lede"><strong>Claude Code, OpenAI Codex, Gemini CLI or GitHub Copilot CLI in a terminal.</strong> One line to paste.</p>
+        <ol class="story"><!-- @include setup-signup --><!-- @include setup-cli --></ol>
+      </div>
+      <div class="j-panel" role="tabpanel" id="sp-browser" aria-labelledby="st-browser">
+        <div data-feature-on="github_connector" hidden>
+          <p class="j-panel-lede"><strong>Claude in your browser, reading your code on GitHub.</strong> Claude on the web can’t see files on your computer, so Less Usage reads your repositories instead.</p>
+          <ol class="story"><!-- @include setup-signup --><!-- @include setup-browser --></ol>
+        </div>
+        <div class="card card-pad soon-card" data-feature-off="github_connector">
+          <span class="soon-icon" aria-hidden="true"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg></span>
+          <div>
+            <h3>Coming soon for Claude in the browser</h3>
+            <p>Claude on the web can’t see files on your computer, so we’re adding a way for it to read your code on GitHub instead. Until then, the free Claude desktop app gives you the same Claude, with Less Usage.</p>
+            <button type="button" class="btn btn-secondary" data-show-tab="st-desktop">Show the desktop app steps</button>
+          </div>
+        </div>
+      </div>
       <div class="setup-ctas">
         <a class="btn btn-primary" href="#start">Get started free</a>
         <a class="more-link" href="/getting-started/">Step-by-step guide with pictures</a>
@@ -100,7 +126,7 @@
       <div class="section-head">
         <h2 id="apps-title">Works where you already code</h2>
       </div>
-      <ul class="chips" aria-label="Supported apps">
+      <ul class="chips chips-row" aria-label="Supported apps">
         <li>Claude desktop</li><li>Claude Code</li><li>VS Code</li><li>Cursor</li><li>Windsurf</li><li>OpenAI Codex</li><li>Gemini CLI</li><li>GitHub Copilot CLI</li><li>Cline</li><li>Kiro</li><li>Antigravity</li>
       </ul>
       <p class="hint">The AI that does the reading is your choice: Anthropic, OpenAI or Google.</p>

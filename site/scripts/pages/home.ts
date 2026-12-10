@@ -21,39 +21,50 @@ function safeReturn(v: string | null): string | null {
   return v && /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]*$/.test(v) && !v.startsWith("/api/") ? v : null;
 }
 
-/** "The whole journey": one tab per way of using Claude. Without this, every panel shows. */
-function journeyTabs(): void {
-  const list = document.querySelector<HTMLElement>(".j-tabs");
-  if (!list) return;
-  const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-  const first = tabs[0];
-  if (!first) return;
-  const select = (tab: HTMLButtonElement, focus: boolean) => {
-    for (const t of tabs) {
-      const on = t === tab;
-      t.setAttribute("aria-selected", String(on));
-      t.tabIndex = on ? 0 : -1;
-      const panel = document.getElementById(t.getAttribute("aria-controls") ?? "");
-      if (panel) panel.hidden = !on;
-    }
-    if (focus) tab.focus();
-  };
-  tabs.forEach((tab, i) => {
-    tab.addEventListener("click", () => select(tab, false));
-    tab.addEventListener("keydown", (e) => {
-      const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
-      if (to === null) return;
-      e.preventDefault();
-      select(tabs[(to + tabs.length) % tabs.length] ?? first, true);
+/**
+ * Tab rows on the home page ("Set up in three steps", and the journey section once it's on the page):
+ * one panel at a time, arrow keys between tabs. Without this script every panel shows, one under another.
+ */
+function tabRows(): void {
+  for (const list of document.querySelectorAll<HTMLElement>(".j-tabs")) {
+    const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const first = tabs[0];
+    if (!first) continue;
+    const select = (tab: HTMLButtonElement, focus: boolean) => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute("aria-controls") ?? "");
+        if (panel) panel.hidden = !on;
+      }
+      if (focus) tab.focus();
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(tab, false));
+      tab.addEventListener("keydown", (e) => {
+        const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+        if (to === null) return;
+        e.preventDefault();
+        select(tabs[(to + tabs.length) % tabs.length] ?? first, true);
+      });
     });
-  });
-  list.hidden = false;
-  select(first, false);
+    list.hidden = false;
+    select(first, false);
+  }
+  // A button inside a panel can switch to another tab ("Show the desktop app steps").
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-show-tab]")) {
+    b.addEventListener("click", () => {
+      const tab = document.getElementById(b.dataset.showTab!);
+      tab?.click();
+      tab?.focus();
+    });
+  }
 }
 
 async function main(): Promise<void> {
   startPublic();
-  journeyTabs();
+  tabRows();
   const q = new URLSearchParams(location.search);
   const outcome = q.get("auth");
   const msg = outcome ? OUTCOMES[outcome] : undefined;

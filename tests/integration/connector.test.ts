@@ -22,6 +22,7 @@ import {
   createRemoteMcp,
   createSession,
   dbAuthenticator,
+  createSiteRoutes,
   forgetFeatures,
   loadAccountConfig,
   loadFeatures,
@@ -132,9 +133,15 @@ describe("the on/off switch", () => {
     expect((await admin(ourPost("/api/admin/features", { github_connector: false }, c.cookie))).status).toBe(403);
     expect((await admin(new Request(`${SITE}/api/admin/features`, { headers: { cookie: c.cookie } }))).status).toBe(403);
 
+    // The public site API says it's on, so the home page's Browser tab shows the steps.
+    const siteFeatures = async () => ((await (await createSiteRoutes({ db: t.db }).site(new Request(`${SITE}/api/site`))).json()) as any).features;
+    forgetFeatures(t.db);
+    expect(await siteFeatures()).toEqual({ github_connector: true });
+
     await saveFeatures(t.db, { github_connector: false }, owner.userId);
     forgetFeatures(t.db);
     expect((await loadFeatures(t.db)).github_connector).toBe(false);
+    expect(await siteFeatures()).toEqual({ github_connector: false });
   });
 });
 

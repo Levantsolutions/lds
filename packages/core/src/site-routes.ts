@@ -5,6 +5,7 @@
  *   GET /api/site/page?slug=…   one published page, already turned into safe HTML
  *   POST /api/collect           the analytics beacon (see analytics.ts)
  */
+import { loadFeatures } from "./features";
 import { loadPlans, publicPlans } from "./plans";
 import { loadPricing, publicPricing } from "./pricing-settings";
 import type { Db } from "./db";
@@ -19,13 +20,14 @@ export function createSiteRoutes(deps: { db: Db }) {
 
   async function site(req: Request): Promise<Response> {
     if (req.method !== "GET") return json(405, { error: { code: "method_not_allowed", message: "Not available." } });
-    const [nav, content, pricing, plans] = await Promise.all([
+    const [nav, content, pricing, plans, features] = await Promise.all([
       db.query<{ slug: string; title: string; nav: string }>(
         "SELECT slug, published_title AS title, nav FROM site_pages WHERE published_body IS NOT NULL AND nav <> 'none' ORDER BY nav_order, published_title LIMIT 40",
       ),
       db.query<{ key: string; published: string }>("SELECT key, published FROM site_content WHERE published IS NOT NULL AND published <> ''"),
       loadPricing(db),
       loadPlans(db),
+      loadFeatures(db),
     ]);
     return json(
       200,
@@ -37,6 +39,8 @@ export function createSiteRoutes(deps: { db: Db }) {
         pricing: publicPricing(pricing),
         // Whether Less Usage charges for plans (off = free), and the plans on offer.
         plans: publicPlans(plans),
+        // Which owner switches are on, so a page can show or hide what they cover (only on/off, nothing else).
+        features: { github_connector: features.github_connector },
       },
       CACHE,
     );

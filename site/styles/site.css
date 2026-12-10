@@ -1289,6 +1289,102 @@
 .more-link {
   font-weight: 600;
 }
+/* Tabs: desktop app, command line, browser. */
+.setup-tabs [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tab-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.tab-soon {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.setup-tabs [aria-selected="true"] .tab-soon {
+  background: rgb(255 255 255 / 0.2);
+  color: inherit;
+}
+.soon-card {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  max-width: 760px;
+}
+.soon-card h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.soon-card p {
+  margin: 0 0 14px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.soon-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--accent);
+}
+.soon-icon .tab-icon {
+  width: 22px;
+  height: 22px;
+}
+/* A terminal window in the drawings: dark in both themes, like a real one. */
+.art-term {
+  fill: #111827;
+}
+.art-term-dot {
+  fill: #4b5563;
+}
+.art-term-text {
+  fill: #6ee7b7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+.art-term-dim {
+  fill: #9ca3af;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px;
+}
+.art-term-caret {
+  fill: #6ee7b7;
+}
+.art-term-line {
+  fill: #374151;
+}
+.art-repo {
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+.art-toggle {
+  fill: var(--accent);
+}
+.art-toggle-knob {
+  fill: var(--surface);
+}
+/* Supported apps on one line on a desktop screen; they wrap on narrower ones. */
+.chips-row {
+  gap: 6px;
+}
+.chips-row li {
+  padding: 5px 11px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
 .art-line-strong {
   fill: var(--ink-3);
 }
