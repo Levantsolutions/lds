@@ -17,89 +17,91 @@ Free tiers change almost monthly. Several offers ended in October and November 2
 
 Totals: 22 ✅, 22 ⚠️, 46 ❔, 10 ❌.
 
+Each provider name links to its official site or console. The links come from known addresses. They could not be opened from the research environment, so a few may have moved; if one doesn't load, search the provider's name. Onomeo has no link because no official address was found.
+
 ---
 
 ## A. Model makers and big clouds
 
 | # | Provider | What is free | Data / terms catch | Mark |
 |---|---|---|---|---|
-| 1 | Google AI Studio (Gemini API) | Flash and Flash-Lite models; limits shown per project in AI Studio | Free-tier prompts are used to improve Google's products | ✅ |
-| 2 | Mistral La Plateforme | "Free / Experiment" mode, low limits | Free tier requires opting in to data training | ⚠️ |
-| 3 | Cohere | Trial key: 1,000 calls a month, 20 per minute for chat | Evaluation only; production needs a paid key | ✅ |
-| 4 | GitHub Models | GPT-4.1, GPT-4o and others, daily request caps | Prototyping and experimentation only | ✅ |
-| 5 | NVIDIA NIM (build.nvidia.com) | Many open models (DeepSeek, Kimi, MiniMax, Llama), about 40 per minute | Evaluation only | ✅ |
-| 6 | Cloudflare Workers AI | 10,000 "neurons" a day, 20+ models | Small daily amount | ✅ |
-| 7 | Z.ai (Zhipu, international site) | GLM-4.7-Flash and GLM-4.5-Flash, no expiry | Company based in China | ✅ |
-| 8 | Alibaba Cloud Model Studio (international) | About 1M tokens per model for 90 days, Singapore region | Switches to paid when used up unless "Free Quota Only" is turned on (off by default) | ✅ |
-| 9 | Scaleway Generative APIs | 1M free tokens | One source says a card is required | ⚠️ |
-| 10 | OVHcloud AI Endpoints | No sign-up: 2 requests a minute per IP per model | Testers hit rate-limit errors often | ✅ |
-| 11 | AWS Bedrock | Up to $200 new-customer credit | Card required; one-time | ⚠️ |
-| 12 | Google Cloud Vertex AI | $300 new-account credit, 90 days | Card required; one-time | ❔ |
-| 13 | Microsoft Azure AI Foundry | $200 new-account credit, 30 days | Card required; one-time | ❔ |
-| 14 | Oracle Cloud (OCI Generative AI) | $300 trial credit, 30 days | Card required; one-time | ❔ |
-| 15 | IBM watsonx.ai | Free trial / Lite plan | Trial | ❔ |
-| 16 | Netlify AI Gateway | Usage covered by Netlify credits on some plans | Worth checking: you already pay for Netlify | ❔ |
-| 17 | AI21 Labs | $10 trial credit | One source only | ⚠️ |
-| 18 | Jina AI | 10M tokens per new key | Embeddings, reader and reranking, not chat | ⚠️ |
-| 19 | Perplexity (Sonar API) | $5 a month of credit with a Pro subscription | Needs the paid subscription | ❔ |
-| 20 | xAI (Grok) | Earlier monthly credits and a data-sharing credit programme | Data-sharing programme trades your data for credit | ❔ |
-| 21 | Inception Labs (Mercury) | Free tokens on sign-up | Amount not confirmed | ❔ |
-| 22 | Mistral Codestral endpoint | Was free during its beta | May have ended | ❔ |
-| 23 | Upstage (Solar) | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 24 | Reka | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 25 | Sarvam AI | Free tier reported earlier | Not confirmed | ❔ |
-| 26 | Writer (Palmyra) | Trial reported earlier | Not confirmed | ❔ |
-| 27 | Snowflake Cortex | Trial account credit | Not an LLM-first service | ❔ |
-| 28 | Databricks Free Edition | Limited model serving | Not confirmed | ❔ |
-| 29 | OpenAI | Nothing: the old $5 trial credit ended | Paid only | ❌ |
-| 30 | Anthropic | Nothing: no free API tier | Paid only | ❌ |
+| 1 | [Google AI Studio (Gemini API)](https://aistudio.google.com) | Flash and Flash-Lite models; limits shown per project in AI Studio | Free-tier prompts are used to improve Google's products | ✅ |
+| 2 | [Mistral La Plateforme](https://console.mistral.ai) | "Free / Experiment" mode, low limits | Free tier requires opting in to data training | ⚠️ |
+| 3 | [Cohere](https://dashboard.cohere.com) | Trial key: 1,000 calls a month, 20 per minute for chat | Evaluation only; production needs a paid key | ✅ |
+| 4 | [GitHub Models](https://github.com/marketplace/models) | GPT-4.1, GPT-4o and others, daily request caps | Prototyping and experimentation only | ✅ |
+| 5 | [NVIDIA NIM (build.nvidia.com)](https://build.nvidia.com) | Many open models (DeepSeek, Kimi, MiniMax, Llama), about 40 per minute | Evaluation only | ✅ |
+| 6 | [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | 10,000 "neurons" a day, 20+ models | Small daily amount | ✅ |
+| 7 | [Z.ai (Zhipu, international site)](https://z.ai) | GLM-4.7-Flash and GLM-4.5-Flash, no expiry | Company based in China | ✅ |
+| 8 | [Alibaba Cloud Model Studio (international)](https://www.alibabacloud.com/en/product/modelstudio) | About 1M tokens per model for 90 days, Singapore region | Switches to paid when used up unless "Free Quota Only" is turned on (off by default) | ✅ |
+| 9 | [Scaleway Generative APIs](https://www.scaleway.com/en/generative-apis/) | 1M free tokens | One source says a card is required | ⚠️ |
+| 10 | [OVHcloud AI Endpoints](https://endpoints.ai.cloud.ovh.net) | No sign-up: 2 requests a minute per IP per model | Testers hit rate-limit errors often | ✅ |
+| 11 | [AWS Bedrock](https://aws.amazon.com/bedrock/) | Up to $200 new-customer credit | Card required; one-time | ⚠️ |
+| 12 | [Google Cloud Vertex AI](https://cloud.google.com/vertex-ai) | $300 new-account credit, 90 days | Card required; one-time | ❔ |
+| 13 | [Microsoft Azure AI Foundry](https://ai.azure.com) | $200 new-account credit, 30 days | Card required; one-time | ❔ |
+| 14 | [Oracle Cloud (OCI Generative AI)](https://www.oracle.com/artificial-intelligence/generative-ai/generative-ai-service/) | $300 trial credit, 30 days | Card required; one-time | ❔ |
+| 15 | [IBM watsonx.ai](https://www.ibm.com/products/watsonx-ai) | Free trial / Lite plan | Trial | ❔ |
+| 16 | [Netlify AI Gateway](https://docs.netlify.com) | Usage covered by Netlify credits on some plans | Worth checking: you already pay for Netlify | ❔ |
+| 17 | [AI21 Labs](https://studio.ai21.com) | $10 trial credit | One source only | ⚠️ |
+| 18 | [Jina AI](https://jina.ai) | 10M tokens per new key | Embeddings, reader and reranking, not chat | ⚠️ |
+| 19 | [Perplexity (Sonar API)](https://docs.perplexity.ai) | $5 a month of credit with a Pro subscription | Needs the paid subscription | ❔ |
+| 20 | [xAI (Grok)](https://console.x.ai) | Earlier monthly credits and a data-sharing credit programme | Data-sharing programme trades your data for credit | ❔ |
+| 21 | [Inception Labs (Mercury)](https://platform.inceptionlabs.ai) | Free tokens on sign-up | Amount not confirmed | ❔ |
+| 22 | [Mistral Codestral endpoint](https://docs.mistral.ai/capabilities/code_generation/) | Was free during its beta | May have ended | ❔ |
+| 23 | [Upstage (Solar)](https://console.upstage.ai) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 24 | [Reka](https://platform.reka.ai) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 25 | [Sarvam AI](https://www.sarvam.ai) | Free tier reported earlier | Not confirmed | ❔ |
+| 26 | [Writer (Palmyra)](https://writer.com) | Trial reported earlier | Not confirmed | ❔ |
+| 27 | [Snowflake Cortex](https://www.snowflake.com/en/product/features/cortex/) | Trial account credit | Not an LLM-first service | ❔ |
+| 28 | [Databricks Free Edition](https://www.databricks.com/learn/free-edition) | Limited model serving | Not confirmed | ❔ |
+| 29 | [OpenAI](https://platform.openai.com) | Nothing: the old $5 trial credit ended | Paid only | ❌ |
+| 30 | [Anthropic](https://console.anthropic.com) | Nothing: no free API tier | Paid only | ❌ |
 
 ## B. Fast inference hosts (run open models)
 
 | # | Provider | What is free | Data / terms catch | Mark |
 |---|---|---|---|---|
-| 31 | Groq | About 30 per minute, 1,000 a day, small tokens-per-minute cap | Reportedly no training; limits are per account | ✅ |
-| 32 | Cerebras | Sources disagree: ~1M tokens a day with 8K context, or no permanent free tier with a $5 trial | Check the official page | ⚠️ |
-| 33 | SambaNova Cloud | Sources disagree; one says the free tier was retired | Check the official page | ⚠️ |
-| 34 | Fireworks AI | $1 credit; 10 per minute until a card is added | One-time | ✅ |
-| 35 | Nebius AI Studio | $1 for 30 days (card), up to $25 via a builder programme | One-time | ⚠️ |
-| 36 | Novita AI | $0.50 credit valid 1 year | One-time | ⚠️ |
-| 37 | DeepInfra | Sources disagree: small credit, or card / prepay required | Check | ⚠️ |
-| 38 | Baseten | $30 credit | One source only | ⚠️ |
-| 39 | Modal | About $30 a month of free compute to host your own model | You run the model yourself | ❔ |
-| 40 | Ollama Cloud | Free tier for cloud models with hourly / daily limits | Not confirmed | ❔ |
-| 41 | Lambda Inference API | Unknown; the API may have closed | Not confirmed | ❔ |
-| 42 | Friendli AI | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 43 | Parasail | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 44 | kluster.ai | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 45 | Arli AI | Small free plan reported earlier | Not confirmed | ❔ |
-| 46 | NLP Cloud | Trial reported earlier | Not confirmed | ❔ |
-| 47 | Cortecs | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 48 | Atlas Cloud | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 49 | Together AI | Nothing: $5 minimum purchase to start | Paid only | ❌ |
-| 50 | Hyperbolic | Serverless API retired; GPU rental only | Ended | ❌ |
-| 51 | Chutes | Pricing FAQ says no free tier at this time | Ended | ❌ |
-| 52 | Featherless | Paid plans only | Paid only | ❌ |
-| 53 | Hugging Face Inference Providers | The small monthly credit for free accounts was dropped in autumn 2026 | Ended | ❌ |
-| 54 | Replicate | Pay per use | Paid only | ❌ |
-| 55 | Lepton AI | Joined NVIDIA; service folded in | Ended | ❌ |
+| 31 | [Groq](https://console.groq.com) | About 30 per minute, 1,000 a day, small tokens-per-minute cap | Reportedly no training; limits are per account | ✅ |
+| 32 | [Cerebras](https://cloud.cerebras.ai) | Sources disagree: ~1M tokens a day with 8K context, or no permanent free tier with a $5 trial | Check the official page | ⚠️ |
+| 33 | [SambaNova Cloud](https://cloud.sambanova.ai) | Sources disagree; one says the free tier was retired | Check the official page | ⚠️ |
+| 34 | [Fireworks AI](https://fireworks.ai) | $1 credit; 10 per minute until a card is added | One-time | ✅ |
+| 35 | [Nebius AI Studio](https://nebius.com) | $1 for 30 days (card), up to $25 via a builder programme | One-time | ⚠️ |
+| 36 | [Novita AI](https://novita.ai) | $0.50 credit valid 1 year | One-time | ⚠️ |
+| 37 | [DeepInfra](https://deepinfra.com) | Sources disagree: small credit, or card / prepay required | Check | ⚠️ |
+| 38 | [Baseten](https://www.baseten.co) | $30 credit | One source only | ⚠️ |
+| 39 | [Modal](https://modal.com) | About $30 a month of free compute to host your own model | You run the model yourself | ❔ |
+| 40 | [Ollama Cloud](https://ollama.com) | Free tier for cloud models with hourly / daily limits | Not confirmed | ❔ |
+| 41 | [Lambda Inference API](https://lambda.ai) | Unknown; the API may have closed | Not confirmed | ❔ |
+| 42 | [Friendli AI](https://friendli.ai) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 43 | [Parasail](https://www.parasail.io) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 44 | [kluster.ai](https://www.kluster.ai) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 45 | [Arli AI](https://www.arliai.com) | Small free plan reported earlier | Not confirmed | ❔ |
+| 46 | [NLP Cloud](https://nlpcloud.com) | Trial reported earlier | Not confirmed | ❔ |
+| 47 | [Cortecs](https://cortecs.ai) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 48 | [Atlas Cloud](https://www.atlascloud.ai) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 49 | [Together AI](https://www.together.ai) | Nothing: $5 minimum purchase to start | Paid only | ❌ |
+| 50 | [Hyperbolic](https://www.hyperbolic.ai) | Serverless API retired; GPU rental only | Ended | ❌ |
+| 51 | [Chutes](https://chutes.ai) | Pricing FAQ says no free tier at this time | Ended | ❌ |
+| 52 | [Featherless](https://featherless.ai) | Paid plans only | Paid only | ❌ |
+| 53 | [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers) | The small monthly credit for free accounts was dropped in autumn 2026 | Ended | ❌ |
+| 54 | [Replicate](https://replicate.com) | Pay per use | Paid only | ❌ |
+| 55 | [Lepton AI](https://www.lepton.ai) | Joined NVIDIA; service folded in | Ended | ❌ |
 
 ## C. Routers, gateways and no-sign-up services
 
 | # | Provider | What is free | Data / terms catch | Mark |
 |---|---|---|---|---|
-| 56 | OpenRouter (":free" models) | 20 per minute, 50 a day across all free models (1,000 a day after buying $10 of credit) | Logging depends on the host behind each free model | ✅ |
-| 57 | Vercel AI Gateway | $5 of credit every month on the free plan, eligible models only | Stops if you buy gateway credit; a card may be needed | ✅ |
-| 58 | Kilo Code Gateway | 200 requests an hour per IP, free models only | Built for its own coding tool | ✅ |
-| 59 | Pollinations | No sign-up: 1 request every 15 seconds; more with a key | Rotating models; can stop at any time | ✅ |
-| 60 | AI Horde | Volunteer-run, no sign-up, queue-based | Volunteers' machines see your prompts | ✅ |
-| 61 | LLM7.io | Sources disagree: keyless 2 per minute, or a token needed | Check | ⚠️ |
-| 62 | AIHubMix | Some free models | Terms changed in late November 2026 | ⚠️ |
-| 63 | ClawLabs free-ai-models | One endpoint that routes to whichever free model is up | Third-party router | ⚠️ |
-| 64 | Puter.js | Free for the developer: each end user signs in to Puter and covers their own use | Browser-only, so it doesn't fit a server relay | ❔ |
-| 65 | Requesty | Router; free credit reported earlier | Not confirmed | ❔ |
-| 66 | Poe API | Uses points from a Poe subscription | Needs a subscription | ❔ |
-| 67 | Onomeo | Free models removed in early November 2026 | Ended | ❌ |
+| 56 | [OpenRouter (":free" models)](https://openrouter.ai/models?q=free) | 20 per minute, 50 a day across all free models (1,000 a day after buying $10 of credit) | Logging depends on the host behind each free model | ✅ |
+| 57 | [Vercel AI Gateway](https://vercel.com/ai-gateway) | $5 of credit every month on the free plan, eligible models only | Stops if you buy gateway credit; a card may be needed | ✅ |
+| 58 | [Kilo Code Gateway](https://kilo.ai) | 200 requests an hour per IP, free models only | Built for its own coding tool | ✅ |
+| 59 | [Pollinations](https://pollinations.ai) | No sign-up: 1 request every 15 seconds; more with a key | Rotating models; can stop at any time | ✅ |
+| 60 | [AI Horde](https://aihorde.net) | Volunteer-run, no sign-up, queue-based | Volunteers' machines see your prompts | ✅ |
+| 61 | [LLM7.io](https://llm7.io) | Sources disagree: keyless 2 per minute, or a token needed | Check | ⚠️ |
+| 62 | [AIHubMix](https://aihubmix.com) | Some free models | Terms changed in late November 2026 | ⚠️ |
+| 63 | [ClawLabs free-ai-models](https://github.com/ClawLabsAI/free-ai-models) | One endpoint that routes to whichever free model is up | Third-party router | ⚠️ |
+| 64 | [Puter.js](https://docs.puter.com) | Free for the developer: each end user signs in to Puter and covers their own use | Browser-only, so it doesn't fit a server relay | ❔ |
+| 65 | [Requesty](https://www.requesty.ai) | Router; free credit reported earlier | Not confirmed | ❔ |
+| 66 | [Poe API](https://creator.poe.com/docs) | Uses points from a Poe subscription | Needs a subscription | ❔ |
+| 67 | Onomeo (no official link found) | Free models removed in early November 2026 | Ended | ❌ |
 
 ## D. China
 
@@ -107,39 +109,39 @@ Most Chinese platforms need a Chinese phone number, and some need real-name veri
 
 | # | Provider | What is free | Data / terms catch | Mark |
 |---|---|---|---|---|
-| 68 | Zhipu BigModel (智谱开放平台) | GLM-4-Flash free; 20M tokens for new users; 30 concurrent requests | Free models are dropped as versions retire | ✅ |
-| 69 | Tencent Cloud TokenHub | 1M tokens per model for 90 days (Kimi-K2.6, MiniMax-M3, DeepSeek-V4 and more); offer runs to 31 Dec 2026 | Ends this month | ✅ |
-| 70 | Alibaba Bailian (阿里云百炼) | About 1M tokens per model for 3 months (Qwen, DeepSeek, Kimi, MiniMax) | Sources disagree on expiry | ✅ |
-| 71 | Volcengine Ark (火山方舟, Doubao) | 500K tokens per model, plus 2M tokens a day as a "collaboration reward" | The daily reward is tied to a data-sharing programme | ✅ |
-| 72 | iFlytek Spark Lite (讯飞星火) | Permanently free | 5 per minute (or 2 per second, sources differ); own protocol, not OpenAI-compatible | ✅ |
-| 73 | SiliconFlow (硅基流动) | 15+ free models, small sign-up credit | Tight per-model rate limits on the free models | ✅ |
-| 74 | Gitee AI / MoArk (模力方舟) | 100 calls a day | Official FAQ: you must buy a resource pack (any amount) first | ✅ |
-| 75 | Baidu Qianfan (百度千帆) | 1M tokens per model, or a 90M-token new-user pack (sources disagree) | ERNIE Speed / Lite were free before; check now | ⚠️ |
-| 76 | Tencent Hunyuan (腾讯混元) | 1M shared tokens for 1 year | Old platform is closing | ⚠️ |
-| 77 | ModelScope (魔搭) API-Inference | About 55 free models with a daily call cap | Exact cap not confirmed | ⚠️ |
-| 78 | Moonshot Kimi (月之暗面) | ¥15 voucher for new users | One-time | ⚠️ |
-| 79 | DeepSeek | New-account credit (one source: ~1M tokens, 3 days) | One-time; amount unconfirmed | ⚠️ |
-| 80 | Qwen (通义) free tier | 100 requests a day | Chinese phone number required | ⚠️ |
-| 81 | iFlytek Astron MaaS (讯飞星辰) | ¥0 per million tokens | Was a limited-time offer in March 2026 | ⚠️ |
-| 82 | 01.AI (零一万物) | Sign-up credit | Amount not stated | ⚠️ |
-| 83 | Baidu AI Studio (星河社区) | Free ERNIE tokens for developers | Not confirmed | ❔ |
-| 84 | StepFun (阶跃星辰) | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 85 | Infini-AI (无问芯穹) | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 86 | PPIO (派欧云) | New-user voucher reported earlier | Not confirmed | ❔ |
-| 87 | Meituan LongCat | Daily free token quota reported earlier | Not confirmed | ❔ |
-| 88 | Xiaomi MiMo | Limited-time free model reported earlier | Not confirmed | ❔ |
-| 89 | Baichuan (百川) | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 90 | SenseTime SenseNova (日日新) | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 91 | Huawei Cloud MaaS (华为云) | Free tokens for hosted DeepSeek reported earlier | Not confirmed | ❔ |
-| 92 | JD Cloud Yanxi (京东言犀) | Trial reported earlier | Not confirmed | ❔ |
-| 93 | Kuaishou StreamLake (KAT-Coder) | Free coding model offer reported earlier | Not confirmed | ❔ |
-| 94 | 360 Zhinao (360智脑) | Sign-up credit reported earlier | Not confirmed | ❔ |
-| 95 | China Telecom Cloud Xirang (天翼云息壤) | Free tokens for hosted models reported earlier | Not confirmed | ❔ |
-| 96 | UCloud / Compshare (优刻得) | Free tokens for hosted models reported earlier | Not confirmed | ❔ |
-| 97 | Sophnet (算能) | Free tokens reported earlier | Not confirmed | ❔ |
-| 98 | Qiniu Cloud AI (七牛云) | New-user tokens reported earlier | Not confirmed | ❔ |
-| 99 | MiniMax (international and China) | No standing free tier (free only through TokenHub or Bailian) | Check | ❔ |
-| 100 | Moonshot international (platform.moonshot.ai) | New-user credit reported earlier | Not confirmed | ❔ |
+| 68 | [Zhipu BigModel (智谱开放平台)](https://open.bigmodel.cn) | GLM-4-Flash free; 20M tokens for new users; 30 concurrent requests | Free models are dropped as versions retire | ✅ |
+| 69 | [Tencent Cloud TokenHub](https://www.tencentcloud.com/act/pro/tokenhub) | 1M tokens per model for 90 days (Kimi-K2.6, MiniMax-M3, DeepSeek-V4 and more); offer runs to 31 Dec 2026 | Ends this month | ✅ |
+| 70 | [Alibaba Bailian (阿里云百炼)](https://bailian.console.aliyun.com) | About 1M tokens per model for 3 months (Qwen, DeepSeek, Kimi, MiniMax) | Sources disagree on expiry | ✅ |
+| 71 | [Volcengine Ark (火山方舟, Doubao)](https://www.volcengine.com/product/ark) | 500K tokens per model, plus 2M tokens a day as a "collaboration reward" | The daily reward is tied to a data-sharing programme | ✅ |
+| 72 | [iFlytek Spark Lite (讯飞星火)](https://xinghuo.xfyun.cn/sparkapi) | Permanently free | 5 per minute (or 2 per second, sources differ); own protocol, not OpenAI-compatible | ✅ |
+| 73 | [SiliconFlow (硅基流动)](https://cloud.siliconflow.cn) | 15+ free models, small sign-up credit | Tight per-model rate limits on the free models | ✅ |
+| 74 | [Gitee AI / MoArk (模力方舟)](https://ai.gitee.com) | 100 calls a day | Official FAQ: you must buy a resource pack (any amount) first | ✅ |
+| 75 | [Baidu Qianfan (百度千帆)](https://console.bce.baidu.com/qianfan/) | 1M tokens per model, or a 90M-token new-user pack (sources disagree) | ERNIE Speed / Lite were free before; check now | ⚠️ |
+| 76 | [Tencent Hunyuan (腾讯混元)](https://cloud.tencent.com/product/hunyuan) | 1M shared tokens for 1 year | Old platform is closing | ⚠️ |
+| 77 | [ModelScope (魔搭) API-Inference](https://www.modelscope.cn) | About 55 free models with a daily call cap | Exact cap not confirmed | ⚠️ |
+| 78 | [Moonshot Kimi (月之暗面)](https://platform.moonshot.cn) | ¥15 voucher for new users | One-time | ⚠️ |
+| 79 | [DeepSeek](https://platform.deepseek.com) | New-account credit (one source: ~1M tokens, 3 days) | One-time; amount unconfirmed | ⚠️ |
+| 80 | [Qwen (通义) free tier](https://github.com/QwenLM/qwen-code) | 100 requests a day | Chinese phone number required | ⚠️ |
+| 81 | [iFlytek Astron MaaS (讯飞星辰)](https://maas.xfyun.cn) | ¥0 per million tokens | Was a limited-time offer in March 2026 | ⚠️ |
+| 82 | [01.AI (零一万物)](https://platform.lingyiwanwu.com) | Sign-up credit | Amount not stated | ⚠️ |
+| 83 | [Baidu AI Studio (星河社区)](https://aistudio.baidu.com) | Free ERNIE tokens for developers | Not confirmed | ❔ |
+| 84 | [StepFun (阶跃星辰)](https://platform.stepfun.com) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 85 | [Infini-AI (无问芯穹)](https://cloud.infini-ai.com) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 86 | [PPIO (派欧云)](https://ppio.com) | New-user voucher reported earlier | Not confirmed | ❔ |
+| 87 | [Meituan LongCat](https://longcat.chat/platform) | Daily free token quota reported earlier | Not confirmed | ❔ |
+| 88 | [Xiaomi MiMo](https://platform.xiaomimimo.com) | Limited-time free model reported earlier | Not confirmed | ❔ |
+| 89 | [Baichuan (百川)](https://platform.baichuan-ai.com) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 90 | [SenseTime SenseNova (日日新)](https://platform.sensenova.cn) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 91 | [Huawei Cloud MaaS (华为云)](https://www.huaweicloud.com/product/modelarts/studio.html) | Free tokens for hosted DeepSeek reported earlier | Not confirmed | ❔ |
+| 92 | [JD Cloud Yanxi (京东言犀)](https://www.jdcloud.com) | Trial reported earlier | Not confirmed | ❔ |
+| 93 | [Kuaishou StreamLake (KAT-Coder)](https://www.streamlake.ai) | Free coding model offer reported earlier | Not confirmed | ❔ |
+| 94 | [360 Zhinao (360智脑)](https://ai.360.com) | Sign-up credit reported earlier | Not confirmed | ❔ |
+| 95 | [China Telecom Cloud Xirang (天翼云息壤)](https://www.ctyun.cn) | Free tokens for hosted models reported earlier | Not confirmed | ❔ |
+| 96 | [UCloud / Compshare (优刻得)](https://www.compshare.cn) | Free tokens for hosted models reported earlier | Not confirmed | ❔ |
+| 97 | [Sophnet (算能)](https://sophnet.com) | Free tokens reported earlier | Not confirmed | ❔ |
+| 98 | [Qiniu Cloud AI (七牛云)](https://www.qiniu.com/ai) | New-user tokens reported earlier | Not confirmed | ❔ |
+| 99 | [MiniMax (international and China)](https://www.minimax.io) | No standing free tier (free only through TokenHub or Bailian) | Check | ❔ |
+| 100 | [Moonshot international (platform.moonshot.ai)](https://platform.moonshot.ai) | New-user credit reported earlier | Not confirmed | ❔ |
 
 ---
 
