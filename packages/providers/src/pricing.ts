@@ -9,8 +9,12 @@
 export const PRICES_AS_OF = "2026-11-03";
 export const OTHER_PRICES_AS_OF = "2026-12-05";
 
-/** Platform margin over provider cost for hosted pay-as-you-go (decided: +25%). */
-export const PLATFORM_MARGIN = 0.25;
+/**
+ * Fallback margin over provider cost, used only when no margin is passed in.
+ * The live margin comes from the owner's pricing settings (pricingMargin);
+ * AI work is at cost for now (decision 17, ADR-0023), so the fallback is 0 too.
+ */
+export const PLATFORM_MARGIN = 0;
 
 interface Rate {
   /** Applies when the prompt has at most this many tokens (undefined = no limit). */

@@ -25,11 +25,11 @@ describe("pricing", () => {
     const c = priceCall("claude-sonnet-5-5", usage(10_000, 0, 4_000, 5_000));
     expect(c.providerCostCents).toBeCloseTo((1_000 * 2 + 4_000 * 0.1 + 5_000 * 2.5) / 10_000, 10);
   });
-  it("charges provider cost + 25%", () => {
+  it("charges at cost when no margin is set (AI work is at cost for now)", () => {
     const c = priceCall("claude-sonnet-5-5", usage(1_000_000, 0));
-    expect(PLATFORM_MARGIN).toBe(0.25);
+    expect(PLATFORM_MARGIN).toBe(0);
     expect(c.providerCostCents).toBeCloseTo(200, 10);
-    expect(c.chargedCents).toBeCloseTo(250, 10);
+    expect(c.chargedCents).toBeCloseTo(200, 10);
   });
   it("knows which models are priced and refuses to guess the others", () => {
     expect(isPriced("claude-haiku-5-5")).toBe(true);

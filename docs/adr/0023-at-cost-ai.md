@@ -9,7 +9,7 @@ In the owner's words: *"I want people to use it for free … I don't want to mak
 
 ## Decision
 
-- The usage margin is **0%** (migration 0019 and the code default in `packages/core/src/pricing-settings.ts`).
+- The usage margin is **0%** (migration 0019, the settings default in `packages/core/src/pricing-settings.ts`, and the fallback `PLATFORM_MARGIN` in `packages/providers/src/pricing.ts`).
 - Pages use the `{usage_price}` placeholder. It reads "the AI provider’s price, nothing added" at 0%, and switches to "+ N%" by itself if the margin is raised on **Control panel → AI usage pricing**.
 
 ## Consequences

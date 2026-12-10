@@ -271,7 +271,7 @@ describe("bulk-read of files too large for one part", () => {
     expect(mock.calls.filter((c) => !isPart(c)).map((c) => c.effort)).toEqual(["low"]);
     expect(json.answer).toBe("- `f150` — src/big.ts:597-599 — returns x + 150 (merged)");
     expect(logs[0]).toMatchObject({ status: 200, chunks: parts, attempts: parts + 1 });
-    expect(logs[0].cost_cents).toBeCloseTo(logs[0].provider_cost_cents * 1.25, 6);
+    expect(logs[0].cost_cents).toBeCloseTo(logs[0].provider_cost_cents, 6); // at cost (no margin)
     expect(json.usage.cost_cents).toBeCloseTo(logs[0].cost_cents, 4);
     expect(logs[0].estimated_cost).toBeUndefined();
   });
@@ -396,6 +396,6 @@ describe("metering calls that fail or are cut off", () => {
     expect(json.check.passed).toBe(false); // the check couldn't run, so the file is marked unverified
     expect(logs[0].attempts).toBe(2);
     // The failed check cost us 1,000 × $2/M = 0.2 cents; the customer pays for the finished calls only.
-    expect(logs[0].provider_cost_cents - logs[0].cost_cents / 1.25).toBeCloseTo(0.2, 6);
+    expect(logs[0].provider_cost_cents - logs[0].cost_cents).toBeCloseTo(0.2, 6);
   });
 });

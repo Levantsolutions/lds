@@ -176,7 +176,7 @@ describe("prepaid credit", () => {
     const cost = Number(row!.cost_micros);
     expect(cost).toBeGreaterThan(0);
     expect(r.json.usage.cost_cents).toBeCloseTo(cost / 10_000, 4);
-    expect(Number(row!.provider_cost_micros)).toBeLessThan(cost); // the margin
+    expect(Number(row!.provider_cost_micros)).toBeCloseTo(cost, -1); // at cost: no margin by default
     const w = await walletOf(t.db, a.userId);
     expect(w.balance).toBe($1 - cost);
     expect(w.ledger).toBe(w.balance); // the balance is always the sum of the ledger

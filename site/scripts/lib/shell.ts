@@ -3,7 +3,7 @@
  * badge, the account menu, the mobile drawer and the collapsible groups.
  */
 import { getJSON, type Me } from "./api";
-import { $ } from "./dom";
+import { $, keyboardScrollAreas } from "./dom";
 import { date, daysUntil } from "./format";
 import { applyPlanMode, dollars, isFree, pricingOf } from "./pricing";
 
@@ -111,6 +111,7 @@ export function wireMenus(): void {
 /** Starts the shell and returns who is signed in. Redirects to sign in when nobody is. */
 export async function startShell(): Promise<Me> {
   wireMenus();
+  keyboardScrollAreas();
   const me = await getJSON<Me>("/api/me");
   if (!me.signed_in) {
     location.assign(`/?auth=signin_required&return_to=${encodeURIComponent(location.pathname + location.search)}`);

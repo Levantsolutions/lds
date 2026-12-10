@@ -4,7 +4,7 @@
  * person's role again on the server: hiding a button here is only tidiness.
  */
 import { ApiError, getJSON, postJSON } from "./api";
-import { $, h, notice, toast } from "./dom";
+import { $, h, keyboardScrollAreas, notice, toast } from "./dom";
 import { wireMenus } from "./shell";
 
 export interface AdminMe {
@@ -28,6 +28,7 @@ export const view = () => $("#view");
 /** Starts an admin page: who is signed in, what they may see. Shows a plain message instead of the page when they can't use it. */
 export async function startAdmin(need?: string | string[]): Promise<AdminMe> {
   wireMenus();
+  keyboardScrollAreas();
   let me: AdminMe;
   try {
     me = await api.get<AdminMe>("/me");

@@ -51,6 +51,10 @@ a {
   :root:not([data-theme="light"]) a {
     color: #a9c2ff;
   }
+  /* A link styled as the primary button keeps its white text on amber. */
+  :root:not([data-theme="light"]) a.btn-primary {
+    color: #fff;
+  }
 }
 img,
 svg {

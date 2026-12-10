@@ -44,7 +44,7 @@ important is kept in Claude itself. To carry on in a new Claude account:
    from it.** There is no `main` yet. Keep working on that branch, or ask Netlify (Site configuration → Build &
    deploy → Branches) to deploy from a new one before switching.
 5. **Local check.** In the session, run `npm ci`, then `npm run check`. Everything should pass: 0 audit findings,
-   typecheck, 402 tests, 69 terminal-plugin tests and shell lint.
+   typecheck, 403 tests, 69 terminal-plugin tests and shell lint.
 
 ### The owner's standing rules (keep every one)
 
@@ -117,6 +117,7 @@ models and costs are kept.
 | Getting started | `/getting-started/` | Step-by-step guide with real screenshots of our pages, one tab per app, copy button for the terminal line. |
 | Questions and answers | `/questions/` | Grouped answers: Cost, Your files, Setting up, Using it, Turning it off. |
 | Terms of use | `/terms/` | "Where your files go" diagram, then the full terms in 20 sections. `/privacy` and `/privacy.html` redirect here. |
+| Not found, search engines | `/404.html`, `/robots.txt`, `/sitemap.xml` | A friendly 404 page; robots and sitemap are made at build time from the site address and list only the public pages. |
 | Checkout | `/checkout/` | No-refunds notice first, then Stripe's embedded form, for top-ups (and plans, if switched on). |
 | Console | `/app/` | Overview (welcome checklist, first saving, tiles, chart), Usage, AI model (provider/model/effort), Get Less Usage (downloads), Connected apps, Prepaid credit, Billing, Your own AI key, Settings, Help & support, and the Claude.ai connector page when switched on. |
 | Allow page | `/app/connect.html` | The one-click step that gives an app its own key. It can also turn on other apps found on the same computer. |
@@ -143,7 +144,7 @@ models and costs are kept.
 ### Quality and safety nets
 
 - **Tests:**
-  - 402 automated tests (`npx vitest run`) and 69 terminal-plugin tests (`npm run test:client`);
+  - 403 automated tests (`npx vitest run`) and 69 terminal-plugin tests (`npm run test:client`);
   - a zero-retention leak test that scans logs and every table during a real request;
   - a schema guard that stops any table holding content;
   - live-key guards for Stripe.
@@ -197,7 +198,7 @@ Step-by-step procedures for each task are in `docs/SOP.md`.
 | 2026-12-06 | **Phase 4:** GitHub Copilot CLI, Cline, Kiro, Antigravity. One-line terminal install with nothing to paste. **Phase 5:** Claude.ai GitHub connector behind an owner switch. Home page diagram. Hidden owner sign-in (Shift+A), simplified to username and password. Started the "whole journey" section (waits for real app screenshots). |
 | 2026-12-09 | Downloads for every customer (Claude's directory closed to add-ons); store-listing pack; runbook. **Less Usage made free**, with a plans switch and Plans editor; **Getting started** guide; new "How it works" pictures; journey reviewed for ease. |
 | 2026-12-09 | **At cost** (0% margin); lighter home page with "Set up in three steps" illustrations; **Questions** page; **Terms of use** page with the new "Where your files go" diagram, replacing the privacy page. |
-| 2026-12-10 | This handoff, the ADRs, the SOP and the training material. |
+| 2026-12-10 | This handoff, the ADRs, the SOP and the training material. Then: the built-in fallback margin set to 0% (matching ADR-0023); `robots.txt`, `sitemap.xml` and a friendly 404 page; an accessibility pass (axe-core, WCAG 2.2 AA) over every public, console and control-panel page in light and dark mode, which fixed dark-mode text on orange link buttons and made wide scrolling tables reachable by keyboard. |
 
 The full commit list is in `git log`; each commit message says what changed and why.
 

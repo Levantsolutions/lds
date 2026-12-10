@@ -113,7 +113,7 @@ export interface DelegateDeps {
    * user; without it (Phase 0, self-host) requests are not metered to anyone.
    */
   accounts?: Accounts;
-  /** The usage margin from the owner's pricing settings (0.25 = provider price + 25%). Default: PLATFORM_MARGIN. */
+  /** The usage margin from the owner's pricing settings (0.25 = provider price + 25%; 0 = at cost). Default: PLATFORM_MARGIN (0). */
   margin?: () => Promise<number>;
   /** Milliseconds clock; injectable for tests. */
   now?: () => number;

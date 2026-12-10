@@ -75,3 +75,37 @@ export function toast(message: string): void {
   region.append(t);
   setTimeout(() => t.remove(), 5_000);
 }
+
+/**
+ * Wide tables scroll sideways inside a .table-wrap. Keyboard users need to reach
+ * that scroll area, so any wrap that actually overflows gets a tab stop and a
+ * name; one that fits gets neither. Watches for tables added later and for resizes.
+ */
+export function keyboardScrollAreas(root: ParentNode = document): void {
+  const mark = () => {
+    for (const el of root.querySelectorAll<HTMLElement>(".table-wrap")) {
+      const scrolls = el.scrollWidth > el.clientWidth + 1;
+      if (scrolls && !el.hasAttribute("tabindex")) {
+        el.tabIndex = 0;
+        el.setAttribute("role", "region");
+        if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", "Table, scrolls sideways");
+      } else if (!scrolls && el.getAttribute("role") === "region" && el.tabIndex === 0) {
+        el.removeAttribute("tabindex");
+        el.removeAttribute("role");
+        if (el.getAttribute("aria-label") === "Table, scrolls sideways") el.removeAttribute("aria-label");
+      }
+    }
+  };
+  let queued = false;
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      mark();
+    });
+  };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  addEventListener("resize", later);
+  later();
+}

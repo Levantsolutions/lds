@@ -59,6 +59,7 @@ describe("the built site", () => {
         "questions/index.html",
         "terms/index.html",
         "rbMnjpfjbYbfK49D/index.html",
+        "404.html",
       ].sort(),
     );
     for (const [name, html] of Object.entries(pages)) {
@@ -66,6 +67,16 @@ describe("the built site", () => {
       expect(html, name).not.toContain("{{title}}");
       expect(html, name).not.toContain("{{bench.");
     }
+  });
+
+  it("lists only the public pages for search engines, and keeps private areas and the owner page out", () => {
+    const robots = readFileSync(join(out, "robots.txt"), "utf8");
+    for (const p of ["/app/", "/admin/", "/checkout/", "/api/"]) expect(robots).toContain(`Disallow: ${p}`);
+    expect(robots).not.toContain("rbMnjpfjbYbfK49D");
+    expect(robots).toMatch(/^Sitemap: https:\/\/.+\/sitemap\.xml$/m);
+    const locs = [...readFileSync(join(out, "sitemap.xml"), "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]!).pathname);
+    expect(locs).toEqual(["/", "/getting-started/", "/questions/", "/terms/"]);
+    expect(pages["404.html"]).toContain('<meta name="robots" content="noindex">');
   });
 
   it("the home page shows the published benchmark's own figures", async () => {

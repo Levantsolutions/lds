@@ -152,6 +152,12 @@ export async function buildSite({ minify = true, out = "dist" } = {}) {
     else cpSync(file, dest);
   }
 
+  // Search engines: the public pages only. The console, control panel, checkout and API stay out.
+  const siteUrl = (process.env.LESSUSAGE_SITE_URL || process.env.URL || "https://lessusage.netlify.app").replace(/\/+$/, "");
+  writeFileSync(join(OUT, "robots.txt"), ["User-agent: *", "Disallow: /app/", "Disallow: /admin/", "Disallow: /checkout/", "Disallow: /api/", `Sitemap: ${siteUrl}/sitemap.xml`, ""].join("\n"));
+  const publicPages = ["/", "/getting-started/", "/questions/", "/terms/"];
+  writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${publicPages.map((u) => `  <url><loc>${esc(siteUrl + u)}</loc></url>`).join("\n")}\n</urlset>\n`);
+
   const pages = existsSync(join(SITE, "scripts/pages")) ? readdirSync(join(SITE, "scripts/pages")).filter((f) => f.endsWith(".ts")) : [];
   if (pages.length) {
     await build({

@@ -306,7 +306,7 @@ See `docs/HANDOFF.md` §11 for the folder table. Start with:
 1. **Terminal:** `npm ci`.
 2. **Terminal:** start Postgres, then `LESSUSAGE_AUTH0_DOMAIN=http://localhost:8899/ node scripts/dev-stack.mjs`.
    Open `http://localhost:8888`; the stand-in sign-in accepts any test email.
-3. **Terminal:** `npm run check`: audit, typecheck, 402 tests, 69 terminal-plugin tests, shell lint.
+3. **Terminal:** `npm run check`: audit, typecheck, 403 tests, 69 terminal-plugin tests, shell lint.
 4. **Terminal:** `npm run build`: builds `dist/`, the add-on, the extension and the terminal bundle, and scans every
    shipped file for secrets.
 
