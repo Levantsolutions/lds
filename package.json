@@ -23,7 +23,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@neondatabase/serverless": "1.2.1",
+    "@neondatabase/serverless": "1.2.2",
     "jose": "6.2.18",
     "pg": "8.23.1",
     "stripe": "23.2.0",
