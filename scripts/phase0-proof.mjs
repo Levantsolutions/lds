@@ -46,6 +46,7 @@ const SWEEP_TIERS = (process.env.PROOF_SWEEP_TIERS || "S,M,L,XL,XXL").split(",")
 // alone when the change being checked can't affect the without side, so an earlier baseline stands.
 const SESSION_QUESTION = process.env.PROOF_SESSION_QUESTION || "";
 const SESSION_SIDES = (process.env.PROOF_SESSION_SIDES || "with,without").split(",");
+const PROMPT_STYLE = process.env.PROOF_PROMPT_STYLE === "natural" ? "natural" : "read";
 const CLAUDE_DIR = dirname(spawnSync("bash", ["-lc", "command -v claude"], { encoding: "utf8" }).stdout.trim() || "/opt/node22/bin/claude");
 
 process.env.ANTHROPIC_API_KEY ||= process.env.LESSUSAGE_ANTHROPIC_API_KEY ?? "";
@@ -303,7 +304,12 @@ async function main() {
       const dir = join(WORK, f.tier);
       mkdirSync(join(dir, "src"), { recursive: true });
       cpSync(join(ROOT, f.path), join(dir, "src", basename(f.path)));
-      const prompt = `Read src/${basename(f.path)} and answer: ${SESSION_QUESTION || f.question} Keep the answer to a few short bullets.`;
+      // "read" tells Claude to read the file (the case Less Usage is built for); "natural" just asks about it,
+      // leaving Claude free to search instead, as people often do.
+      const prompt =
+        PROMPT_STYLE === "natural"
+          ? `In src/${basename(f.path)}: ${SESSION_QUESTION || f.question} Keep the answer to a few short bullets.`
+          : `Read src/${basename(f.path)} and answer: ${SESSION_QUESTION || f.question} Keep the answer to a few short bullets.`;
       for (let repeat = 1; repeat <= REPEATS; repeat++) {
         if (spent > TOTAL_SESSION_BUDGET_USD) {
           results.sessions.push({ tier: f.tier, repeat, skipped: `total session budget of $${TOTAL_SESSION_BUDGET_USD} reached` });
@@ -322,7 +328,7 @@ async function main() {
         const without = SESSION_SIDES.includes("without") ? runSession(`${f.tier}-without-${repeat}`, HOME_BASE, dir, prompt) : null;
         if (without) without.tools = toolSummary(without.steps);
         spent += (withLU.cost_usd ?? 0) + (without?.cost_usd ?? 0);
-        results.sessions.push({ tier: f.tier, repeat, lines: results.sweep.find((s) => s.tier === f.tier)?.lines, prompt, with: withLU, without });
+        results.sessions.push({ tier: f.tier, repeat, style: PROMPT_STYLE, lines: results.sweep.find((s) => s.tier === f.tier)?.lines, prompt, with: withLU, without });
         process.stdout.write(
           `  session ${f.tier} #${repeat}: with $${withLU.cost_usd} + LU ${withLU.lessusage_charged_cents.toFixed(3)}¢ [${withLU.tools.sequence.join(" ")}] / without ${without ? `$${without.cost_usd} [${without.tools.sequence.join(" ")}]` : "(not run)"}\n`,
         );

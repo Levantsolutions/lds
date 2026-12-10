@@ -373,5 +373,6 @@ The full developer walk-through is in `docs/TRAINING.md`, module 6.
 | `docs/PLAN.md` | The original plan, the owner's decisions 1–17, and detailed build notes. |
 | `docs/STORE-LISTINGS.md` | Listing the extension in stores. |
 | `docs/PHASE0-PROOF.md` | Real end-to-end proof runs with costs and timings. |
+| `docs/SESSION-TEST-2026-12-10.md` | 32 real Claude Code sessions with and without Less Usage: −53% when Claude would read a file whole, no difference when it searches; all answers correct. |
 | `bench/RESULTS.md` | The savings benchmark. |
 | `docs/research/` | How each AI app and provider is set up, checked against its own docs. |
