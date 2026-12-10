@@ -376,5 +376,6 @@ The full developer walk-through is in `docs/TRAINING.md`, module 6.
 | `docs/SESSION-TEST-2026-12-10.md` | 32 real Claude Code sessions with and without Less Usage: −53% when Claude would read a file whole, no difference when it searches; all answers correct. |
 | `docs/research/free-llm-apis.md` | 100 LLM API providers checked for free access (Dec 2026), with confidence marks, data-training catches and what fits Less Usage. |
 | `docs/research/free-ai-chat-sites.md` | Top 40 free websites like Arena (blind-vote arenas and side-by-side model comparison), plus free single-company chatbots, with limits and privacy notes (Dec 2026). |
+| `scripts/build-research-site.mjs` + `.github/workflows/research-pages.yml` | Turn `docs/research/*.md` into the research website on GitHub Pages (https://levantsolutions.github.io/lds/). Rebuilds on every push that changes the research. |
 | `bench/RESULTS.md` | The savings benchmark. |
 | `docs/research/` | How each AI app and provider is set up, checked against its own docs. |
